@@ -5,6 +5,7 @@ mod legacy_host_redirect;
 mod lod_chest_solver;
 mod origin_secret;
 mod recruitment;
+mod rest_common;
 pub mod risei;
 mod site_icons;
 mod wl_battery_simulator;

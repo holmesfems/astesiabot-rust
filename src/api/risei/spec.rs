@@ -1,20 +1,8 @@
 //! エンドポイントの定義（`ENDPOINTS` が単一の正本）と lists の種類。
 
 use super::operator_cost;
+pub(super) use crate::api::rest_common::{endpoint_usage, EndpointSpec, ParamSpec};
 use crate::engine::risei_calculator_engine::CC_NUMBER;
-use serde_json::{json, Value};
-
-pub(super) struct ParamSpec {
-    pub(super) name: &'static str,
-    pub(super) required: bool,
-    pub(super) description: &'static str,
-}
-
-pub(super) struct EndpointSpec {
-    pub(super) path: &'static str,
-    pub(super) description: &'static str,
-    pub(super) params: &'static [ParamSpec],
-}
 
 const SERVER_PARAM: ParamSpec = ParamSpec {
     name: "server",
@@ -163,17 +151,4 @@ impl ListKind {
     pub(super) fn from_key(key: &str) -> Option<Self> {
         Self::ALL.into_iter().find(|k| k.key() == key)
     }
-}
-
-pub(super) fn endpoint_usage(endpoint: &EndpointSpec) -> Value {
-    json!({
-        "path": endpoint.path,
-        "method": "GET",
-        "description": endpoint.description,
-        "params": endpoint
-            .params
-            .iter()
-            .map(|p| json!({ "name": p.name, "required": p.required, "description": p.description }))
-            .collect::<Vec<_>>(),
-    })
 }
