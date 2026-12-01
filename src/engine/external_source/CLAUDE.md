@@ -17,7 +17,7 @@ bot にも api にも依存しない。fetch 失敗の扱いと Seed の運用�
 一覧は `mod.rs` の `SEED_JOBS`。情報源ごとに1ファイル（または1フォルダ）で、Seed は `data/seed/` の同じ名前の `.json`。
 
 - penguin-stats の matrix は CN 固定で取る。ステージごとの集計は risei_calculator_engine 側でする。
-- `jp_first_seen` は Source ではない（下記）。
+- `jp_first_seen` と `enemy_data` は Source ではない（下記）。
 
 `data/seed/operator_names.json` は統合前の古い Seed。regen_seeds では更新しないが、
 名前解決が壊れていないかのゴールデン参照として意図的に残している。
@@ -76,3 +76,14 @@ bot にも api にも依存しない。fetch 失敗の扱いと Seed の運用�
 - `customOperatorZhToJa.yaml` は名前の仮訳専用。`operator_data.rs` の
   `custom_operator_names_need_no_tidying` が、誤字のキー・JP 実装済みで消してよい行・仮訳の無い
   CN 限定オペレーターを見つけて落ちる（regen_seeds 後に落ちたら直す）。
+
+## 敵のステータス（enemy_data.rs）
+
+- **Seed だけで持つ**（`jp_first_seen` と同じく `include_str!` で埋め込み、実行時は fetch しない）。
+  元の `enemy_database` は JP/CN とも1ファイル16MB あり、変わるのは新しい敵が入るときくらいなので、
+  起動のたびに取りに行かない。更新は `regen_seeds`（週1の Seed 自動 PR）だけ。
+- `enemy_database` は **レベル1以上がレベル0との差分**（`m_defined` が true のフィールドだけが上書き）。
+  レベル0は `m_defined` が false でも `m_value` が基本値。素質（`talentBlackboard`）はレベル側にあれば丸ごと置き換わる。
+- JP は id → レベルの配列、CN は `{"enemies": [{"Key", "Value"}]}` と形が違う。JP に無い敵だけ CN から取る（名前は中国語のまま）。
+- JP の図鑑は、中身が無い `abilityList` / `linkEnemies` が `[]` でなく `{}` になる。
+- 図鑑の評価（SS〜E）の範囲は図鑑の `levelInfoList`（min 以上 max 未満、max=-1 は上限なし）。攻撃速度の範囲は攻撃間隔（秒）。

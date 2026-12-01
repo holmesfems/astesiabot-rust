@@ -1,6 +1,7 @@
 pub mod ark_matrix;
 pub mod ark_stages;
 pub mod cache;
+pub mod enemy_data;
 pub mod fk_data;
 pub mod formulas;
 pub mod http;
@@ -223,5 +224,11 @@ pub const SEED_JOBS: &[SeedJob] = &[
         name: "jp_first_seen",
         path: jp_first_seen::SEED_PATH,
         update: jp_first_seen::update_seed,
+    },
+    // Source ではない（実行時はfetchしない）。敵のステータスと図鑑。
+    SeedJob {
+        name: "enemy_data",
+        path: enemy_data::SEED_PATH,
+        update: enemy_data::update_seed,
     },
 ];
