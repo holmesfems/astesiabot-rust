@@ -1,10 +1,12 @@
 mod ef_recipe_calculator;
+mod enemies;
 pub mod fk_kill_calculator;
 mod home;
 mod legacy_host_redirect;
 mod lod_chest_solver;
 mod origin_secret;
 mod recruitment;
+mod rest_common;
 pub mod risei;
 mod site_icons;
 mod wl_battery_simulator;
@@ -165,6 +167,7 @@ where
         .merge(home::router())
         .merge(site_icons::router())
         .merge(risei::skill_router())
+        .merge(enemies::router())
         .merge(recruitment::shortcut_router())
         .route("/health", get(|| async { "ok" }))
         .route("/robots.txt", get(robots))

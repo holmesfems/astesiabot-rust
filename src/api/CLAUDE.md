@@ -45,6 +45,10 @@
   （計算は `engine/risei_calculator_engine/kakin.rs` を bot と共有）。
 - `risei_skill/SKILL.md` … API の使い方スキルの正本。`GET /api/risei/skill.zip`（`skill_router()`。
   状態不要なので web_ui_router に載せる）がリクエスト毎に zip にする。
+- `enemies/` … `GET /api/enemies/*`（敵のステータスの検索・逆引き。認証なし公開）。データは埋め込みの Seed で
+  状態を持たないので、skill.zip（正本は `enemy_skill/SKILL.md`）も含めて丸ごと web_ui_router に載せる。
+  エラーの形・未知の引数を400にするのは risei と同じで、共通部品は `rest_common.rs`。
+  数値は基本値でステージの補正は入らないので、応答には毎回 `note` でそう書く。
 
 ## Web UI 共通
 

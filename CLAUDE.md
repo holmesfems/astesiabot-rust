@@ -20,7 +20,7 @@ cargo test
 cargo fmt                        # 整形（CI は cargo fmt --check で落とす）
 cargo run                        # bot + API（.env の環境変数が要る。下記）
 cargo run --bin serve_web        # Web UI だけ（bot・外部取得なし、.env 不要。WEB_UI_PORT 既定3001、127.0.0.1のみ）
-cargo run --bin regen_seeds      # data/seed/*.json を作り直す（週1で自動 PR が来るので、手で回すのは急ぐときだけ）
+cargo run --bin regen_seeds      # data/seed/*.json を作り直す（週1で自動 PR が来るので、手で回すのは急ぐときだけ。`-- enemy_data` のようにジョブ名を渡すとそれだけ）
 $env:UPDATE_GOLDEN=1; cargo test risei_golden; Remove-Item Env:UPDATE_GOLDEN  # Seed を作り直したら理性価値表の golden も出し直す
 $env:INSTA_UPDATE="always"; cargo test; Remove-Item Env:INSTA_UPDATE  # bot の文面の snapshot（snapshots/*.snap）を出し直す。差分を見てから commit
 cargo mutants --file <ファイル> -j 4 -o $env:TEMP -- --lib  # テストが変化に気づけない所を探す（手元専用・時間がかかる。リファクタリングの前に）
@@ -92,6 +92,7 @@ src/
 │   ├── operator_cost_calc/   … 育成コスト（昇進・特化・モジュール）とランキング
 │   ├── recruit/              … 公開求人のタグ抽出・計算・整形（tag_ocr/ はローカルのタグ枠 OCR）
 │   ├── fk_data_search/       … FK 情報の検索
+│   ├── enemy_search/         … 敵のステータスの検索（名前・数値の範囲。基本値でステージの補正は入らない）
 │   └── fk_kill_calc/         … フレームキル計算機のカタログ組み立て
 ├── api/               … axum。/recruitment/、/api/risei/*、各 Web UI ツール
 └── bot/               … Discord bot。コマンドとチャンネルごとのサービス

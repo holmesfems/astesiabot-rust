@@ -2,10 +2,9 @@
 
 use super::params::ApiError;
 use super::spec::{EVENTS, STAGES};
+pub(super) use crate::api::rest_common::suggest;
 use crate::engine::risei_calculator_engine::{RiseiCalculatorEngine, Server};
 use axum::http::StatusCode;
-
-const MAX_SUGGESTIONS: usize = 5;
 
 #[derive(Clone, Copy, PartialEq)]
 pub(super) enum StageKind {
@@ -56,53 +55,4 @@ pub(super) async fn stage_not_found(
         }
     }
     error
-}
-
-/// 近い候補を返す(前方一致が先、残りは編集距離の近い順。上限・重複除去・順序はテストが見る)。
-///
-/// 入力は認証なしのクエリ/パスそのもので長さに上限が無いため、文字数の差(編集距離の下限)が
-/// 閾値を超える候補は編集距離を計算せずに落とす。結果は変わらず、計算量は入力長ではなく
-/// 候補側の長さで抑えられる(長大な入力でワーカースレッドを占有させないため)。
-pub(super) fn suggest<'a>(
-    input: &str,
-    candidates: impl IntoIterator<Item = &'a str>,
-) -> Vec<String> {
-    let query = input.to_lowercase();
-    let query_len = query.chars().count();
-    let threshold = (query_len / 2).max(2);
-    let mut scored: Vec<(usize, usize, &str)> = candidates
-        .into_iter()
-        .filter_map(|candidate| {
-            let lower = candidate.to_lowercase();
-            let distance = if !query.is_empty() && lower.starts_with(&query) {
-                0
-            } else if query_len.abs_diff(lower.chars().count()) > threshold {
-                return None;
-            } else {
-                levenshtein(&query, &lower)
-            };
-            (distance <= threshold).then_some((distance, candidate.chars().count(), candidate))
-        })
-        .collect();
-    scored.sort();
-    scored.dedup_by(|a, b| a.2 == b.2);
-    scored
-        .into_iter()
-        .take(MAX_SUGGESTIONS)
-        .map(|(_, _, c)| c.to_string())
-        .collect()
-}
-
-fn levenshtein(a: &str, b: &str) -> usize {
-    let b: Vec<char> = b.chars().collect();
-    let mut prev: Vec<usize> = (0..=b.len()).collect();
-    for (i, ca) in a.chars().enumerate() {
-        let mut cur = vec![i + 1; b.len() + 1];
-        for (j, cb) in b.iter().enumerate() {
-            let cost = usize::from(ca != *cb);
-            cur[j + 1] = (prev[j] + cost).min(prev[j + 1] + 1).min(cur[j] + 1);
-        }
-        prev = cur;
-    }
-    prev[b.len()]
 }
