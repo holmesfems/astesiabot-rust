@@ -1,4 +1,5 @@
 mod ef_recipe_calculator;
+mod enemies;
 pub mod fk_kill_calculator;
 mod home;
 mod legacy_host_redirect;
@@ -166,6 +167,7 @@ where
         .merge(home::router())
         .merge(site_icons::router())
         .merge(risei::skill_router())
+        .merge(enemies::router())
         .merge(recruitment::shortcut_router())
         .route("/health", get(|| async { "ok" }))
         .route("/robots.txt", get(robots))
