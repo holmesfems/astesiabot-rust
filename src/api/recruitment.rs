@@ -1,4 +1,5 @@
 use super::AppState;
+use crate::engine::recruit::labels::DisplayLang;
 use crate::engine::recruit::{format, RecruitEngine};
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::Redirect;
@@ -207,16 +208,18 @@ fn build_tag_reply(
     }
 
     let is_global = matched.is_global;
+    let lang = DisplayLang::from_match(matched.lang, is_global);
     let data = engine.data();
     let results = data.calculate(&matches, is_global, 4, pickup);
 
     let sorted_input = data.normalize_names(&matches);
-    let title = format::make_title(&sorted_input, is_global, true);
+    let label = |t: &str| engine.labels.display(t, lang);
+    let title = format::make_title(&sorted_input, label, true);
 
     let reply = if results.is_empty() {
         "★4以上になる組み合わせはありません".to_string()
     } else {
-        format::response_for_ai(results)
+        format::response_for_ai(results, label)
     };
 
     TagReplyData {
@@ -312,6 +315,33 @@ mod tests {
         let json = serde_json::to_value(&reply).unwrap();
         assert_eq!(json["tagCount"], 0);
         assert!(json.get("update").is_none());
+    }
+
+    #[test]
+    fn title_and_reply_show_tags_in_the_input_language() {
+        use crate::engine::recruit::edit::parse_title;
+        let engine = RecruitEngine::load_from_seed();
+        let data = engine.data();
+
+        let zh = build_tag_reply(&engine, "近卫干员\n高级资深干员\n输出\n生存\n近战位", None);
+        assert_eq!(zh.title, "近卫干员 近战位 高级资深干员 输出 生存");
+        assert!(zh.reply.contains("高级资深干员"), "{}", zh.reply);
+        assert!(!zh.reply.contains("上級エリート"), "{}", zh.reply);
+        let parsed = parse_title(&data, &engine.labels, &zh.title).unwrap();
+        assert!(!parsed.is_global);
+
+        let en = build_tag_reply(&engine, "Guard\nTop Operator\nDPS\nSurvival\nMelee", None);
+        assert_eq!(en.title, "Guard Melee Top_Operator DPS Survival");
+        assert!(en.reply.contains("Top Operator"), "{}", en.reply);
+        let parsed = parse_title(&data, &engine.labels, &en.title).unwrap();
+        assert!(parsed.is_global);
+
+        let ja = build_tag_reply(
+            &engine,
+            "前衛タイプ\n上級エリート\n火力\n生存\n近距離",
+            None,
+        );
+        assert_eq!(ja.title, "前衛 近距離 上級エリート 火力 生存");
     }
 
     #[test]
