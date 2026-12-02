@@ -1,5 +1,6 @@
 use crate::bot::reply::{EmbedReply, MsgType};
 use crate::engine::recruit::calc::MAX_TAG_COUNT;
+use crate::engine::recruit::labels::DisplayLang;
 use crate::engine::recruit::{format, RecruitEngine};
 
 /// build_embed_reply の結果。
@@ -31,8 +32,9 @@ pub fn build_embed_reply(engine: &RecruitEngine, ocr_text: &str) -> OcrEmbedResu
     }
     // 切り詰め前の生の個数で判定する（8個超に切り詰めた後の個数は使わない）。
     let tag_count_illegal = matched.matches.len() != 5;
+    let lang = DisplayLang::from_match(matched.lang, matched.is_global);
     let matches: Vec<String> = matched.matches.into_iter().collect();
-    reply_from_matches(engine, matches, matched.is_global, tag_count_illegal)
+    reply_from_matches(engine, matches, matched.is_global, lang, tag_count_illegal)
 }
 
 /// ローカル OCR が読んだタグ（tagList.json の正式名）から EmbedReply を作る。
@@ -40,7 +42,13 @@ pub fn build_embed_reply(engine: &RecruitEngine, ocr_text: &str) -> OcrEmbedResu
 /// 5 個ちょうどなら誘導メッセージは不要（tag_count_illegal = false）。
 pub fn build_embed_reply_from_tags(engine: &RecruitEngine, tags: &[String]) -> OcrEmbedResult {
     println!("[recruit OCR]: local tags {tags:?}");
-    reply_from_matches(engine, tags.to_vec(), true, tags.len() != 5)
+    reply_from_matches(
+        engine,
+        tags.to_vec(),
+        true,
+        DisplayLang::Ja,
+        tags.len() != 5,
+    )
 }
 
 /// タグ集合 → 計算 → EmbedReply（OCR テキスト経由でもローカル OCR 経由でも共通の後半）。
@@ -48,6 +56,7 @@ fn reply_from_matches(
     engine: &RecruitEngine,
     mut matches: Vec<String>,
     is_global: bool,
+    lang: DisplayLang,
     tag_count_illegal: bool,
 ) -> OcrEmbedResult {
     if matches.len() > MAX_TAG_COUNT {
@@ -61,11 +70,12 @@ fn reply_from_matches(
     // 使うと実際の表示内容より高いレアリティ色になってしまう。
     let max_star = results.iter().map(|m| m.min_star).max().unwrap_or(0);
     let sorted_input = data.normalize_names(&matches);
-    let title = format::make_title(&sorted_input, is_global, true);
+    let label = |t: &str| engine.labels.display(t, lang);
+    let title = format::make_title(&sorted_input, label, true);
     let chunks = if results.is_empty() {
         vec!["★4以上になる組み合わせはありません".to_string()]
     } else {
-        format::display_chunks(results)
+        format::display_chunks(results, label)
     };
     OcrEmbedResult {
         reply: EmbedReply {

@@ -1,6 +1,7 @@
 use crate::bot::data::Error;
 use crate::engine::recruit::calc::RecruitData;
 use crate::engine::recruit::edit::{self, ParsedTitle};
+use crate::engine::recruit::labels::TagLabels;
 use poise::serenity_prelude as serenity;
 use std::collections::HashSet;
 
@@ -24,11 +25,12 @@ pub async fn resolve(
     ctx: &serenity::Context,
     msg: &serenity::Message,
     data: &RecruitData,
+    labels: &TagLabels,
 ) -> Result<Resolution, Error> {
     if msg.message_reference.is_some() {
-        return resolve_explicit(ctx, msg, data).await;
+        return resolve_explicit(ctx, msg, data, labels).await;
     }
-    Ok(match fallback_search(ctx, msg, data).await? {
+    Ok(match fallback_search(ctx, msg, data, labels).await? {
         Some(parsed) => Resolution::Ready(parsed),
         None => Resolution::Ignore,
     })
@@ -43,6 +45,7 @@ async fn resolve_explicit(
     ctx: &serenity::Context,
     msg: &serenity::Message,
     data: &RecruitData,
+    labels: &TagLabels,
 ) -> Result<Resolution, Error> {
     let Some(msg_ref) = &msg.message_reference else {
         return Ok(Resolution::Ignore);
@@ -64,11 +67,11 @@ async fn resolve_explicit(
         .embeds
         .first()
         .and_then(|e| e.title.as_deref())
-        .and_then(|title| edit::parse_title(data, title));
+        .and_then(|title| edit::parse_title(data, labels, title));
 
     match parsed {
         Some(parsed) => Ok(Resolution::Ready(parsed)),
-        None => Ok(match fallback_search(ctx, msg, data).await? {
+        None => Ok(match fallback_search(ctx, msg, data, labels).await? {
             Some(parsed) => Resolution::Ready(parsed),
             None => Resolution::Ignore,
         }),
@@ -84,6 +87,7 @@ async fn fallback_search(
     ctx: &serenity::Context,
     msg: &serenity::Message,
     data: &RecruitData,
+    labels: &TagLabels,
 ) -> Result<Option<ParsedTitle>, Error> {
     let bot_id = ctx.cache.current_user().id;
     let history = msg
@@ -123,7 +127,7 @@ async fn fallback_search(
         let Some(title) = candidate.embeds.first().and_then(|e| e.title.as_deref()) else {
             continue;
         };
-        if let Some(parsed) = edit::parse_title(data, title) {
+        if let Some(parsed) = edit::parse_title(data, labels, title) {
             return Ok(Some(parsed));
         }
     }

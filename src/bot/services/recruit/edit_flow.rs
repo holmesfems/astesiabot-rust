@@ -12,13 +12,14 @@ pub async fn build(
     data: &Data,
 ) -> Result<Option<EmbedReply>, Error> {
     let engine_data = data.state.recruit.data();
+    let labels = &data.state.recruit.labels;
 
-    let parsed = match reply_target::resolve(ctx, msg, &engine_data).await? {
+    let parsed = match reply_target::resolve(ctx, msg, &engine_data, labels).await? {
         Resolution::Ignore => return Ok(None),
         Resolution::Ready(parsed) => parsed,
     };
 
-    let tags = match edit::apply_edit_commands(&engine_data, &parsed.tags, &msg.content) {
+    let tags = match edit::apply_edit_commands(&engine_data, labels, &parsed.tags, &msg.content) {
         Ok(tags) => tags,
         Err(EditError::UnknownTags(tags)) => {
             return Ok(Some(EmbedReply::error(&format!(
@@ -40,11 +41,12 @@ pub async fn build(
     // 使うと実際の表示内容より高いレアリティ色になってしまう。
     let max_star = results.iter().map(|m| m.min_star).max().unwrap_or(0);
     let sorted_input = engine_data.normalize_names(&tags);
-    let title = format::make_title(&sorted_input, parsed.is_global, true);
+    let label = |t: &str| labels.display(t, parsed.lang);
+    let title = format::make_title(&sorted_input, label, true);
     let chunks = if results.is_empty() {
         vec!["★4以上になる組み合わせはありません".to_string()]
     } else {
-        format::display_chunks(results)
+        format::display_chunks(results, label)
     };
     Ok(Some(EmbedReply {
         title,

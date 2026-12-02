@@ -2,6 +2,7 @@ pub mod calc;
 pub mod edit;
 pub mod format;
 pub mod jp_release;
+pub mod labels;
 pub mod matcher;
 pub mod model;
 pub mod tag_ocr;
@@ -16,6 +17,7 @@ pub type Error = Box<dyn std::error::Error + Send + Sync>;
 /// 起動時に一度ロードして bot / api で共有する。
 pub struct RecruitEngine {
     pub matcher: matcher::Matcher,
+    pub labels: labels::TagLabels,
     /// プールの日次更新で丸ごと差し替える（[`RecruitEngine::rebuild`]）。読む側は
     /// [`RecruitEngine::data`] でその時点のスナップショット（Arc）を受け取る。
     data: RwLock<Arc<calc::RecruitData>>,
@@ -25,6 +27,7 @@ impl RecruitEngine {
     pub fn load(pool: &RecruitPool) -> Result<Self, Error> {
         Ok(Self {
             matcher: matcher::Matcher::load()?,
+            labels: labels::TagLabels::load()?,
             data: RwLock::new(Arc::new(calc::RecruitData::build(pool)?)),
         })
     }

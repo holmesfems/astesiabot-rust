@@ -15,6 +15,11 @@ fn sort_items(items: &mut [MatchItem]) {
     items.sort_by_key(|a| Reverse(a.contains_pickup));
 }
 
+/// 組み合わせのタグを表示名にして + でつなぐ。
+fn combo_str(combo: &[String], label: &impl Fn(&str) -> String) -> String {
+    combo.iter().map(|t| label(t)).collect::<Vec<_>>().join("+")
+}
+
 fn star_set_str(set: &BTreeSet<u8>) -> String {
     set.iter()
         .map(|s| s.to_string())
@@ -25,11 +30,12 @@ fn star_set_str(set: &BTreeSet<u8>) -> String {
 /// 各組み合わせを1チャンク文字列にして Vec で返す。
 /// bot の embed で使う。
 /// 1チャンクは「タグ -> ★minStar」の後にコードブロックで「★星名前,...」を並べた形式。
-pub fn display_chunks(mut items: Vec<MatchItem>) -> Vec<String> {
+/// label はタグの正式名を表示名にする関数。
+pub fn display_chunks(mut items: Vec<MatchItem>, label: impl Fn(&str) -> String) -> Vec<String> {
     sort_items(&mut items);
     let mut chunks = Vec::new();
     for it in &items {
-        let key_msg = it.combo.join("+");
+        let key_msg = combo_str(&it.combo, &label);
         let value_msg = it
             .operators
             .iter()
@@ -43,11 +49,11 @@ pub fn display_chunks(mut items: Vec<MatchItem>) -> Vec<String> {
 }
 
 /// AI 向けのチャンクを区切り無しで連結した文字列を返す。
-pub fn response_for_ai(mut items: Vec<MatchItem>) -> String {
+pub fn response_for_ai(mut items: Vec<MatchItem>, label: impl Fn(&str) -> String) -> String {
     sort_items(&mut items);
     let mut out = String::new();
     for it in &items {
-        let key_msg = it.combo.join("+");
+        let key_msg = combo_str(&it.combo, &label);
         let mut chunk = format!("{key_msg} ->★{}", star_set_str(&it.star_set));
 
         if it.min_star >= 5 || it.min_star == 1 {
@@ -89,12 +95,18 @@ pub fn response_for_ai(mut items: Vec<MatchItem>) -> String {
 }
 
 /// title 生成。
-/// sorted_input は正規化済み（定義順ソート済み）を渡す。
-pub fn make_title(sorted_input: &[String], is_global: bool, show_tag_loss: bool) -> String {
-    let mut title = sorted_input.join(" ");
-    if !is_global {
-        title.push_str(" (大陸版)");
-    }
+/// sorted_input は正規化済み（定義順ソート済み）を渡す。label はタグの正式名を表示名にする関数。
+/// 表示名の空白は `_` にする（タイトルは空白区切りで、リプライでの編集のときに読み戻すため）。
+pub fn make_title(
+    sorted_input: &[String],
+    label: impl Fn(&str) -> String,
+    show_tag_loss: bool,
+) -> String {
+    let mut title = sorted_input
+        .iter()
+        .map(|t| label(t).replace(' ', "_"))
+        .collect::<Vec<_>>()
+        .join(" ");
     if show_tag_loss && sorted_input.len() < 5 {
         title.push_str("(タグ不足)");
     }
@@ -183,6 +195,20 @@ mod tests {
         }
     }
 
+    fn same(t: &str) -> String {
+        t.to_string()
+    }
+
+    fn en_label(t: &str) -> String {
+        match t {
+            "上級エリート" => "Top Operator",
+            "近距離" => "Melee",
+            "治療" => "Healing",
+            other => other,
+        }
+        .to_string()
+    }
+
     fn order(mut items: Vec<MatchItem>) -> Vec<String> {
         sort_items(&mut items);
         items.iter().map(|i| i.combo[0].clone()).collect()
@@ -241,7 +267,7 @@ mod tests {
     fn response_for_ai_lists_star_set_ascending() {
         let mut it = item("A", 1, 4, &[4], false);
         it.star_set = [5u8, 4].into_iter().collect();
-        assert_eq!(response_for_ai(vec![it]), "A ->★4,5\n");
+        assert_eq!(response_for_ai(vec![it], same), "A ->★4,5\n");
     }
 
     #[test]
@@ -339,13 +365,16 @@ mod tests {
 
     #[test]
     fn snapshot_display_chunks() {
-        let text = display_chunks(sample_items()).join("\n----- chunk -----\n");
+        let text = display_chunks(sample_items(), same).join("\n----- chunk -----\n");
         insta::assert_snapshot!("recruit_display_chunks", text);
     }
 
     #[test]
     fn snapshot_response_for_ai() {
-        insta::assert_snapshot!("recruit_response_for_ai", response_for_ai(sample_items()));
+        insta::assert_snapshot!(
+            "recruit_response_for_ai",
+            response_for_ai(sample_items(), same)
+        );
     }
 
     #[test]
@@ -359,11 +388,11 @@ mod tests {
             .map(|s| s.to_string())
             .collect();
         let text = [
-            make_title(&tags, true, true),
-            make_title(&tags, false, true),
-            make_title(&tags, false, false),
-            make_title(&six, true, true),
-            make_title(&six, true, false),
+            make_title(&tags, same, true),
+            make_title(&tags, same, false),
+            make_title(&tags, en_label, true),
+            make_title(&six, same, true),
+            make_title(&six, same, false),
         ]
         .join("\n");
         insta::assert_snapshot!("recruit_make_title", text);
@@ -373,37 +402,56 @@ mod tests {
     fn response_for_ai_omits_other_count_when_all_of_a_star_are_pickup() {
         let mut it = item("A", 1, 4, &[4, 4], true);
         it.pickup_target = vec!["A0".to_string(), "A1".to_string()];
-        assert_eq!(response_for_ai(vec![it]), "A ->★4\nA0,A1\n");
+        assert_eq!(response_for_ai(vec![it], same), "A ->★4\nA0,A1\n");
     }
 
     #[test]
     fn response_for_ai_counts_non_pickup_operators_of_the_same_star() {
         let mut it = item("A", 1, 4, &[4, 4], true);
         it.pickup_target = vec!["A0".to_string()];
-        assert_eq!(response_for_ai(vec![it]), "A ->★4\nA0(他★4が1人)\n");
+        assert_eq!(response_for_ai(vec![it], same), "A ->★4\nA0(他★4が1人)\n");
     }
 
     #[test]
     fn make_title_flags_tag_shortage_only_below_five() {
         let tags = |n: usize| -> Vec<String> { (0..n).map(|i| format!("t{i}")).collect() };
-        assert_eq!(make_title(&tags(4), true, true), "t0 t1 t2 t3(タグ不足)");
-        assert_eq!(make_title(&tags(5), true, true), "t0 t1 t2 t3 t4");
+        assert_eq!(make_title(&tags(4), same, true), "t0 t1 t2 t3(タグ不足)");
+        assert_eq!(make_title(&tags(5), same, true), "t0 t1 t2 t3 t4");
     }
 
     #[test]
     fn make_title_flags_tag_excess_only_above_five() {
         let tags: Vec<String> = (0..6).map(|i| format!("t{i}")).collect();
-        assert_eq!(make_title(&tags, true, true), "t0 t1 t2 t3 t4 t5(タグ過多)");
+        assert_eq!(make_title(&tags, same, true), "t0 t1 t2 t3 t4 t5(タグ過多)");
     }
 
     #[test]
-    fn make_title_hides_flags_unless_requested_and_marks_cn() {
+    fn make_title_hides_flags_unless_requested() {
         let tags: Vec<String> = (0..4).map(|i| format!("t{i}")).collect();
-        assert_eq!(make_title(&tags, true, false), "t0 t1 t2 t3");
-        assert_eq!(
-            make_title(&tags, false, true),
-            "t0 t1 t2 t3 (大陸版)(タグ不足)"
-        );
+        assert_eq!(make_title(&tags, same, false), "t0 t1 t2 t3");
+    }
+
+    #[test]
+    fn make_title_joins_spaces_in_a_label_with_underscore() {
+        let tags: Vec<String> = ["上級エリート", "近距離"]
+            .iter()
+            .map(|s| s.to_string())
+            .collect();
+        assert_eq!(make_title(&tags, en_label, false), "Top_Operator Melee");
+    }
+
+    #[test]
+    fn display_chunks_and_response_for_ai_show_labels() {
+        let items = || {
+            vec![named(
+                &["上級エリート", "近距離"],
+                6,
+                &[("アーミヤ", 6)],
+                &[],
+            )]
+        };
+        assert!(display_chunks(items(), en_label)[0].starts_with("Top Operator+Melee -> ★6"));
+        assert!(response_for_ai(items(), en_label).starts_with("Top Operator+Melee ->★6"));
     }
 
     #[test]
