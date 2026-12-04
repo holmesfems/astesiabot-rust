@@ -77,10 +77,14 @@ pub const VALUE_TARGET: &[&str] = &[
     "技巧概要·卷1",
     "技巧概要·卷2",
     "技巧概要·卷3",
+    "电极单元",
+    "聚能动力单元",
+    "液化高能气体",
+    "液化醚吸聚体",
 ];
 
 /// 大陸先行の新素材（Mainland のみ計算対象に追加）。
-pub const VALUE_TARGET_NEW: &[&str] = &["电极单元", "聚能动力单元", "液化高能气体", "液化醚吸聚体"];
+pub const VALUE_TARGET_NEW: &[&str] = &[];
 
 /// 初級資格証(te2list)の対象アイテム。
 pub const ITEM_RARITY2: &[&str] = &[
@@ -103,8 +107,10 @@ pub const ITEM_RARITY2: &[&str] = &[
     "褐素纤维",
     "环烃聚质",
     "类凝结核",
+    "电极单元",
+    "液化高能气体",
 ];
-pub const ITEM_RARITY2_NEW: &[&str] = &["电极单元", "液化高能气体"];
+pub const ITEM_RARITY2_NEW: &[&str] = &[];
 
 /// 上級資格証(te3list)の対象アイテム。
 pub const ITEM_RARITY3: &[&str] = &[
@@ -127,8 +133,10 @@ pub const ITEM_RARITY3: &[&str] = &[
     "固化纤维板",
     "环烃预制体",
     "手性屈光体",
+    "聚能动力单元",
+    "液化醚吸聚体",
 ];
-pub const ITEM_RARITY3_NEW: &[&str] = &["聚能动力单元", "液化醚吸聚体"];
+pub const ITEM_RARITY3_NEW: &[&str] = &[];
 
 /// 上級素材(Item_rarity4)。中級換算(`rare3and4ToRare2`)専用で、資格証効率表には出てこない
 /// （`_new`側は空のため定数を用意していない）。
@@ -143,7 +151,7 @@ pub const ITEM_RARITY4: &[&str] = &[
 
 /// 大陸版実装済み、グローバル版未実装のゾーン一覧。新章実装時にここへ追記し、
 /// グローバル版で実装され次第削除する運用。
-pub const NEW_ZONE_MAINLAND_ONLY: &[&str] = &["main_17"];
+pub const NEW_ZONE_MAINLAND_ONLY: &[&str] = &[];
 
 fn for_server<'a>(base: &'a [&'a str], new: &'a [&'a str], server: Server) -> Vec<&'a str> {
     let mut v: Vec<&str> = base.to_vec();
