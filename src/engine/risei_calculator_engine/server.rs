@@ -1,3 +1,4 @@
+use crate::engine::external_source::mainland_only::MainlandOnly;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
@@ -11,6 +12,7 @@ pub enum Server {
 }
 
 /// 理性価値表の計算対象アイテム（中国語名）。表示順はこの並びに従う。
+/// 大陸版にだけある素材も書いてよい（グローバル版では [`MainlandOnly`] で外れる）。
 pub const VALUE_TARGET: &[&str] = &[
     "基础作战记录",
     "初级作战记录",
@@ -83,9 +85,6 @@ pub const VALUE_TARGET: &[&str] = &[
     "液化醚吸聚体",
 ];
 
-/// 大陸先行の新素材（Mainland のみ計算対象に追加）。
-pub const VALUE_TARGET_NEW: &[&str] = &[];
-
 /// 初級資格証(te2list)の対象アイテム。
 pub const ITEM_RARITY2: &[&str] = &[
     "固源岩组",
@@ -110,7 +109,6 @@ pub const ITEM_RARITY2: &[&str] = &[
     "电极单元",
     "液化高能气体",
 ];
-pub const ITEM_RARITY2_NEW: &[&str] = &[];
 
 /// 上級資格証(te3list)の対象アイテム。
 pub const ITEM_RARITY3: &[&str] = &[
@@ -136,10 +134,8 @@ pub const ITEM_RARITY3: &[&str] = &[
     "聚能动力单元",
     "液化醚吸聚体",
 ];
-pub const ITEM_RARITY3_NEW: &[&str] = &[];
 
-/// 上級素材(Item_rarity4)。中級換算(`rare3and4ToRare2`)専用で、資格証効率表には出てこない
-/// （`_new`側は空のため定数を用意していない）。
+/// 上級素材(Item_rarity4)。中級換算(`rare3and4ToRare2`)専用で、資格証効率表には出てこない。
 pub const ITEM_RARITY4: &[&str] = &[
     "聚合剂",
     "双极纳米片",
@@ -149,33 +145,41 @@ pub const ITEM_RARITY4: &[&str] = &[
     "重相位对映体",
 ];
 
-/// 大陸版実装済み、グローバル版未実装のゾーン一覧。新章実装時にここへ追記し、
-/// グローバル版で実装され次第削除する運用。
-pub const NEW_ZONE_MAINLAND_ONLY: &[&str] = &[];
-
-fn for_server<'a>(base: &'a [&'a str], new: &'a [&'a str], server: Server) -> Vec<&'a str> {
-    let mut v: Vec<&str> = base.to_vec();
-    if server == Server::Mainland {
-        v.extend_from_slice(new);
-    }
-    v
+/// グローバル版では、日本版にまだ無い素材を外す。
+fn available_items(
+    list: &[&'static str],
+    server: Server,
+    mainland_only: &MainlandOnly,
+) -> Vec<&'static str> {
+    list.iter()
+        .copied()
+        .filter(|zh| server == Server::Mainland || !mainland_only.items.contains(*zh))
+        .collect()
 }
 
 pub fn value_target(server: Server) -> Vec<&'static str> {
-    for_server(VALUE_TARGET, VALUE_TARGET_NEW, server)
+    available_items(VALUE_TARGET, server, MainlandOnly::embedded())
 }
 
 pub fn item_rarity2(server: Server) -> Vec<&'static str> {
-    for_server(ITEM_RARITY2, ITEM_RARITY2_NEW, server)
+    available_items(ITEM_RARITY2, server, MainlandOnly::embedded())
 }
 
 pub fn item_rarity3(server: Server) -> Vec<&'static str> {
-    for_server(ITEM_RARITY3, ITEM_RARITY3_NEW, server)
+    available_items(ITEM_RARITY3, server, MainlandOnly::embedded())
 }
 
-/// 上級素材一覧（`_new`側が無いためサーバに関わらず同一）。
-pub fn item_rarity4(_server: Server) -> Vec<&'static str> {
-    ITEM_RARITY4.to_vec()
+pub fn item_rarity4(server: Server) -> Vec<&'static str> {
+    available_items(ITEM_RARITY4, server, MainlandOnly::embedded())
+}
+
+/// グローバル版の計算から外す本編ステージか（日本版にまだ無いもの）。
+pub fn is_mainland_only_stage(stage_id: &str, server: Server) -> bool {
+    stage_excluded(stage_id, server, MainlandOnly::embedded())
+}
+
+fn stage_excluded(stage_id: &str, server: Server, mainland_only: &MainlandOnly) -> bool {
+    server == Server::Global && mainland_only.stages.contains(stage_id)
 }
 
 /// `data/risei/stage_category.json` の1カテゴリ分。
@@ -197,7 +201,6 @@ pub struct StageCategoryInfo {
 #[derive(Debug, Deserialize)]
 pub struct StageCategoryFile {
     pub main: BTreeMap<String, StageCategoryInfo>,
-    pub new: BTreeMap<String, StageCategoryInfo>,
 }
 
 pub const STAGE_CATEGORY_PATH: &str = "data/risei/stage_category.json";
@@ -208,15 +211,109 @@ pub fn load_stage_category_file(
     Ok(serde_json::from_str(&s)?)
 }
 
-/// サーバに応じたカテゴリ辞書（Mainlandは
-/// `new`カテゴリも含む）。
+/// サーバに応じたカテゴリ辞書。グローバル版では、日本版にまだ無い素材を含むカテゴリを外す
+/// （素材だけ外してカテゴリを残すと、理性価値の連立方程式が正方行列にならない）。
 pub fn stage_category_dict(
     file: &StageCategoryFile,
     server: Server,
 ) -> BTreeMap<String, StageCategoryInfo> {
-    let mut dict = file.main.clone();
-    if server == Server::Mainland {
-        dict.extend(file.new.clone());
+    categories_for(file, server, MainlandOnly::embedded())
+}
+
+/// 大陸版にしか無いカテゴリか（グローバル版では計算から外れているもの）。
+pub fn is_mainland_only_category(file: &StageCategoryFile, key: &str) -> bool {
+    file.main.contains_key(key) && !stage_category_dict(file, Server::Global).contains_key(key)
+}
+
+fn categories_for(
+    file: &StageCategoryFile,
+    server: Server,
+    mainland_only: &MainlandOnly,
+) -> BTreeMap<String, StageCategoryInfo> {
+    file.main
+        .iter()
+        .filter(|(_, info)| {
+            server == Server::Mainland
+                || !info.items.iter().any(|zh| mainland_only.items.contains(zh))
+        })
+        .map(|(key, info)| (key.clone(), info.clone()))
+        .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::collections::BTreeSet;
+
+    /// 日本版に17章と新素材がまだ無かったころの状態。
+    fn before_chapter17_in_jp() -> MainlandOnly {
+        MainlandOnly {
+            items: BTreeSet::from([
+                "电极单元".to_string(),
+                "聚能动力单元".to_string(),
+                "液化高能气体".to_string(),
+                "液化醚吸聚体".to_string(),
+            ]),
+            stages: BTreeSet::from(["main_17-10".to_string()]),
+        }
     }
-    dict
+
+    fn category(items: &[&str]) -> StageCategoryInfo {
+        StageCategoryInfo {
+            stages: vec![],
+            items: items.iter().map(|s| s.to_string()).collect(),
+            main_item: items[0].to_string(),
+            to_ja: String::new(),
+            sub_item: vec![],
+            sub_order: vec![],
+        }
+    }
+
+    #[test]
+    fn global_drops_items_missing_from_jp_and_mainland_keeps_them() {
+        let mainland_only = before_chapter17_in_jp();
+
+        let global = available_items(VALUE_TARGET, Server::Global, &mainland_only);
+        assert!(!global.contains(&"电极单元"));
+        assert!(global.contains(&"固源岩"));
+        assert_eq!(global.len(), VALUE_TARGET.len() - 4);
+
+        let mainland = available_items(VALUE_TARGET, Server::Mainland, &mainland_only);
+        assert_eq!(mainland, VALUE_TARGET.to_vec());
+    }
+
+    #[test]
+    fn global_drops_categories_containing_items_missing_from_jp() {
+        let file = StageCategoryFile {
+            main: BTreeMap::from([
+                ("源岩".to_string(), category(&["固源岩", "提纯源岩"])),
+                ("电极".to_string(), category(&["电极单元", "聚能动力单元"])),
+            ]),
+        };
+        let mainland_only = before_chapter17_in_jp();
+
+        let global: Vec<String> = categories_for(&file, Server::Global, &mainland_only)
+            .into_keys()
+            .collect();
+        assert_eq!(global, ["源岩"]);
+
+        let mainland = categories_for(&file, Server::Mainland, &mainland_only);
+        assert_eq!(mainland.len(), 2);
+    }
+
+    #[test]
+    fn global_excludes_stages_missing_from_jp() {
+        let mainland_only = before_chapter17_in_jp();
+        assert!(stage_excluded("main_17-10", Server::Global, &mainland_only));
+        assert!(!stage_excluded(
+            "main_01-07",
+            Server::Global,
+            &mainland_only
+        ));
+        assert!(!stage_excluded(
+            "main_17-10",
+            Server::Mainland,
+            &mainland_only
+        ));
+    }
 }

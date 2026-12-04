@@ -25,7 +25,6 @@ async fn autocomplete_target_item(
     stage_category
         .main
         .iter()
-        .chain(stage_category.new.iter())
         .map(|(key, info)| (info.to_ja.clone(), key.clone()))
         .filter(|(name, _)| name.contains(partial))
         .take(25)

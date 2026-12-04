@@ -7,6 +7,7 @@ pub mod formulas;
 pub mod http;
 pub mod item_names;
 pub mod jp_first_seen;
+pub mod mainland_only;
 pub mod operator_birthdays;
 pub mod operator_combat;
 pub mod operator_data;
@@ -191,6 +192,12 @@ pub const SEED_JOBS: &[SeedJob] = &[
         name: "jp_first_seen",
         path: jp_first_seen::SEED_PATH,
         update: jp_first_seen::update_seed,
+    },
+    // Source ではない（実行時はfetchしない）。大陸版にあって日本版に無い素材・本編ステージ。
+    SeedJob {
+        name: "mainland_only",
+        path: mainland_only::SEED_PATH,
+        update: mainland_only::update_seed,
     },
     // Source ではない（実行時はfetchしない）。敵のステータスと図鑑。
     SeedJob {

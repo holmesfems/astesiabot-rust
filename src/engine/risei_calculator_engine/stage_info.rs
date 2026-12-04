@@ -64,13 +64,6 @@ impl StageInfo {
     ) -> Self {
         let value_target_list = value_target(server);
 
-        // グローバル版のみ、大陸先行実装ゾーンを除外する。
-        let exclusion_zones: &[&str] = if server == Server::Global {
-            super::server::NEW_ZONE_MAINLAND_ONLY
-        } else {
-            &[]
-        };
-
         let mut main_stage_dict: HashMap<String, StageItem> = HashMap::new();
         let mut event_stage_dict: HashMap<String, StageItem> = HashMap::new();
 
@@ -79,7 +72,7 @@ impl StageInfo {
             let is_permanent_activity =
                 raw.stage_type == "ACTIVITY" && raw.zone_id.contains("permanent");
             if is_main_or_sub || is_permanent_activity {
-                let excluded = exclusion_zones.contains(&raw.zone_id.as_str())
+                let excluded = super::server::is_mainland_only_stage(&raw.stage_id, server)
                     || raw.zone_id == "recruit"
                     || raw.zone_id.contains("tough");
                 if !excluded {
@@ -363,7 +356,6 @@ mod tests {
     fn build(stages: Vec<RawStage>, records: Vec<RawDropRecord>) -> StageInfo {
         let category_file = StageCategoryFile {
             main: BTreeMap::new(),
-            new: BTreeMap::new(),
         };
         StageInfo::build(
             Server::Mainland,
@@ -452,10 +444,7 @@ mod tests {
             .collect();
         StageInfo::build(
             Server::Mainland,
-            &StageCategoryFile {
-                main,
-                new: BTreeMap::new(),
-            },
+            &StageCategoryFile { main },
             &ArkStages { stages },
             &ArkMatrix { matrix: records },
             &Zones::default(),

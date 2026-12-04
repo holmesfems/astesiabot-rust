@@ -17,7 +17,7 @@ bot にも api にも依存しない。fetch 失敗の扱いと Seed の運用�
 一覧は `mod.rs` の `SEED_JOBS`。情報源ごとに1ファイル（または1フォルダ）で、Seed は `data/seed/` の同じ名前の `.json`。
 
 - penguin-stats の matrix は CN 固定で取る。ステージごとの集計は risei_calculator_engine 側でする。
-- `jp_first_seen` と `enemy_data` は Source ではない（下記）。
+- `jp_first_seen`・`enemy_data`・`mainland_only` は Source ではない（下記）。
 
 `data/seed/operator_names.json` は統合前の古い Seed。regen_seeds では更新しないが、
 名前解決が壊れていないかのゴールデン参照として意図的に残している。
@@ -87,3 +87,15 @@ bot にも api にも依存しない。fetch 失敗の扱いと Seed の運用�
 - JP は id → レベルの配列、CN は `{"enemies": [{"Key", "Value"}]}` と形が違う。JP に無い敵だけ CN から取る（名前は中国語のまま）。
 - JP の図鑑は、中身が無い `abilityList` / `linkEnemies` が `[]` でなく `{}` になる。
 - 図鑑の評価（SS〜E）の範囲は図鑑の `levelInfoList`（min 以上 max 未満、max=-1 は上限なし）。攻撃速度の範囲は攻撃間隔（秒）。
+
+## 大陸版にだけあるもの（mainland_only.rs）
+
+グローバル版の理性価値計算から外す素材・本編ステージを決める（`risei_calculator_engine/server.rs`）。
+大陸先行の素材や章を手で書いた一覧は持たない。
+
+- **Seed だけで持つ**（`include_str!` で埋め込み、実行時は fetch しない）。stage_table は JP/CN とも20MB 超。
+- 素材は CN の item_table の `MATERIAL` のうち JP に id が無いもの（中国語名で持つ）。ステージは CN の stage_table の
+  MAIN / SUB のうち JP に stageId が無いもの。常設化したサイドストーリーは JP で ID が違うので対象にしない。
+- 素材とステージを同じ Seed から決める。日本版に片方だけ先に入って理性価値の連立方程式が合わなくなっても、
+  本番は壊れず、Seed の PR の golden・テストで止まる。
+- JP の表が空なら fetch 失敗にする（全部が「日本版に無い」になって計算が空になるのを防ぐ）。
