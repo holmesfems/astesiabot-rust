@@ -16,9 +16,8 @@ const PRICE_PATH: &str = "data/risei/price.yaml";
 const PRICE_SPECIAL_PATH: &str = "data/risei/price_special.yaml";
 const PRICE_CC_PATH: &str = "data/risei/price_cc.yaml";
 
-/// 契約賞金引換証の現行シーズン番号。表示用定数のため
-/// コマンド層(`bot/commands/risei/riseilists.rs`)の`CC_NUMBER`と手動で同期させること。
-pub const CC_NUMBER: &str = "4";
+/// 契約賞金引換証の現行シーズン番号（表示用）。`price_cc.yaml` を差し替えたら一緒に上げる。
+pub const CC_NUMBER: &str = "5";
 
 /// 契約賞金引換証(CC)の1アイテム分の交換レート。
 /// 結晶交換所(Pinch Out)相当のデータ・実装はオミット済み。
