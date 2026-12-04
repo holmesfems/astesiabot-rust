@@ -1,14 +1,17 @@
 # engine/external_source（外部データのレジストリ）
 
-外部サイトから取った情報を起動時にまとめて fetch してメモリに持ち、機能側はそこから読む。
+外部データをメモリに持ち、機能側はそこから読む。ゲームデータは Seed を読むだけ（`Source::from_seed`）、
+速く変わるもの（penguin-stats のステージ・ドロップ・区分名、FK のシート）だけ起動時と実行中に fetch する。
 bot にも api にも依存しない。fetch 失敗の扱いと Seed の運用はルートの CLAUDE.md
 （全体のルール）を参照。
 
 ## 仕組み
 
-- `mod.rs`: `ExternalSourceRegistry`。`load` / `refresh_all`（日次の一括 fetch）。`SEED_JOBS`（regen_seeds が回す一覧）もここ。
+- `mod.rs`: `ExternalSourceRegistry`。`load` / `refresh_all`（日次の再 fetch）。`SEED_JOBS`（regen_seeds が回す一覧。
+  `seed_only` が毎日作り直す情報源）もここ。
   **情報源を増やす手順はこのファイルのコメント**。
-- `cache.rs`: `Source<T>`。Seed は読むだけ。`write_seed_file` は regen_seeds 専用。
+- `cache.rs`: `Source<T>`。`from_seed`（Seed だけ）と `load`（fetch、失敗したら Seed）。Seed は読むだけ。
+  `write_seed_file` は regen_seeds 専用。
 - `http.rs`: 全情報源共通の fetch（7s タイムアウト・最大3回リトライ）。巨大 JSON の一部だけ
   使うなら、`Value` を経由しない `fetch_typed_with_retry`。fetch ごとに独自のリトライを書かない。
 
@@ -81,7 +84,7 @@ bot にも api にも依存しない。fetch 失敗の扱いと Seed の運用�
 
 - **Seed だけで持つ**（`jp_first_seen` と同じく `include_str!` で埋め込み、実行時は fetch しない）。
   元の `enemy_database` は JP/CN とも1ファイル16MB あり、変わるのは新しい敵が入るときくらいなので、
-  起動のたびに取りに行かない。更新は `regen_seeds`（週1の Seed 自動 PR）だけ。
+  起動のたびに取りに行かない。更新は `regen_seeds`（毎日の Seed 自動 PR）だけ。
 - `enemy_database` は **レベル1以上がレベル0との差分**（`m_defined` が true のフィールドだけが上書き）。
   レベル0は `m_defined` が false でも `m_value` が基本値。素質（`talentBlackboard`）はレベル側にあれば丸ごと置き換わる。
 - JP は id → レベルの配列、CN は `{"enemies": [{"Key", "Value"}]}` と形が違う。JP に無い敵だけ CN から取る（名前は中国語のまま）。

@@ -83,12 +83,6 @@ async fn main() {
             loop {
                 tokio::time::sleep(duration_until_next_refresh_jst()).await;
                 refresh_state.external_source.refresh_all().await;
-                let pool = refresh_state.external_source.recruit_pool.get().await;
-                if let Err(e) = refresh_state.recruit.rebuild(&pool) {
-                    eprintln!(
-                        "[recruit] 公開求人プールからの再構築に失敗、直前のデータを保持します: {e}"
-                    );
-                }
             }
         });
 

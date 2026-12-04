@@ -36,7 +36,7 @@ const changedFiles = (dir) =>
     .map((line) => line.slice(3).trim());
 
 const lines = [];
-lines.push("週1の自動更新で `cargo run --bin regen_seeds` を回し、理性価値表の golden を出し直しました。");
+lines.push("自動更新で `cargo run --bin regen_seeds` を回し（毎日はゲームデータだけ、週1は全部）、理性価値表の golden を出し直しました。");
 lines.push("");
 
 // テストの結果

@@ -1,4 +1,8 @@
-# 毎週 Seed（data/seed/*.json）を作り直し、理性価値表の golden も出し直して PR を作る。
+# Seed（data/seed/*.json）を作り直し、理性価値表の golden も出し直して PR を作る。
+# ゲームデータの Seed は毎日、全部（penguin-stats・FK のシートの予備の Seed も）は週1で作り直す。
+# ゲームデータは実行時に取りに行かないので、本番に出るのはこの PR を通った Seed だけ。
+# 毎日 commit すると git の履歴が膨らむ ark_matrix（ドロップ数が毎日変わる）は、実行時に2時間ごとに
+# 取り直していて Seed は起動に失敗したときの予備なので、週1に留める。
 # 差分が無ければ PR は作らない。開いたままの PR があれば、それを最新に更新する。
 # regen_seeds が失敗したら（外部の fetch 失敗など）ジョブを失敗させ、PR は作らない。
 # PR は secrets.SEED_PR_TOKEN（astesiabot-rust だけに絞った fine-grained PAT。Contents・Pull requests を
@@ -10,7 +14,8 @@ name: Seed の作り直し
 
 on:
   schedule:
-    - cron: "0 18 * * 0" # 毎週月曜 03:00 JST
+    - cron: "0 18 * * 0" # 毎週月曜 03:00 JST（全部）
+    - cron: "0 18 * * 1-6" # 火〜日曜 03:00 JST（ゲームデータだけ）
   workflow_dispatch:
 
 permissions:
@@ -40,8 +45,14 @@ jobs:
           toolchain: stable
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
 
+      # 毎日の回は Seed だけで持つ情報源（SeedJob の seed_only）だけ。週1の回と手動の実行は全部。
       - name: Seed を作り直す
-        run: cargo run --locked --bin regen_seeds
+        run: |
+          if [ "${{ github.event.schedule }}" = "0 18 * * 1-6" ]; then
+            cargo run --locked --bin regen_seeds -- --seed-only
+          else
+            cargo run --locked --bin regen_seeds
+          fi
         env:
           FK_SHEETS_API_KEY: ${{ secrets.FK_SHEETS_API_KEY }}
           FK_SHEETS_SPREADSHEET_ID: ${{ secrets.FK_SHEETS_SPREADSHEET_ID }}
@@ -78,11 +89,11 @@ jobs:
           add-paths: |
             data/seed/*.json
             src/engine/risei_calculator_engine/testdata/*.json
-          commit-message: Seed を作り直す（週1の自動更新）
-          title: ${{ steps.test.outputs.result == 'ok' && 'Seed を作り直す（週1の自動更新）' || '⚠ Seed を作り直す（週1の自動更新・テスト失敗あり）' }}
+          commit-message: Seed を作り直す（自動更新）
+          title: ${{ steps.test.outputs.result == 'ok' && 'Seed を作り直す（自動更新）' || '⚠ Seed を作り直す（自動更新・テスト失敗あり）' }}
           body-path: ${{ runner.temp }}/pr_body.md
 
-      # テストが通ったら auto-merge を予約する。落ちたら（前の週の予約が残っていても）外す。
+      # テストが通ったら auto-merge を予約する。落ちたら（前の回の予約が残っていても）外す。
       - name: auto-merge を予約する／外す
         if: steps.cpr.outputs.pull-request-number != ''
         env:
