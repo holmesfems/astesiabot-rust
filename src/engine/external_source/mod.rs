@@ -216,6 +216,12 @@ pub const SEED_JOBS: &[SeedJob] = &[
         update: mainland_only::update_seed,
         seed_only: true,
     },
+    // Source ではない（実行時はfetchしない）。大陸版にあって日本版に無い素材・本編ステージ。
+    SeedJob {
+        name: "mainland_only",
+        path: mainland_only::SEED_PATH,
+        update: mainland_only::update_seed,
+    },
     // Source ではない（実行時はfetchしない）。敵のステータスと図鑑。
     SeedJob {
         name: "enemy_data",
