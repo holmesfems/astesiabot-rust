@@ -15,7 +15,9 @@ pub type FetchFn<T> = fn() -> BoxFuture<'static, Result<T, FetchError>>;
 
 /// 外部サイトから取得する情報1つ分のキャッシュ。
 ///
-/// - 起動時は [`Source::load`] で最初の取得を行う。失敗した場合、Seed
+/// - [`Source::from_seed`] で作ったものは Seed を読むだけで、実行時は一切 fetch しない
+///   （ゲームデータ。Seed は毎日の自動 PR で更新され、CI を通ったものだけが本番に出る）。
+/// - [`Source::load`] で作ったものは起動時に最初の取得を行う。失敗した場合、Seed
 ///   （`seed_path` に指定したJSONファイル）があればそれで代替し、無ければ
 ///   panicする。
 /// - 起動後は [`Source::refresh`] を呼ぶたびに再fetchする。失敗した場合は
@@ -30,7 +32,7 @@ pub struct Source<T> {
     name: &'static str,
     fetch_fn: FetchFn<T>,
     cache: RwLock<Arc<T>>,
-    /// `--debug`起動時、常にSeedのままにするためのフラグ。
+    /// Seedのままにする（[`Source::from_seed`] か `--debug` 起動）。
     force_seed_only: bool,
 }
 
@@ -73,6 +75,20 @@ impl<T: Serialize + DeserializeOwned + Send + Sync + 'static> Source<T> {
             fetch_fn,
             cache: RwLock::new(Arc::new(data)),
             force_seed_only,
+        }
+    }
+
+    /// Seed だけで持つ情報源。Seed が無い・読めないなら panic する（Seed はリポジトリに入っていて、
+    /// 読めることはテストで確かめている）。[`Source::refresh`] は何もしない。
+    pub fn from_seed(name: &'static str, seed_path: &'static str, fetch_fn: FetchFn<T>) -> Self {
+        let data = Self::read_seed(seed_path).unwrap_or_else(|| {
+            panic!("[outer_source:{name}] Seed({seed_path})の読み込みに失敗しました")
+        });
+        Self {
+            name,
+            fetch_fn,
+            cache: RwLock::new(Arc::new(data)),
+            force_seed_only: true,
         }
     }
 
@@ -260,5 +276,47 @@ mod tests {
             "keys inside nested arrays sorted"
         );
         assert_eq!(value["arr_order"], serde_json::json!([3, 1, 2]));
+    }
+
+    static FROM_SEED_FETCH_CALLED: AtomicBool = AtomicBool::new(false);
+    fn fetch_flags_from_seed_call() -> BoxFuture<'static, Result<u32, FetchError>> {
+        Box::pin(async {
+            FROM_SEED_FETCH_CALLED.store(true, Ordering::SeqCst);
+            Ok(1)
+        })
+    }
+
+    #[tokio::test]
+    async fn from_seed_reads_seed_and_never_fetches() {
+        let path: &'static str = Box::leak(
+            std::env::temp_dir()
+                .join("astesiabot_test_from_seed.json")
+                .to_string_lossy()
+                .into_owned()
+                .into_boxed_str(),
+        );
+        std::fs::write(path, "55").unwrap();
+        FROM_SEED_FETCH_CALLED.store(false, Ordering::SeqCst);
+
+        let source: Source<u32> =
+            Source::from_seed("test_from_seed", path, fetch_flags_from_seed_call);
+        assert_eq!(*source.get().await, 55);
+        assert!(!source.refresh().await, "refresh must report no update");
+        assert!(
+            !FROM_SEED_FETCH_CALLED.load(Ordering::SeqCst),
+            "fetch must not be called for a seed-only source"
+        );
+
+        std::fs::remove_file(path).ok();
+    }
+
+    #[test]
+    #[should_panic(expected = "の読み込みに失敗しました")]
+    fn from_seed_panics_without_seed() {
+        let _: Source<u32> = Source::from_seed(
+            "test_from_seed_missing",
+            "data/seed/no_such_seed_for_test.json",
+            fetch_always_fails,
+        );
     }
 }

@@ -8,7 +8,7 @@ pub mod model;
 pub mod tag_ocr;
 
 use crate::engine::external_source::recruit_pool::RecruitPool;
-use std::sync::{Arc, RwLock};
+use std::sync::Arc;
 
 /// recruit ドメイン共通のエラー型（bot にも api にも依存しない）
 pub type Error = Box<dyn std::error::Error + Send + Sync>;
@@ -18,9 +18,7 @@ pub type Error = Box<dyn std::error::Error + Send + Sync>;
 pub struct RecruitEngine {
     pub matcher: matcher::Matcher,
     pub labels: labels::TagLabels,
-    /// プールの日次更新で丸ごと差し替える（[`RecruitEngine::rebuild`]）。読む側は
-    /// [`RecruitEngine::data`] でその時点のスナップショット（Arc）を受け取る。
-    data: RwLock<Arc<calc::RecruitData>>,
+    data: Arc<calc::RecruitData>,
 }
 
 impl RecruitEngine {
@@ -28,21 +26,13 @@ impl RecruitEngine {
         Ok(Self {
             matcher: matcher::Matcher::load()?,
             labels: labels::TagLabels::load()?,
-            data: RwLock::new(Arc::new(calc::RecruitData::build(pool)?)),
+            data: Arc::new(calc::RecruitData::build(pool)?),
         })
     }
 
-    /// 現在の計算用データ。awaitを跨いで持っていてよい（更新は差し替えなので影響しない）。
+    /// 計算用データ。awaitを跨いで持っていてよい。
     pub fn data(&self) -> Arc<calc::RecruitData> {
-        self.data.read().unwrap_or_else(|e| e.into_inner()).clone()
-    }
-
-    /// 新しいプールで計算用データを作り直して差し替える。失敗したら何もしない
-    /// （直前のデータのまま）。
-    pub fn rebuild(&self, pool: &RecruitPool) -> Result<(), Error> {
-        let data = Arc::new(calc::RecruitData::build(pool)?);
-        *self.data.write().unwrap_or_else(|e| e.into_inner()) = data;
-        Ok(())
+        self.data.clone()
     }
 
     /// テスト用: Seed（data/seed/recruit_pool.json）のプールでロードする。
