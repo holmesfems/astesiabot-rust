@@ -5,6 +5,7 @@
 //! engineへ移した。DTOは`Serialize`を実装し、REST APIはこれをそのままJSONで返す
 //! (xlsx出力専用の`raw`は`#[serde(skip)]`)。
 
+use super::server::is_mainland_only_category;
 use super::stage_info::DEFAULT_SHOW_MIN_TIMES;
 use super::{
     drop_per_minute, filter_stages_by_show_min_times, RiseiCalculatorEngine, Server, StageItem,
@@ -107,7 +108,6 @@ impl RiseiCalculatorEngine {
         let entries: Vec<(&String, &str)> = file
             .main
             .iter()
-            .chain(file.new.iter())
             .map(|(key, info)| (key, info.to_ja.as_str()))
             .collect();
         entries
@@ -122,14 +122,14 @@ impl RiseiCalculatorEngine {
             .map(|(key, _)| (*key).clone())
     }
 
-    /// riseimaterials相当の計算のみを行う共通部。`new`カテゴリを指定した場合は
+    /// riseimaterials相当の計算のみを行う共通部。大陸版にしか無いカテゴリを指定した場合は
     /// 自動的に大陸版基準になる。整形は呼び出し側の責務。
     pub async fn material_search(
         &self,
         server: Server,
         category_key: &str,
     ) -> Result<MaterialSearchResult, String> {
-        let effective_server = if self.stage_category().new.contains_key(category_key) {
+        let effective_server = if is_mainland_only_category(self.stage_category(), category_key) {
             Server::Mainland
         } else {
             server

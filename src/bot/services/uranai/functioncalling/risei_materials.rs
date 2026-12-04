@@ -15,16 +15,12 @@ struct Args {
     target: String,
 }
 
-/// カテゴリのenum値(`data/risei/stage_category.json`の`main`+`new`の`to_ja`)。
-/// 表記は日本語の`to_ja`（GPT は日本語のままで正しく選べる）。`main`だけでなく大陸先行の`new`も
+/// カテゴリのenum値(`data/risei/stage_category.json`の`to_ja`)。
+/// 表記は日本語の`to_ja`（GPT は日本語のままで正しく選べる）。大陸版にしか無いカテゴリも
 /// 含めるので、実際のカテゴリ一覧と一致する。
 fn material_categories() -> Vec<String> {
     let file = load_stage_category_file().expect("data/risei/stage_category.json should parse");
-    file.main
-        .values()
-        .chain(file.new.values())
-        .map(|c| c.to_ja.clone())
-        .collect()
+    file.main.values().map(|c| c.to_ja.clone()).collect()
 }
 
 impl ToolArgs for Args {
