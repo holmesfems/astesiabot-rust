@@ -10,6 +10,9 @@ use super::spec::{endpoint_usage, ListKind, ENDPOINTS, EVENTS, LISTS, MATERIALS,
 use super::suggest::{stage_not_found, suggest, StageKind};
 use super::{RiseiApiState, PREFIX};
 use crate::engine::risei_calculator_engine::kakin::{jst_now, kakin_comparison};
+use crate::engine::risei_calculator_engine::server::{
+    is_mainland_only_category, StageCategoryInfo,
+};
 use crate::engine::risei_calculator_engine::{RiseiCalculatorEngine, Server};
 use axum::extract::{OriginalUri, Path, Query, State};
 use axum::http::StatusCode;
@@ -21,18 +24,18 @@ pub(super) async fn index(
     State(RiseiApiState { risei: engine, .. }): State<RiseiApiState>,
 ) -> Json<Value> {
     let categories = engine.stage_category();
-    let category_json = |group: &str, map: &std::collections::BTreeMap<String, _>| -> Vec<Value> {
-        map.iter()
-            .map(
-                |(key, info): (
-                    &String,
-                    &crate::engine::risei_calculator_engine::server::StageCategoryInfo,
-                )| { json!({ "key": key, "name": info.to_ja, "group": group }) },
-            )
+    // group は "main"（両方のサーバー）か "new"（大陸版にしか無い）。
+    let (main, new): (Vec<_>, Vec<_>) = categories
+        .main
+        .iter()
+        .partition(|(key, _)| !is_mainland_only_category(categories, key));
+    let category_json = |group: &str, list: Vec<(&String, &StageCategoryInfo)>| -> Vec<Value> {
+        list.into_iter()
+            .map(|(key, info)| json!({ "key": key, "name": info.to_ja, "group": group }))
             .collect()
     };
-    let mut material_categories = category_json("main", &categories.main);
-    material_categories.extend(category_json("new", &categories.new));
+    let mut material_categories = category_json("main", main);
+    material_categories.extend(category_json("new", new));
 
     Json(json!({
         "name": "astesiabot 理性価値計算 API",
@@ -76,7 +79,6 @@ pub(super) async fn materials(
         let all: Vec<(&String, &str)> = file
             .main
             .iter()
-            .chain(file.new.iter())
             .map(|(key, info)| (key, info.to_ja.as_str()))
             .collect();
         return Err(ApiError::new(
@@ -197,7 +199,7 @@ pub(super) async fn lists(
                 .await
                 .into_iter()
                 .map(|(key, stage)| {
-                    let name = file.main.get(&key).or_else(|| file.new.get(&key)).map(|info| info.to_ja.clone());
+                    let name = file.main.get(&key).map(|info| info.to_ja.clone());
                     json!({ "category_key": key, "category": name.unwrap_or_else(|| key.clone()), "stage": stage })
                 })
                 .collect::<Vec<_>>())
