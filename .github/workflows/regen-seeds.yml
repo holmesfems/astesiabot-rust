@@ -45,16 +45,15 @@ jobs:
           toolchain: stable
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
 
-      # 毎日の回はゲームデータだけ。週1の回と手動の実行は全部。
+      # 毎日の回は Seed だけで持つ情報源（SeedJob の seed_only）だけ。週1の回と手動の実行は全部。
       - name: Seed を作り直す
         run: |
           if [ "${{ github.event.schedule }}" = "0 18 * * 1-6" ]; then
-            cargo run --locked --bin regen_seeds -- $GAME_DATA_JOBS
+            cargo run --locked --bin regen_seeds -- --seed-only
           else
             cargo run --locked --bin regen_seeds
           fi
         env:
-          GAME_DATA_JOBS: operator_data operator_combat skill_data item_names formulas recruit_pool operator_birthdays jp_first_seen enemy_data mainland_only
           FK_SHEETS_API_KEY: ${{ secrets.FK_SHEETS_API_KEY }}
           FK_SHEETS_SPREADSHEET_ID: ${{ secrets.FK_SHEETS_SPREADSHEET_ID }}
           # jp_first_seen が GitHub API を叩くときのレート制限対策

@@ -127,6 +127,10 @@ pub struct SeedJob {
     pub name: &'static str,
     pub path: &'static str,
     pub update: fn() -> BoxFuture<'static, Result<(), FetchError>>,
+    /// 実行時に取りに行かず Seed だけで持つ情報源か。true のものは毎日作り直す
+    /// （`regen_seeds -- --seed-only`）。false のものは実行時にも取り直していて Seed は
+    /// 起動に失敗したときの予備なので、週1で足りる。
+    pub seed_only: bool,
 }
 
 /// Seedを持つ情報源の一覧。`cargo run --bin regen_seeds` がこれを順に実行する。
@@ -136,73 +140,87 @@ pub const SEED_JOBS: &[SeedJob] = &[
         name: "operator_data",
         path: operator_data::SEED_PATH,
         update: operator_data::update_seed,
+        seed_only: true,
     },
     SeedJob {
         name: "operator_combat",
         path: operator_combat::SEED_PATH,
         update: operator_combat::update_seed,
+        seed_only: true,
     },
     SeedJob {
         name: "skill_data",
         path: skill_data::SEED_PATH,
         update: skill_data::update_seed,
+        seed_only: true,
     },
     SeedJob {
         name: "item_names",
         path: item_names::SEED_PATH,
         update: item_names::update_seed,
+        seed_only: true,
     },
     SeedJob {
         name: "zones",
         path: zones::SEED_PATH,
         update: zones::update_seed,
+        seed_only: false,
     },
     SeedJob {
         name: "ark_stages",
         path: ark_stages::SEED_PATH,
         update: ark_stages::update_seed,
+        seed_only: false,
     },
     SeedJob {
         name: "ark_matrix",
         path: ark_matrix::SEED_PATH,
         update: ark_matrix::update_seed,
+        seed_only: false,
     },
     SeedJob {
         name: "formulas",
         path: formulas::SEED_PATH,
         update: formulas::update_seed,
+        seed_only: true,
     },
     SeedJob {
         name: "fk_data",
         path: fk_data::SEED_PATH,
         update: fk_data::update_seed,
+        seed_only: false,
     },
     SeedJob {
         name: "recruit_pool",
         path: recruit_pool::SEED_PATH,
         update: recruit_pool::update_seed,
+        seed_only: true,
     },
     SeedJob {
         name: "operator_birthdays",
         path: operator_birthdays::SEED_PATH,
         update: operator_birthdays::update_seed,
+        seed_only: true,
     },
     // Source ではない（実行時はfetchしない）。JPに初めて現れた日の記録を差分だけ追記する。
     SeedJob {
         name: "jp_first_seen",
         path: jp_first_seen::SEED_PATH,
         update: jp_first_seen::update_seed,
+        seed_only: true,
     },
     // Source ではない（実行時はfetchしない）。大陸版にあって日本版に無い素材・本編ステージ。
     SeedJob {
         name: "mainland_only",
         path: mainland_only::SEED_PATH,
         update: mainland_only::update_seed,
+        seed_only: true,
     },
     // Source ではない（実行時はfetchしない）。敵のステータスと図鑑。
     SeedJob {
         name: "enemy_data",
         path: enemy_data::SEED_PATH,
         update: enemy_data::update_seed,
+        seed_only: true,
     },
 ];

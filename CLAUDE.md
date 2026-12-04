@@ -20,7 +20,7 @@ cargo test
 cargo fmt                        # 整形（CI は cargo fmt --check で落とす）
 cargo run                        # bot + API（.env の環境変数が要る。下記）
 cargo run --bin serve_web        # Web UI だけ（bot・外部取得なし、.env 不要。WEB_UI_PORT 既定3001、127.0.0.1のみ）
-cargo run --bin regen_seeds      # data/seed/*.json を作り直す（週1で自動 PR が来るので、手で回すのは急ぐときだけ。`-- enemy_data` のようにジョブ名を渡すとそれだけ）
+cargo run --bin regen_seeds      # data/seed/*.json を作り直す（自動 PR が毎日・週1で来るので、手で回すのは急ぐときだけ。`-- enemy_data` のようにジョブ名を渡すとそれだけ、`-- --seed-only` で Seed だけで持つ情報源だけ）
 $env:UPDATE_GOLDEN=1; cargo test risei_golden; Remove-Item Env:UPDATE_GOLDEN  # Seed を作り直したら理性価値表の golden も出し直す
 $env:INSTA_UPDATE="always"; cargo test; Remove-Item Env:INSTA_UPDATE  # bot の文面の snapshot（snapshots/*.snap）を出し直す。差分を見てから commit
 cargo mutants --file <ファイル> -j 4 -o $env:TEMP -- --lib  # テストが変化に気づけない所を探す（手元専用・時間がかかる。リファクタリングの前に）
@@ -113,18 +113,22 @@ bot と api が engine に依存する。だから同じ計算を Discord でも
   書き換えが要るなら挙動が変わっているので、リファクタリングと分けて理由を書く。整形（`cargo fmt`）・
   `cargo clippy --fix`・コードの移動だけの変更は、ロジックの変更と別の commit にする。触る前に
   `cargo mutants` でその範囲を調べ、生き残った変異（壊してもテストが落ちない所）にテストを足してから始める。
-  bot の文面の snapshot は手で作った DTO から作る（Seed を使うと週1の Seed の PR が毎回落ちる）。
+  bot の文面の snapshot は手で作った DTO から作る（Seed を使うと Seed の自動 PR が毎回落ちる）。
 - **挙動はコード、意図はテストで守る**: コメントには、コードから読み取れない「なぜ」だけを書く。
   中で完結して結果を確かめられる約束（並び順・分割位置・丸め方など）はコメントでなくテストにする。
   外の制約（Heroku・Discord の API・OCR のクセなど）と、速さ・設計の判断はコメントに残す。
   経緯（以前は〜、日付、issue・PR 番号）は commit と PR に書き、コメントには書かない
   （`tests/history_comments.rs` が日付・番号・「以前は」などを見つけると落ちる）。
   他のファイルの挙動を説明するコメントも、相手を直すと古くなるので書かない。
-- **外部データの fetch 失敗**: 起動時に失敗 → Seed があれば使う、無ければ panic。起動後の再 fetch に
-  失敗 → 直前の値のまま続ける（panic しない）。この非対称を崩さない。fetch は `external_source/http.rs`
-  の共通関数（7s タイムアウト・最大3回リトライ）を使う。
+- **ゲームデータは Seed だけで持つ**: オペレーター・スキル・アイテム名・合成レシピ・公開求人・誕生日・
+  敵・大陸版にだけあるものは、実行時に取りに行かない（`Source::from_seed` など）。Seed は毎日の自動 PR で
+  作り直し、CI を通ったものだけが本番に出る。実行時に取り直すのは速く変わるもの（penguin-stats の
+  ステージ・ドロップ・区分名、FK のシート）だけ。
+- **外部データの fetch 失敗**（実行時に取り直すもの）: 起動時に失敗 → Seed があれば使う、無ければ panic。
+  起動後の再 fetch に失敗 → 直前の値のまま続ける（panic しない）。この非対称を崩さない。fetch は
+  `external_source/http.rs` の共通関数（7s タイムアウト・最大3回リトライ）を使う。
 - **実行時にファイルを書かない**: Heroku はファイル書き込みが再起動・再デプロイで消える。Seed は
-  起動時に読むだけで、更新は手元で `regen_seeds` → commit。状態を残したい機能も別の手段を取る
+  起動時に読むだけで、更新は `regen_seeds` → commit（自動 PR か手元）。状態を残したい機能も別の手段を取る
   （例: YouTube のお知らせは Discord の履歴で二重投稿を判定）。
 - **理性価値表は更新と参照を分ける**: `RiseiCalculatorEngine` の参照系（`snapshot()`・検索・lists）は
   メモリ上の計算済みキャッシュを読むだけ。更新は main.rs のループが `REFRESH_INTERVAL`（120分）ごとに
