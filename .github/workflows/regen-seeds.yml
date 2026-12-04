@@ -14,8 +14,9 @@ name: Seed の作り直し
 
 on:
   schedule:
-    - cron: "0 18 * * 0" # 毎週月曜 03:00 JST（全部）
-    - cron: "0 18 * * 1-6" # 火〜日曜 03:00 JST（ゲームデータだけ）
+    # 毎時ちょうどは GitHub 全体で予約が集中して遅れやすいので、分をずらす。
+    - cron: "37 18 * * 0" # 毎週月曜 03:37 JST（全部）
+    - cron: "37 18 * * 1-6" # 火〜日曜 03:37 JST（ゲームデータだけ）
   workflow_dispatch:
 
 permissions:
@@ -48,7 +49,7 @@ jobs:
       # 毎日の回は Seed だけで持つ情報源（SeedJob の seed_only）だけ。週1の回と手動の実行は全部。
       - name: Seed を作り直す
         run: |
-          if [ "${{ github.event.schedule }}" = "0 18 * * 1-6" ]; then
+          if [ "${{ github.event.schedule }}" = "37 18 * * 1-6" ]; then
             cargo run --locked --bin regen_seeds -- --seed-only
           else
             cargo run --locked --bin regen_seeds
