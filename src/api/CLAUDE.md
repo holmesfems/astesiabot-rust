@@ -7,7 +7,7 @@
 - 入口は `mod.rs` の `run_api`（本番）と `web_ui_router()`（本番と `serve_web` で共通の UI ルート）。
 - **UI ルートは `web_ui_router()` に足す**。`run_api` に直接書くと dev 用の `serve_web` と `e2e.mjs`
   から見えなくなり、dev と本番でルートがずれる。`run_api` はそれに状態が要るルート
-  （`/recruitment/`、`/api/risei/*`、FK の catalog.json）と SwaggerUi を足すだけにする。
+  （`/recruitment/`、`/api/risei/*`、`/mcp`、FK の catalog.json）と SwaggerUi を足すだけにする。
 - **絶対 URL（canonical/hreflang/sitemap）は `base_url()` に集約**: `PUBLIC_BASE_URL`（任意）を優先し、
   無ければ `X-Forwarded-Proto` + `Host`（Heroku 等は手前で TLS を終端するので、scheme をヘッダから
   見ないと http になる）。個別にホスト名を書かない。
@@ -49,6 +49,13 @@
   状態を持たないので、skill.zip（正本は `enemy_skill/SKILL.md`）も含めて丸ごと web_ui_router に載せる。
   エラーの形・未知の引数を400にするのは risei と同じで、共通部品は `rest_common.rs`。
   数値は基本値でステージの補正は入らないので、応答には毎回 `note` でそう書く。
+- `mcp/` … `POST /mcp`（MCP サーバー。Streamable HTTP・stateless・認証なし・読むだけ）。ツールは
+  risei と enemies の `EndpointSpec` から作る（`mcp_tool` が名前、`params` と `path_params` の `kind` が
+  inputSchema の型）。呼ばれたら同じ REST をプロセス内で GET して JSON をそのまま返すので、新しい
+  エンドポイントは `mcp_tool` を決めるだけで MCP にも出る（JSON を返さないものは `None`）。
+  `{kind}` などパスに入る値は `path_params` に書く（REST の usage には出ない）。run_api だけに載る
+  （理性価値エンジンが要るため）。手元で試すときに `cargo run -- --debug` を使うと本番の bot も
+  つながるので、使い捨ての example で `mcp::router` だけを立てる。
 
 ## Web UI 共通
 

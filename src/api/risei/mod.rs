@@ -42,7 +42,7 @@ use std::sync::Arc;
 use handlers::{events, index, lists, lists_index, materials, not_found, stages};
 use params::{check_params, required, rfc3339, ApiError, ApiResult, Params};
 pub use skill::{skill_router, SKILL_ZIP_PATH};
-use spec::{endpoint_usage, EndpointSpec, ParamSpec};
+use spec::{endpoint_usage, EndpointSpec, ParamKind, ParamSpec};
 use suggest::suggest;
 
 pub const PREFIX: &str = "/api/risei";
@@ -53,6 +53,11 @@ pub const PREFIX: &str = "/api/risei";
 pub struct RiseiApiState {
     pub risei: Arc<RiseiCalculatorEngine>,
     pub external_source: Arc<ExternalSourceRegistry>,
+}
+
+/// エンドポイントの定義（MCP のツールもここから作る）。
+pub(crate) fn endpoints() -> &'static [&'static EndpointSpec] {
+    spec::ENDPOINTS
 }
 
 /// `/api/risei`以下のルーター。AppStateに依存せず[`RiseiApiState`]だけで動く(テストも同様)。

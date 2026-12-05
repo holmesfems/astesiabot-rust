@@ -30,10 +30,12 @@ utoipa-swagger-ui = { version = "10", features = ["axum", "vendored"] }
 rust_xlsxwriter = "0.101.0"
 zip = { version = "9", default-features = false }
 image = { version = "0.25", default-features = false, features = ["png", "jpeg", "webp"] }
+rmcp = { version = "3", features = ["server", "transport-streamable-http-server"] }
+percent-encoding = "2"
+tower = { version = "0.5", features = ["util"] }
 
 [dev-dependencies]
 calamine = "0.39"
-tower = { version = "0.5", features = ["util"] }
 insta = "1"
 
 # 厳しめのルール（pedantic など）は全部かけず、方針に合うものだけ選んで足す。

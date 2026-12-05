@@ -4,6 +4,7 @@ pub mod fk_kill_calculator;
 mod home;
 mod legacy_host_redirect;
 mod lod_chest_solver;
+pub mod mcp;
 mod origin_secret;
 mod recruitment;
 mod rest_common;
@@ -217,6 +218,10 @@ fn catalog_provider_for(state: Arc<AppState>) -> fk_kill_calculator::CatalogProv
 
 pub async fn run_api(state: Arc<AppState>) {
     let catalog_provider = catalog_provider_for(state.clone());
+    let risei_state = risei::RiseiApiState {
+        risei: state.risei_calculator.clone(),
+        external_source: state.external_source.clone(),
+    };
     let mut app = web_ui_router::<Arc<AppState>>()
         .merge(fk_kill_calculator::catalog_router::<Arc<AppState>>(
             catalog_provider,
@@ -227,10 +232,8 @@ pub async fn run_api(state: Arc<AppState>) {
             post(recruitment::do_recruitment)
                 .layer(DefaultBodyLimit::max(recruitment::MAX_BODY_BYTES)),
         )
-        .merge(risei::router(risei::RiseiApiState {
-            risei: state.risei_calculator.clone(),
-            external_source: state.external_source.clone(),
-        }))
+        .merge(risei::router(risei_state.clone()))
+        .merge(mcp::router(risei_state))
         .merge(swagger_ui())
         .fallback(not_found)
         .with_state(state);

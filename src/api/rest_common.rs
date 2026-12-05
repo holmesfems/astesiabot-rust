@@ -9,16 +9,32 @@ use serde::Serialize;
 use serde_json::{json, Value};
 use std::collections::HashMap;
 
+/// 引数の型。REST はどれも文字列で受けるが、MCP のツールの inputSchema はこれで型を付ける。
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) enum ParamKind {
+    Text,
+    Integer,
+    Number,
+    Boolean,
+    /// 決まった値のどれか。
+    Choice(&'static [&'static str]),
+}
+
 pub(crate) struct ParamSpec {
     pub(crate) name: &'static str,
     pub(crate) required: bool,
     pub(crate) description: &'static str,
+    pub(crate) kind: ParamKind,
 }
 
 pub(crate) struct EndpointSpec {
     pub(crate) path: &'static str,
     pub(crate) description: &'static str,
     pub(crate) params: &'static [ParamSpec],
+    /// パスの `{name}` の部分。REST の usage には出さず、MCP のツールの必須引数になる。
+    pub(crate) path_params: &'static [ParamSpec],
+    /// MCP のツール名。`None` は MCP に出さない（skill.zip のように JSON を返さないもの）。
+    pub(crate) mcp_tool: Option<&'static str>,
 }
 
 pub(crate) fn endpoint_usage(endpoint: &EndpointSpec) -> Value {

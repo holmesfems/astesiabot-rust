@@ -559,3 +559,9 @@ async fn efficiency_lists_are_in_descending_order() {
         );
     }
 }
+
+#[test]
+fn list_kind_keys_match_every_kind() {
+    let keys: Vec<&str> = ListKind::ALL.iter().map(|k| k.key()).collect();
+    assert_eq!(keys, ListKind::KEYS);
+}

@@ -9,7 +9,7 @@
 
 use super::{
     check_params, endpoint_usage, required, rfc3339, suggest, ApiError, ApiResult, EndpointSpec,
-    ParamSpec, Params, RiseiApiState, PREFIX,
+    ParamKind, ParamSpec, Params, RiseiApiState, PREFIX,
 };
 use crate::engine::operator_cost_calc::calc::{
     cost_list_by_elite, cost_list_cost_of_cn_only, cost_list_cost_of_global,
@@ -29,22 +29,26 @@ const OPERATOR_PARAM: ParamSpec = ParamSpec {
     name: "operator",
     required: true,
     description: "オペレーター名(日本語。大陸先行オペレーターも日本語名。例: ブレイズ)。不明な名前は did_you_mean に近い候補を返す",
+    kind: ParamKind::Text,
 };
 const SKILL_PARAM: ParamSpec = ParamSpec {
     name: "skill",
     required: true,
     description: "何番目のスキルか(1〜3の整数)",
+    kind: ParamKind::Integer,
 };
 const STAR_PARAM: ParamSpec = ParamSpec {
     name: "star",
     required: false,
     description: "星の数(4〜6の整数)。kind=elite / mastery では必須。unimplemented_total / implemented_total では指定不可",
+    kind: ParamKind::Integer,
 };
 const ONLY_RECENT_PARAM: ParamSpec = ParamSpec {
     name: "only_recent",
     required: false,
     description: "true なら直近実装/将来実装(大陸版先行)オペレーターのみ(既定 false)。kind=elite / mastery のみ。\
                   順位は絞り込み前の全体順位のまま",
+    kind: ParamKind::Boolean,
 };
 
 pub(super) const OPERATOR_MASTERY: EndpointSpec = EndpointSpec {
@@ -52,23 +56,36 @@ pub(super) const OPERATOR_MASTERY: EndpointSpec = EndpointSpec {
     description: "オペレーターのスキル特化1〜3の消費素材(/operatormastercost)。特化ごと・合計の素材個数と理性価値、\
                   合計の中級素材換算、同じ星の特化ランキング内の順位(ranking)を返す",
     params: &[OPERATOR_PARAM, SKILL_PARAM],
+    path_params: &[],
+    mcp_tool: Some("operator_mastery"),
 };
 pub(super) const OPERATOR_ELITE: EndpointSpec = EndpointSpec {
     path: "/api/risei/operators/elite",
     description: "オペレーターの昇進1・2の消費素材(/operatorelitecost)。★5/6の非昇格オペレーターは\
                   昇進素材ランキング内の順位(ranking)も返す",
     params: &[OPERATOR_PARAM],
+    path_params: &[],
+    mcp_tool: Some("operator_elite"),
 };
 pub(super) const OPERATOR_MODULE: EndpointSpec = EndpointSpec {
     path: "/api/risei/operators/module",
     description: "オペレーターのモジュール消費素材(/operatormodulecost)。モジュールごとにStage.1〜3(phases)と合計。\
                   モジュールが無いオペレーターは404",
     params: &[OPERATOR_PARAM],
+    path_params: &[],
+    mcp_tool: Some("operator_module"),
 };
 pub(super) const OPERATOR_LISTS: EndpointSpec = EndpointSpec {
     path: "/api/risei/operators/lists/{kind}",
     description: "オペレーター消費素材の各種ランキング・統計(/operatorcostlist)。kindは operator_list_kinds 参照",
     params: &[STAR_PARAM, ONLY_RECENT_PARAM],
+    path_params: &[ParamSpec {
+        name: "kind",
+        required: true,
+        description: "ランキング・統計の種類。一覧は risei_info(GET /api/risei) の operator_list_kinds",
+        kind: ParamKind::Choice(&OperatorListKind::KEYS),
+    }],
+    mcp_tool: Some("operator_cost_lists"),
 };
 
 /// `/api/risei/operators/lists/{kind}`の種類（`bot/commands/operator_cost_calc/operatorcostlist.rs`の
@@ -87,6 +104,14 @@ impl OperatorListKind {
         Self::Mastery,
         Self::UnimplementedTotal,
         Self::ImplementedTotal,
+    ];
+
+    /// [`Self::ALL`] と同じ順の [`Self::key`]（テストが突き合わせる）。
+    const KEYS: [&'static str; 4] = [
+        "elite",
+        "mastery",
+        "unimplemented_total",
+        "implemented_total",
     ];
 
     fn key(self) -> &'static str {
@@ -376,5 +401,16 @@ fn parse_only_recent(params: &HashMap<String, String>) -> Result<bool, ApiError>
             format!("only_recent は true か false です: {other}"),
             &OPERATOR_LISTS,
         )),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::OperatorListKind;
+
+    #[test]
+    fn keys_match_every_kind() {
+        let keys: Vec<&str> = OperatorListKind::ALL.iter().map(|k| k.key()).collect();
+        assert_eq!(keys, OperatorListKind::KEYS);
     }
 }

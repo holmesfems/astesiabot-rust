@@ -1,7 +1,7 @@
 //! エンドポイントの定義（`ENDPOINTS` が単一の正本）と lists の種類。
 
 use super::operator_cost;
-pub(super) use crate::api::rest_common::{endpoint_usage, EndpointSpec, ParamSpec};
+pub(super) use crate::api::rest_common::{endpoint_usage, EndpointSpec, ParamKind, ParamSpec};
 use crate::engine::risei_calculator_engine::CC_NUMBER;
 
 const SERVER_PARAM: ParamSpec = ParamSpec {
@@ -9,12 +9,14 @@ const SERVER_PARAM: ParamSpec = ParamSpec {
     required: false,
     description:
         "global(既定。グローバル版=日本版基準) / mainland(大陸版基準。新ステージ・新素材込み)",
+    kind: ParamKind::Choice(&["global", "mainland"]),
 };
 
 const LIMIT_PARAM: ParamSpec = ParamSpec {
     name: "limit",
     required: false,
     description: "返すステージ数の上限(省略時は全件)",
+    kind: ParamKind::Integer,
 };
 
 const INDEX: EndpointSpec = EndpointSpec {
@@ -22,6 +24,8 @@ const INDEX: EndpointSpec = EndpointSpec {
     description:
         "このAPIの使い方一覧(エンドポイント・引数・素材カテゴリ・効率表の種類・最終更新時刻)",
     params: &[],
+    path_params: &[],
+    mcp_tool: Some("risei_info"),
 };
 
 pub(super) const MATERIALS: EndpointSpec = EndpointSpec {
@@ -33,10 +37,13 @@ pub(super) const MATERIALS: EndpointSpec = EndpointSpec {
             name: "target",
             required: true,
             description: "素材カテゴリ。日本語名(例: 砥石)またはキー(中国語名。例: 研磨石)。一覧は GET /api/risei の material_categories",
+            kind: ParamKind::Text,
         },
         SERVER_PARAM,
         LIMIT_PARAM,
     ],
+    path_params: &[],
+    mcp_tool: Some("risei_materials"),
 };
 
 pub(super) const STAGES: EndpointSpec = EndpointSpec {
@@ -49,10 +56,13 @@ pub(super) const STAGES: EndpointSpec = EndpointSpec {
             name: "stage",
             required: true,
             description: "ステージ名(前方一致。大文字小文字を区別する。例: 1-7, 12-17, R8-)",
+            kind: ParamKind::Text,
         },
         SERVER_PARAM,
         LIMIT_PARAM,
     ],
+    path_params: &[],
+    mcp_tool: Some("risei_stages"),
 };
 
 pub(super) const EVENTS: EndpointSpec = EndpointSpec {
@@ -65,10 +75,13 @@ pub(super) const EVENTS: EndpointSpec = EndpointSpec {
             name: "stage",
             required: true,
             description: "ステージ名(前方一致。大文字小文字を区別する。例: SV-8, IW-)",
+            kind: ParamKind::Text,
         },
         SERVER_PARAM,
         LIMIT_PARAM,
     ],
+    path_params: &[],
+    mcp_tool: Some("risei_events"),
 };
 
 pub(super) const LISTS: EndpointSpec = EndpointSpec {
@@ -82,8 +95,16 @@ pub(super) const LISTS: EndpointSpec = EndpointSpec {
             required: false,
             description:
                 "kind=kakin のみ。true でまだ販売前のパックも含める(既定 false=販売中だけ)",
+            kind: ParamKind::Boolean,
         },
     ],
+    path_params: &[ParamSpec {
+        name: "kind",
+        required: true,
+        description: "効率表の種類。一覧は risei_info(GET /api/risei) の list_kinds",
+        kind: ParamKind::Choice(&ListKind::KEYS),
+    }],
+    mcp_tool: Some("risei_lists"),
 };
 
 pub(super) const ENDPOINTS: &[&EndpointSpec] = &[
@@ -119,6 +140,17 @@ impl ListKind {
         Self::Special,
         Self::Cc,
         Self::Kakin,
+    ];
+
+    /// [`Self::ALL`] と同じ順の [`Self::key`]（テストが突き合わせる）。
+    pub(super) const KEYS: [&'static str; 7] = [
+        "base_maps",
+        "values",
+        "te2",
+        "te3",
+        "special",
+        "cc",
+        "kakin",
     ];
 
     pub(super) fn key(self) -> &'static str {
