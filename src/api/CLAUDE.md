@@ -47,8 +47,12 @@
   状態を持たないので、丸ごと web_ui_router に載せる。
   エラーの形・未知の引数を400にするのは risei と同じで、共通部品は `rest_common.rs`。
   数値は基本値でステージの補正は入らないので、応答には毎回 `note` でそう書く。
+- `operators/` … `GET /api/operators/profile`（オペレーターの性能まとめ。認証なし公開）。名前は
+  `engine/operator_name` で照合し、候補が複数なら400で `candidates`、無ければ404で `did_you_mean`。
+  応答が大きくなりやすいので `include`・`skill`・`skill_levels`・`module`・`module_levels` で絞れる。
+  Seed（operator_combat・skill_data）を読むので `run_api` に載せる（serve_web には無い）。
 - `mcp/` … `POST /mcp`（MCP サーバー。Streamable HTTP・stateless・認証なし・読むだけ）。ツールは
-  risei と enemies の `EndpointSpec` から作る（`mcp_tool` が名前、`params` と `path_params` の `kind` が
+  risei・operators・enemies の `EndpointSpec` から作る（`mcp_tool` が名前、`params` と `path_params` の `kind` が
   inputSchema の型）。呼ばれたら同じ REST をプロセス内で GET して JSON をそのまま返すので、新しい
   エンドポイントは `mcp_tool` を決めるだけで MCP にも出る（JSON を返すものだけを EndpointSpec にする）。
   `{kind}` などパスに入る値は `path_params` に書く（REST の usage には出ない）。`/mcp` は run_api だけに載る

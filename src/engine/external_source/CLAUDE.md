@@ -30,6 +30,9 @@ bot にも api にも依存しない。fetch 失敗の扱いと Seed の運用�
 - **operator_combat と operator_data は意図的に別ソース**（オーナー方針: 消費素材ドメインと
   戦闘ドメインを混ぜない）。CN/JP マージ・名前解決・昇格オペレーターの扱いは同じ方針を
   複製している（依存を作らないための意図的な重複）。
+- **operator_combat の `detail`（`combat_detail.rs`）は性能まとめ（`engine/operator_profile`）専用**。
+  フレームキル計算機は使わない。説明文は原文（プレースホルダ入り）のまま持ち、表示するときに
+  `skill_data/description.rs` で blackboard を埋める（潜在・昇進・スキルのレベルで値が変わるため）。
 - **モジュールの振り分けは `tmplId.unwrap_or(charId)`**（operator_data / operator_combat の両方）。
   uniequip_table のエントリは `charId` が基礎オペレーター（前衛アーミヤでも `char_002_amiya`）のままで、
   どの派生形専用かは `tmplId` が持つ。`charId` だけで振ると派生形専用のモジュールが基礎オペレーターに付く。

@@ -5,6 +5,7 @@ mod home;
 mod legacy_host_redirect;
 mod lod_chest_solver;
 pub mod mcp;
+mod operators;
 mod origin_secret;
 mod recruitment;
 mod rest_common;
@@ -236,6 +237,7 @@ pub async fn run_api(state: Arc<AppState>) {
                 .layer(DefaultBodyLimit::max(recruitment::MAX_BODY_BYTES)),
         )
         .merge(risei::router(risei_state.clone()))
+        .merge(operators::router(state.external_source.clone()))
         .merge(mcp::router(risei_state))
         .merge(swagger_ui())
         .fallback(not_found)

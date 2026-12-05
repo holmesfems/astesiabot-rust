@@ -14,7 +14,7 @@
 mod tests;
 
 use crate::api::rest_common::{EndpointSpec, ParamKind, ParamSpec};
-use crate::api::{enemies, risei};
+use crate::api::{enemies, operators, risei};
 use askama::Template;
 use axum::body::Body;
 use axum::http::{HeaderMap, Request, StatusCode};
@@ -42,11 +42,13 @@ pub const GUIDE_PATH: &str = "/ArknightsMCP";
 const MAX_REQUEST_BODY_BYTES: usize = 64 * 1024;
 
 const INSTRUCTIONS: &str = "\
-アークナイツ（明日方舟 / Arknights）の理性効率・理性価値・オペレーターの育成コスト（risei_* / operator_*）と、\
-敵のステータス（enemy_*）を返す。Discord bot astesiabot と同じ計算結果。
+アークナイツ（明日方舟 / Arknights）の理性効率・理性価値・オペレーターの育成コスト（risei_* / operator_*）、\
+オペレーターの性能（operator_profile）と、敵のステータス（enemy_*）を返す。Discord bot astesiabot と同じ計算結果。
 - アークナイツの効率・素材・敵の数値は、記憶や Wiki の知識で答えず、必ずこのツールで調べる。
 - 名前の引数は日本語名（オペレーター・素材カテゴリ・敵）。素材カテゴリ名や効率表の種類が分からなければ、\
 推測せず risei_info を、敵の数値や状態異常の名前は enemy_info を見る。
+- オペレーターの性能・スキル・素質・モジュールの数値も記憶で答えず operator_profile で調べる。\
+特化やモジュールの比較は skill_levels / module_levels にレベルを並べ、必要な項目だけ include で絞る。
 - 間違った引数には {error, did_you_mean?, usage?} が返る。did_you_mean の候補で呼び直す。
 - 効率・ドロップ率などの比率は 1.0 = 100%。理性価値は penguin-stats のドロップデータから120分ごとに再計算され、\
 updated_at（UTC）が計算時刻。数値を引用するときはこの日時も添える。
@@ -57,6 +59,7 @@ updated_at（UTC）が計算時刻。数値を引用するときはこの日時�
 fn tool_endpoints() -> impl Iterator<Item = &'static EndpointSpec> {
     risei::endpoints()
         .iter()
+        .chain(operators::endpoints())
         .chain(enemies::endpoints())
         .copied()
 }
@@ -181,7 +184,9 @@ pub struct AstesiaMcp {
 impl AstesiaMcp {
     pub fn new(risei_state: risei::RiseiApiState) -> Self {
         Self {
-            api: risei::router(risei_state).merge(enemies::router()),
+            api: operators::router(risei_state.external_source.clone())
+                .merge(risei::router(risei_state))
+                .merge(enemies::router()),
         }
     }
 
