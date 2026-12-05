@@ -66,7 +66,7 @@ cargo run --release --bin fit_tag_templates  # 箱とタグの対応を決めて
   YouTube 関係など）。足りないと起動時に panic する（YouTube のお知らせだけは任意で、無ければ起動しない）。
 - 動作確認の URL: `/recruitment/`（POST）、`/WLBatterySimulator`、`/EFRecipeCalculator`、
   `/LodChestSolver`（`/en`）、`/FrameKillCalculator`（`/catalog.json`）、
-  `/api/risei`、`/robots.txt`、`/sitemap.xml`。
+  `/api/risei`、`/mcp`（POST。MCP）、`/robots.txt`、`/sitemap.xml`。
 
 ## Windows での注意
 
