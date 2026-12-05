@@ -372,6 +372,13 @@
       "name": "レイディアン"
     },
     {
+      "char_id": "char_4241_renatu",
+      "cn_name": "初旬",
+      "day": 25,
+      "month": 2,
+      "name": "初旬"
+    },
+    {
       "char_id": "char_4105_almond",
       "cn_name": "杏仁",
       "day": 27,
@@ -659,6 +666,13 @@
       "name": "ローズソルト"
     },
     {
+      "char_id": "char_4240_roland",
+      "cn_name": "罗兰",
+      "day": 1,
+      "month": 4,
+      "name": "罗兰"
+    },
+    {
       "char_id": "char_338_iris",
       "cn_name": "爱丽丝",
       "day": 2,
@@ -699,6 +713,13 @@
       "day": 4,
       "month": 4,
       "name": "ウタゲ"
+    },
+    {
+      "char_id": "char_4152_morphs",
+      "cn_name": "莫菲丝",
+      "day": 4,
+      "month": 4,
+      "name": "莫菲丝"
     },
     {
       "char_id": "char_183_skgoat",
