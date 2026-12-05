@@ -28,6 +28,7 @@ async fn state() -> risei::RiseiApiState {
 fn all_endpoints() -> impl Iterator<Item = &'static EndpointSpec> {
     risei::endpoints()
         .iter()
+        .chain(operators::endpoints())
         .chain(enemies::endpoints())
         .copied()
 }
@@ -224,6 +225,11 @@ async fn tools_return_the_same_json_as_rest() {
             "/api/risei/materials?target=%E7%A0%A5%E7%9F%B3",
         ),
         ("risei_info", json!({}), "/api/risei"),
+        (
+            "operator_profile",
+            json!({ "name": "エクシア", "skill": 3, "skill_levels": [7, 10] }),
+            "/api/operators/profile?name=%E3%82%A8%E3%82%AF%E3%82%B7%E3%82%A2&skill=3&skill_levels=7%2C10",
+        ),
     ];
     for (tool, args, uri) in cases {
         // 小数の最後の桁まで同じであることを見るため、JSON として読まずに文字列で比べる。

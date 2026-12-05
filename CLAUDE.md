@@ -66,7 +66,7 @@ cargo run --release --bin fit_tag_templates  # 箱とタグの対応を決めて
   YouTube 関係など）。足りないと起動時に panic する（YouTube のお知らせだけは任意で、無ければ起動しない）。
 - 動作確認の URL: `/recruitment/`（POST）、`/WLBatterySimulator`、`/EFRecipeCalculator`、
   `/LodChestSolver`（`/en`）、`/FrameKillCalculator`（`/catalog.json`）、
-  `/api/risei`、`/mcp`（POST。MCP）、`/ArknightsMCP`（MCP の案内）、`/robots.txt`、`/sitemap.xml`。
+  `/api/risei`、`/api/operators/profile`、`/mcp`（POST。MCP）、`/ArknightsMCP`（MCP の案内）、`/robots.txt`、`/sitemap.xml`。
 
 ## Windows での注意
 
@@ -93,8 +93,10 @@ src/
 │   ├── recruit/              … 公開求人のタグ抽出・計算・整形（tag_ocr/ はローカルのタグ枠 OCR）
 │   ├── fk_data_search/       … FK 情報の検索
 │   ├── enemy_search/         … 敵のステータスの検索（名前・数値の範囲。基本値でステージの補正は入らない）
+│   ├── operator_name/        … オペレーター名の照合（表記ゆれ・別名・異格・アーミヤの職業違い）
+│   ├── operator_profile/     … オペレーターの性能まとめ（ステータス・範囲・素質・スキル・モジュール・召喚物）
 │   └── fk_kill_calc/         … フレームキル計算機のカタログ組み立て
-├── api/               … axum。/recruitment/、/api/risei/*、各 Web UI ツール
+├── api/               … axum。/recruitment/、/api/risei/*、/api/operators/*、各 Web UI ツール
 └── bot/               … Discord bot。コマンドとチャンネルごとのサービス
 data/                  … 実行時に読む静的データ（recruitment/ risei/ uranai/ fk_kill_calc/ seed/ と名前の仮訳 YAML）
 assets/icon/           … サイトアイコンの元画像と generate.mjs
