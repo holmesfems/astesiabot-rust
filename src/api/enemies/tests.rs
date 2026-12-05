@@ -140,27 +140,3 @@ async fn unknown_path_suggests_endpoint() {
     assert_eq!(status, StatusCode::NOT_FOUND);
     assert!(body["endpoints"].is_array(), "{body}");
 }
-
-#[tokio::test]
-async fn skill_zip_contains_skill_md() {
-    let response = router::<()>()
-        .oneshot(
-            Request::builder()
-                .uri(SKILL_ZIP_PATH)
-                .body(Body::empty())
-                .unwrap(),
-        )
-        .await
-        .unwrap();
-    assert_eq!(response.status(), StatusCode::OK);
-    let bytes = axum::body::to_bytes(response.into_body(), usize::MAX)
-        .await
-        .unwrap();
-    let mut zip = zip::ZipArchive::new(std::io::Cursor::new(bytes.to_vec())).unwrap();
-    let mut file = zip
-        .by_name(&format!("{SKILL_NAME}/SKILL.md"))
-        .expect("SKILL.md が zip にある");
-    let mut text = String::new();
-    std::io::Read::read_to_string(&mut file, &mut text).unwrap();
-    assert_eq!(text, std::fs::read_to_string(SKILL_MD_PATH).unwrap());
-}

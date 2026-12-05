@@ -37,24 +37,24 @@
   `GET /shortcut/recruitment`（iCloud リンクへ307。`shortcut_router()`、web_ui_router に載せる）と、
   Apple Intelligence 非対応機種向けの `GET /shortcut/recruitment-lite`（shortcut.yaml の `lite_url`。版番号は同じ）。
 - `risei/` … `GET /api/risei/*`（理性価値計算と育成コストの REST API。認証なし公開。
-  理性効率動画づくりで Claude が叩く）。エンドポイントの一覧は `spec.rs` の `ENDPOINTS`。engine の DTO をそのまま JSON で返し、エラーは常に JSON で
+  理性効率動画づくりのスキル（ak-studio-fx の arknights-risei-planner）が直接叩くので、MCP があっても残す）。エンドポイントの一覧は `spec.rs` の `ENDPOINTS`。engine の DTO をそのまま JSON で返し、エラーは常に JSON で
   `did_you_mean` / `usage` を添える。`GET /api/risei` が使い方一覧（`ENDPOINTS` 表）。
   `router(RiseiApiState { risei, external_source })` を run_api が merge する（serve_web には無い）。
   `/api/risei/operators/*` は `server` 引数を持たず、bot と同じく `cn_only` で換算サーバを切り替える。
   `/api/risei/lists/kakin` はグローバル版のみ（mainland は400）で、`baselines` / `packs` を返す
   （計算は `engine/risei_calculator_engine/kakin.rs` を bot と共有）。
-- `risei_skill/SKILL.md` … API の使い方スキルの正本。`GET /api/risei/skill.zip`（`skill_router()`。
-  状態不要なので web_ui_router に載せる）がリクエスト毎に zip にする。
 - `enemies/` … `GET /api/enemies/*`（敵のステータスの検索・逆引き。認証なし公開）。データは埋め込みの Seed で
-  状態を持たないので、skill.zip（正本は `enemy_skill/SKILL.md`）も含めて丸ごと web_ui_router に載せる。
+  状態を持たないので、丸ごと web_ui_router に載せる。
   エラーの形・未知の引数を400にするのは risei と同じで、共通部品は `rest_common.rs`。
   数値は基本値でステージの補正は入らないので、応答には毎回 `note` でそう書く。
 - `mcp/` … `POST /mcp`（MCP サーバー。Streamable HTTP・stateless・認証なし・読むだけ）。ツールは
   risei と enemies の `EndpointSpec` から作る（`mcp_tool` が名前、`params` と `path_params` の `kind` が
   inputSchema の型）。呼ばれたら同じ REST をプロセス内で GET して JSON をそのまま返すので、新しい
-  エンドポイントは `mcp_tool` を決めるだけで MCP にも出る（JSON を返さないものは `None`）。
-  `{kind}` などパスに入る値は `path_params` に書く（REST の usage には出ない）。run_api だけに載る
-  （理性価値エンジンが要るため）。手元で試すときに `cargo run -- --debug` を使うと本番の bot も
+  エンドポイントは `mcp_tool` を決めるだけで MCP にも出る（JSON を返すものだけを EndpointSpec にする）。
+  `{kind}` などパスに入る値は `path_params` に書く（REST の usage には出ない）。`/mcp` は run_api だけに載る
+  （理性価値エンジンが要るため）。Claude 向けの配布は MCP だけで、スキル（skill.zip）は出さない
+  （スキルがあると MCP より先に呼ばれるため）。使い方の案内ページ `GET /ArknightsMCP`（`mcpg_index.html`。
+  ツールの一覧も EndpointSpec から作る）は状態不要なので web_ui_router に載せ、トップのカードから入る。手元で試すときに `cargo run -- --debug` を使うと本番の bot も
   つながるので、使い捨ての example で `mcp::router` だけを立てる。
 
 ## Web UI 共通

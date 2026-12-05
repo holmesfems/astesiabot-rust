@@ -1,20 +1,25 @@
 //! MCP サーバー（`POST /mcp`。Streamable HTTP・stateless）。
 //!
 //! `/api/risei/*` と `/api/enemies/*` を MCP のツールとして出す。ツールの名前・説明・引数は
-//! 各 API の `EndpointSpec`（`mcp_tool` が `Some` のもの）から作り、呼ばれたら同じ API を
+//! 各 API の `EndpointSpec` から作り、呼ばれたら同じ API を
 //! プロセスの中で GET して、応答の JSON をそのまま返す。引数のチェック・`did_you_mean`・
 //! `usage` は REST と同じものになる。
 //!
 //! REST と同じく認証なしの公開で、読むだけ。Heroku はプロセスに状態を持てない（再起動で消え、
 //! 複数台にもなり得る）ので、セッションを持たない stateless で動かす。
+//!
+//! 使い方の案内ページ（`GET /ArknightsMCP`）もここに置く。状態が要らないので `web_ui_router()` に載る。
 
 #[cfg(test)]
 mod tests;
 
 use crate::api::rest_common::{EndpointSpec, ParamKind, ParamSpec};
 use crate::api::{enemies, risei};
+use askama::Template;
 use axum::body::Body;
-use axum::http::{Request, StatusCode};
+use axum::http::{HeaderMap, Request, StatusCode};
+use axum::response::Html;
+use axum::routing::get;
 use axum::Router;
 use percent_encoding::{utf8_percent_encode, AsciiSet, NON_ALPHANUMERIC};
 use rmcp::model::{
@@ -31,6 +36,7 @@ use std::sync::Arc;
 use tower::ServiceExt;
 
 pub const PATH: &str = "/mcp";
+pub const GUIDE_PATH: &str = "/ArknightsMCP";
 
 /// `/recruitment/` と同じ上限。ツールの引数は短いので十分。
 const MAX_REQUEST_BODY_BYTES: usize = 64 * 1024;
@@ -53,11 +59,10 @@ fn tool_endpoints() -> impl Iterator<Item = &'static EndpointSpec> {
         .iter()
         .chain(enemies::endpoints())
         .copied()
-        .filter(|e| e.mcp_tool.is_some())
 }
 
 fn find_endpoint(tool: &str) -> Option<&'static EndpointSpec> {
-    tool_endpoints().find(|e| e.mcp_tool == Some(tool))
+    tool_endpoints().find(|e| e.mcp_tool == tool)
 }
 
 fn param_schema(param: &ParamSpec) -> Value {
@@ -89,10 +94,12 @@ fn input_schema(endpoint: &EndpointSpec) -> JsonObject {
 }
 
 fn tool(endpoint: &'static EndpointSpec) -> Tool {
-    let name = endpoint
-        .mcp_tool
-        .expect("tool_endpoints() は mcp_tool があるものだけ");
-    Tool::new(name, endpoint.description, input_schema(endpoint)).with_annotations(
+    Tool::new(
+        endpoint.mcp_tool,
+        endpoint.description,
+        input_schema(endpoint),
+    )
+    .with_annotations(
         ToolAnnotations::new()
             .read_only(true)
             .destructive(false)
@@ -260,4 +267,48 @@ where
         config,
     );
     Router::new().route_service(PATH, service)
+}
+
+struct GuideTool {
+    name: &'static str,
+    description: &'static str,
+}
+
+#[derive(Template)]
+#[template(path = "mcpg_index.html")]
+struct GuideTemplate {
+    base: String,
+    page_path: &'static str,
+    mcp_path: &'static str,
+    tools: Vec<GuideTool>,
+    /// ツール切り替えヘッダー(templates_shared/toolnav.html)用。このページのチップは無い。
+    active_tool: &'static str,
+    lang: &'static str,
+}
+
+async fn guide(headers: HeaderMap) -> Html<String> {
+    let page = GuideTemplate {
+        base: super::base_url(&headers),
+        page_path: GUIDE_PATH,
+        mcp_path: PATH,
+        tools: tool_endpoints()
+            .map(|e| GuideTool {
+                name: e.mcp_tool,
+                description: e.description,
+            })
+            .collect(),
+        active_tool: "mcp",
+        lang: "ja",
+    }
+    .render()
+    .unwrap();
+    Html(page)
+}
+
+/// 案内ページ（`GET /ArknightsMCP`）のルーター。
+pub fn guide_router<S>() -> Router<S>
+where
+    S: Clone + Send + Sync + 'static,
+{
+    Router::new().route(GUIDE_PATH, get(guide))
 }

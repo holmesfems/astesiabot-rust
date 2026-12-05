@@ -1,4 +1,3 @@
-use super::skill::{SKILL_MD_PATH, SKILL_ZIP_PATH};
 use super::spec::{ListKind, ENDPOINTS};
 use super::suggest::suggest;
 use super::*;
@@ -6,7 +5,7 @@ use crate::engine::external_source::ExternalSourceRegistry;
 use crate::engine::risei_calculator_engine::{RiseiCalculatorEngine, Server};
 use axum::body::Body;
 use axum::http::Request;
-use axum::http::{header, StatusCode};
+use axum::http::StatusCode;
 use serde_json::{json, Value};
 use std::sync::Arc;
 use tokio::sync::OnceCell;
@@ -449,42 +448,10 @@ async fn unknown_path_suggests_endpoint() {
     assert_eq!(body["did_you_mean"][0], "/api/risei/materials");
 }
 
-/// run_apiと同じく web_ui_router()(skill_routerを含む) と router() を merge しても
-/// パスが衝突せず、skill.zip と API の両方に届くこと。
+/// run_apiと同じく web_ui_router() と router() を merge してもパスが衝突せず、API に届くこと。
 #[tokio::test]
-async fn skill_zip_coexists_with_api_router() {
+async fn web_ui_router_coexists_with_api_router() {
     let app = crate::api::web_ui_router::<()>().merge(router::<()>(state().await));
-    let response = app
-        .clone()
-        .oneshot(
-            Request::builder()
-                .uri(SKILL_ZIP_PATH)
-                .body(Body::empty())
-                .unwrap(),
-        )
-        .await
-        .unwrap();
-    assert_eq!(response.status(), StatusCode::OK);
-    assert_eq!(response.headers()[header::CONTENT_TYPE], "application/zip");
-    assert_eq!(
-        response.headers()[header::CONTENT_DISPOSITION],
-        "attachment; filename=\"arknights-risei-api.zip\""
-    );
-    let bytes = axum::body::to_bytes(response.into_body(), usize::MAX)
-        .await
-        .unwrap();
-    let mut archive =
-        zip::ZipArchive::new(std::io::Cursor::new(bytes.to_vec())).expect("valid zip");
-    assert_eq!(archive.len(), 1);
-    let mut entry = archive.by_name("arknights-risei-api/SKILL.md").unwrap();
-    let mut in_zip = Vec::new();
-    std::io::Read::read_to_end(&mut entry, &mut in_zip).unwrap();
-    assert_eq!(
-        in_zip,
-        std::fs::read(SKILL_MD_PATH).unwrap(),
-        "zip内のSKILL.mdは正本とバイト一致する"
-    );
-
     let response = app
         .oneshot(
             Request::builder()

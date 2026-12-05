@@ -25,7 +25,7 @@ const INDEX: EndpointSpec = EndpointSpec {
         "このAPIの使い方一覧(エンドポイント・引数・素材カテゴリ・効率表の種類・最終更新時刻)",
     params: &[],
     path_params: &[],
-    mcp_tool: Some("risei_info"),
+    mcp_tool: "risei_info",
 };
 
 pub(super) const MATERIALS: EndpointSpec = EndpointSpec {
@@ -43,7 +43,7 @@ pub(super) const MATERIALS: EndpointSpec = EndpointSpec {
         LIMIT_PARAM,
     ],
     path_params: &[],
-    mcp_tool: Some("risei_materials"),
+    mcp_tool: "risei_materials",
 };
 
 pub(super) const STAGES: EndpointSpec = EndpointSpec {
@@ -62,7 +62,7 @@ pub(super) const STAGES: EndpointSpec = EndpointSpec {
         LIMIT_PARAM,
     ],
     path_params: &[],
-    mcp_tool: Some("risei_stages"),
+    mcp_tool: "risei_stages",
 };
 
 pub(super) const EVENTS: EndpointSpec = EndpointSpec {
@@ -81,7 +81,7 @@ pub(super) const EVENTS: EndpointSpec = EndpointSpec {
         LIMIT_PARAM,
     ],
     path_params: &[],
-    mcp_tool: Some("risei_events"),
+    mcp_tool: "risei_events",
 };
 
 pub(super) const LISTS: EndpointSpec = EndpointSpec {
@@ -104,7 +104,7 @@ pub(super) const LISTS: EndpointSpec = EndpointSpec {
         description: "効率表の種類。一覧は risei_info(GET /api/risei) の list_kinds",
         kind: ParamKind::Choice(&ListKind::KEYS),
     }],
-    mcp_tool: Some("risei_lists"),
+    mcp_tool: "risei_lists",
 };
 
 pub(super) const ENDPOINTS: &[&EndpointSpec] = &[

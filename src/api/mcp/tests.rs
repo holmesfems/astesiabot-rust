@@ -81,14 +81,11 @@ async fn rest(uri: &str) -> Value {
 }
 
 #[test]
-fn every_json_endpoint_is_a_tool_with_a_unique_name() {
+fn every_endpoint_is_a_tool_with_a_unique_name() {
     let mut names = HashSet::new();
     for endpoint in all_endpoints() {
-        let is_zip = endpoint.path.ends_with(".zip");
-        assert_eq!(endpoint.mcp_tool.is_none(), is_zip, "{}", endpoint.path);
-        if let Some(name) = endpoint.mcp_tool {
-            assert!(names.insert(name), "ツール名が重複: {name}");
-        }
+        let name = endpoint.mcp_tool;
+        assert!(names.insert(name), "ツール名が重複: {name}");
     }
     assert_eq!(names.len(), AstesiaMcp::tools().len());
 }
@@ -262,4 +259,32 @@ async fn get_is_not_served() {
         .await
         .unwrap();
     assert_ne!(response.status(), StatusCode::OK);
+}
+
+#[tokio::test]
+async fn guide_page_shows_the_url_and_every_tool() {
+    let response = guide_router::<()>()
+        .oneshot(
+            Request::get(GUIDE_PATH)
+                .header(header::HOST, "astesiabot.com")
+                .header("x-forwarded-proto", "https")
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(response.status(), StatusCode::OK);
+    let bytes = axum::body::to_bytes(response.into_body(), usize::MAX)
+        .await
+        .unwrap();
+    let html = String::from_utf8(bytes.to_vec()).unwrap();
+    assert!(html.contains(r#"<code id="mcp-url">https://astesiabot.com/mcp</code>"#));
+    assert!(html.contains("toolnav-bar"));
+    for tool in AstesiaMcp::tools() {
+        assert!(
+            html.contains(&format!("<code>{}</code>", tool.name)),
+            "{}",
+            tool.name
+        );
+    }
 }

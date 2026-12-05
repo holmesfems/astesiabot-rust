@@ -148,6 +148,9 @@ async fn sitemap(headers: HeaderMap) -> impl IntoResponse {
   <url>
     <loc>{base}/FrameKillCalculator</loc>
   </url>
+  <url>
+    <loc>{base}/ArknightsMCP</loc>
+  </url>
 </urlset>
 "#
     );
@@ -167,8 +170,8 @@ where
     Router::new()
         .merge(home::router())
         .merge(site_icons::router())
-        .merge(risei::skill_router())
         .merge(enemies::router())
+        .merge(mcp::guide_router())
         .merge(recruitment::shortcut_router())
         .route("/health", get(|| async { "ok" }))
         .route("/robots.txt", get(robots))
@@ -340,6 +343,7 @@ mod tests {
             "/LodChestSolver",
             "/LodChestSolver/en",
             "/FrameKillCalculator",
+            "/ArknightsMCP",
         ] {
             let html = get_html(path).await;
             let head = &html[..html.find("</head>").expect(path)];
@@ -477,6 +481,7 @@ mod tests {
             "/WLBatterySimulator",
             "/EFRecipeCalculator",
             "/FrameKillCalculator",
+            "/ArknightsMCP",
         ] {
             assert!(
                 sitemap.contains(&format!("<loc>https://example.com{path}</loc>")),
@@ -504,6 +509,7 @@ mod tests {
             "/LodChestSolver",
             "/LodChestSolver/en",
             "/FrameKillCalculator",
+            "/ArknightsMCP",
         ] {
             let html = get_html(path).await;
             assert!(

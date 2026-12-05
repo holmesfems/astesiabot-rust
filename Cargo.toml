@@ -28,7 +28,6 @@ base64 = "0.22"
 utoipa = { version = "6", features = ["axum_extras"] }
 utoipa-swagger-ui = { version = "10", features = ["axum", "vendored"] }
 rust_xlsxwriter = "0.101.0"
-zip = { version = "9", default-features = false }
 image = { version = "0.25", default-features = false, features = ["png", "jpeg", "webp"] }
 rmcp = { version = "3", features = ["server", "transport-streamable-http-server"] }
 percent-encoding = "2"

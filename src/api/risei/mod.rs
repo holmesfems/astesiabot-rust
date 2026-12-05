@@ -17,17 +17,12 @@
 //!   botと同じくオペレーターの`cn_only`で換算サーバを切り替える(応答の`cn_only`/`values_server`)。
 //!   `AppState`には依存せず、[`RiseiApiState`](理性価値エンジン+外部ソースレジストリ)だけで動く。
 //!
-//! アクセス方法のskill(`src/api/risei_skill/SKILL.md`)は`GET /api/risei/skill.zip`で配布する
-//! (トップページのカードからリンク)。こちらは状態を持たないので[`skill_router`]として
-//! `web_ui_router()`側に載せる(serve_webでも見えるように)。
-//!
 //! ルート一覧・引数の定義は[`ENDPOINTS`]が単一の正本で、`GET /api/risei`(使い方一覧)・
 //! 引数チェック・存在しないパスへのサジェストが全てここから組み立てる。
 
 mod handlers;
 mod operator_cost;
 mod params;
-mod skill;
 mod spec;
 mod suggest;
 #[cfg(test)]
@@ -41,7 +36,6 @@ use std::sync::Arc;
 
 use handlers::{events, index, lists, lists_index, materials, not_found, stages};
 use params::{check_params, required, rfc3339, ApiError, ApiResult, Params};
-pub use skill::{skill_router, SKILL_ZIP_PATH};
 use spec::{endpoint_usage, EndpointSpec, ParamKind, ParamSpec};
 use suggest::suggest;
 

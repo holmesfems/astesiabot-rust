@@ -13,23 +13,19 @@
 mod tests;
 
 use crate::api::rest_common::{
-    check_params, endpoint_usage, parse_limit, required, skill_zip_response, suggest, ApiError,
-    ApiResult, EndpointSpec, ParamKind, ParamSpec, Params,
+    check_params, endpoint_usage, parse_limit, required, suggest, ApiError, ApiResult,
+    EndpointSpec, ParamKind, ParamSpec, Params,
 };
 use crate::engine::enemy_search::{EnemyFilter, EnemySearch, Stat, IMMUNITY_KEYS};
 use crate::engine::external_source::enemy_data::EnemyServer;
 use axum::extract::{OriginalUri, Path, Query};
 use axum::http::StatusCode;
-use axum::response::Response;
 use axum::routing::get;
 use axum::{Json, Router};
 use serde_json::{json, Value};
 use std::collections::HashMap;
 
 pub const PREFIX: &str = "/api/enemies";
-pub const SKILL_ZIP_PATH: &str = "/api/enemies/skill.zip";
-const SKILL_NAME: &str = "arknights-enemy-api";
-const SKILL_MD_PATH: &str = "src/api/enemy_skill/SKILL.md";
 
 const NOTE: &str =
     "数値は敵の基本値。ステージによって使うレベル・上書き・強襲や契約の倍率が違うので、\
@@ -56,7 +52,7 @@ const INDEX: EndpointSpec = EndpointSpec {
         "このAPIの使い方一覧(エンドポイント・引数・数値の名前・状態異常の名前・図鑑の評価の範囲)",
     params: &[],
     path_params: &[],
-    mcp_tool: Some("enemy_info"),
+    mcp_tool: "enemy_info",
 };
 
 const FIND: EndpointSpec = EndpointSpec {
@@ -80,7 +76,7 @@ const FIND: EndpointSpec = EndpointSpec {
         },
     ],
     path_params: &[],
-    mcp_tool: Some("enemy_find"),
+    mcp_tool: "enemy_find",
 };
 
 const DETAIL: EndpointSpec = EndpointSpec {
@@ -93,7 +89,7 @@ const DETAIL: EndpointSpec = EndpointSpec {
         description: "敵の id(例: enemy_1306_mhtrtl)。enemy_find / enemy_search の結果の id",
         kind: ParamKind::Text,
     }],
-    mcp_tool: Some("enemy_detail"),
+    mcp_tool: "enemy_detail",
 };
 
 /// `{key}_min` / `{key}_max` の組。キーは `Stat::key` と同じ(テストが突き合わせる)。
@@ -196,18 +192,10 @@ const SEARCH: EndpointSpec = EndpointSpec {
         "life_point_reduce" => "耐久値の減少量",
     ),
     path_params: &[],
-    mcp_tool: Some("enemy_search"),
+    mcp_tool: "enemy_search",
 };
 
-const SKILL: EndpointSpec = EndpointSpec {
-    path: SKILL_ZIP_PATH,
-    description: "このAPIの使い方の Claude 用スキル(zip。展開して .claude/skills/ に置く)",
-    params: &[],
-    path_params: &[],
-    mcp_tool: None,
-};
-
-const ENDPOINTS: &[&EndpointSpec] = &[&INDEX, &FIND, &SEARCH, &DETAIL, &SKILL];
+const ENDPOINTS: &[&EndpointSpec] = &[&INDEX, &FIND, &SEARCH, &DETAIL];
 
 /// エンドポイントの定義（MCP のツールもここから作る）。
 pub(crate) fn endpoints() -> &'static [&'static EndpointSpec] {
@@ -222,7 +210,6 @@ where
         .route("/", get(index))
         .route("/find", get(find))
         .route("/search", get(search))
-        .route("/skill.zip", get(skill_zip))
         .route("/{id}", get(detail))
         .fallback(not_found);
     Router::new()
@@ -247,7 +234,7 @@ async fn index() -> Json<Value> {
             "エラー時は {error, did_you_mean?, usage?} を返す。did_you_mean は近い候補",
         ],
         "endpoints": ENDPOINTS.iter().map(|e| endpoint_usage(e)).collect::<Vec<_>>(),
-        "skill": SKILL_ZIP_PATH,
+        "mcp": crate::api::mcp::PATH,
         "stats": Stat::ALL.iter().map(|s| json!({ "key": s.key(), "label": s.label() })).collect::<Vec<_>>(),
         "immunities": IMMUNITY_KEYS,
         "level_types": LEVEL_TYPES,
@@ -318,10 +305,6 @@ async fn search(Query(params): Params) -> ApiResult {
         "returned": result.hits.len(),
         "hits": result.hits,
     })))
-}
-
-async fn skill_zip() -> Response {
-    skill_zip_response(SKILL_NAME, SKILL_MD_PATH)
 }
 
 async fn not_found(OriginalUri(uri): OriginalUri) -> ApiError {
