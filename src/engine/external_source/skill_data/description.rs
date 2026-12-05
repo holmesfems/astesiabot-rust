@@ -27,6 +27,34 @@ fn placeholder_regex() -> &'static Regex {
     RE.get_or_init(|| Regex::new(r"\{[^{}]*\}").expect("placeholder pattern must compile"))
 }
 
+fn any_tag_regex() -> &'static Regex {
+    static RE: OnceLock<Regex> = OnceLock::new();
+    RE.get_or_init(|| Regex::new(r"</?[@$][^>]*>|</>").expect("tag pattern must compile"))
+}
+
+/// 素質・特性・モジュール・スキルの各レベルの原文を、blackboard の値で埋めて読める文にする
+/// （ヘッダは付けない）。素質などはスキルと違う種類のタグ（`<@cc.…>` など）も使うので、
+/// タグは `<@…>` / `<$…>` をすべて外す。`duration` はスキルの持続時間の差し込み用。
+pub fn render_template(
+    raw: &str,
+    blackboard: &indexmap::IndexMap<String, f64>,
+    duration: Option<f64>,
+) -> String {
+    if raw.is_empty() {
+        return String::new();
+    }
+    let stripped = any_tag_regex().replace_all(raw, "");
+    let fixed = apply_literal_fixups(&stripped);
+    let mut values: HashMap<String, f64> = blackboard
+        .iter()
+        .map(|(k, v)| (clean_field_name(k), *v))
+        .collect();
+    if let Some(d) = duration {
+        values.entry("duration".to_string()).or_insert(d);
+    }
+    render_placeholders(&fixed, &values).replace("--", "")
+}
+
 /// ハイライトタグ（`<@ba...>`/`<$ba(.dt.)?...>`の開始タグと`</>`終了タグ）を除去する。
 /// 中身のテキストは残す。
 fn strip_tags(s: &str) -> String {
@@ -214,6 +242,7 @@ mod tests {
                     value: Some(*v),
                 })
                 .collect(),
+            range_id: None,
         }
     }
 
@@ -231,6 +260,7 @@ mod tests {
             duration: 0.0,
             duration_type: String::new(),
             blackboard: vec![],
+            range_id: None,
         };
         assert_eq!(build_description(&lv), "");
     }
@@ -396,5 +426,24 @@ mod tests {
             build_description(&lv),
             "パッシブ\n未知指定子{atk:0.00%}と欠けたキー{nokey}と通常0.5"
         );
+    }
+
+    #[test]
+    fn render_template_fills_values_and_strips_every_kind_of_tag() {
+        let bb = indexmap::IndexMap::from([
+            ("attack@atk_scale".to_string(), 1.1),
+            ("attack@times".to_string(), 5.0),
+            ("atk".to_string(), 0.08),
+        ]);
+        assert_eq!(
+            render_template(
+                "<@ba.vup>{attack@times}</>回、<@cc.kw>{attack@atk_scale:0%}</>、{atk:0%}<@ba.talpu>（+2%）</>、{duration}秒",
+                &bb,
+                Some(15.0),
+            ),
+            "5回、110%、8%（+2%）、15秒"
+        );
+        assert_eq!(render_template("", &bb, None), "");
+        assert_eq!(render_template("{unknown}", &bb, None), "{unknown}");
     }
 }

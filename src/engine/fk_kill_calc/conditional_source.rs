@@ -716,6 +716,7 @@ mod tests {
             phase,
             potential_rank,
             blackboard: bb(v),
+            ..Default::default()
         }
     }
 
@@ -754,6 +755,7 @@ mod tests {
             talent_index: idx,
             potential_rank: pr,
             blackboard: bb(v),
+            ..Default::default()
         };
         RawModuleCombat {
             eq_id: "uniequip_x".into(),
@@ -766,6 +768,7 @@ mod tests {
                 vec![],
                 vec![ov(0, 0, 1.0), ov(0, 2, 2.0), ov(1, 0, 9.0)],
             ],
+            stages: vec![],
         }
     }
 

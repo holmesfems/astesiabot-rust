@@ -6,6 +6,11 @@
 //! `operator_data.rs` と同じ方針を踏襲する（詳細は各関数のコメント参照）。
 
 use super::cache::write_seed_file;
+use super::combat_detail::{build_ranges, build_token, parse_module_stages, DetailTables};
+pub use super::combat_detail::{
+    RawAttributeModifier, RawCombatDetail, RawModuleStage, RawModuleTrait, RawPhaseDetail,
+    RawPotential, RawSkillSlot, RawStats, RawToken, RawTraitCandidate,
+};
 use super::http::{client, fetch_json_with_retry};
 use super::{BoxFuture, FetchError};
 use indexmap::IndexMap;
@@ -21,6 +26,11 @@ const PATCH_CHAR_TABLE_URL_CN: &str = "https://raw.githubusercontent.com/Kengxxi
 const PATCH_CHAR_TABLE_URL_JP: &str = "https://raw.githubusercontent.com/ArknightsAssets/ArknightsGamedata/refs/heads/master/jp/gamedata/excel/char_patch_table.json";
 const BATTLE_EQUIP_TABLE_URL_CN: &str = "https://raw.githubusercontent.com/Kengxxiao/ArknightsGameData/master/zh_CN/gamedata/excel/battle_equip_table.json";
 const BATTLE_EQUIP_TABLE_URL_JP: &str = "https://raw.githubusercontent.com/ArknightsAssets/ArknightsGamedata/refs/heads/master/jp/gamedata/excel/battle_equip_table.json";
+const GAMEDATA_CONST_URL_CN: &str = "https://raw.githubusercontent.com/Kengxxiao/ArknightsGameData/master/zh_CN/gamedata/excel/gamedata_const.json";
+const GAMEDATA_CONST_URL_JP: &str = "https://raw.githubusercontent.com/ArknightsAssets/ArknightsGamedata/refs/heads/master/jp/gamedata/excel/gamedata_const.json";
+const RANGE_TABLE_URL_CN: &str = "https://raw.githubusercontent.com/Kengxxiao/ArknightsGameData/master/zh_CN/gamedata/excel/range_table.json";
+const RANGE_TABLE_URL_JP: &str = "https://raw.githubusercontent.com/ArknightsAssets/ArknightsGamedata/refs/heads/master/jp/gamedata/excel/range_table.json";
+const CHAR_META_URL_CN: &str = "https://raw.githubusercontent.com/Kengxxiao/ArknightsGameData/master/zh_CN/gamedata/excel/char_meta_table.json";
 
 /// Seedの保存先。`cargo run --bin regen_seeds` で手動生成し、git commitして
 /// リポジトリに含めておく（起動時fetchが失敗した場合のフォールバック用）。
@@ -73,11 +83,14 @@ pub struct RawModuleCombat {
     /// 上書きしない特性追加等)の候補は含めない(`talent_index`はusizeなので保持できない)。
     #[serde(default)]
     pub talent_overrides_by_level: Vec<Vec<RawModuleTalentOverride>>,
+    /// 性能まとめ用の段ごとのステータス加算と特性の追加・上書き（インデックス0=Lv1）。
+    #[serde(default)]
+    pub stages: Vec<RawModuleStage>,
 }
 
 /// モジュールによる素質上書き候補1件（`battle_equip_table.json`の
 /// `phases[lvIdx].parts[].addOrOverrideTalentDataBundle.candidates[]`）。
-#[derive(Serialize, Deserialize, Clone, Debug)]
+#[derive(Serialize, Deserialize, Clone, Debug, Default)]
 pub struct RawModuleTalentOverride {
     /// このオペレーターの`talents`配列上のインデックス(0始まり)。
     pub talent_index: usize,
@@ -85,11 +98,20 @@ pub struct RawModuleTalentOverride {
     pub potential_rank: u8,
     /// `value`が`None`の項目は除外済み(skill_dataのblackboardと同じ方針)。
     pub blackboard: IndexMap<String, f64>,
+    /// 以下は性能まとめ（`engine/operator_profile`）用の原文（プレースホルダ入り）。
+    #[serde(default)]
+    pub name: String,
+    #[serde(default)]
+    pub upgrade_description: String,
+    #[serde(default)]
+    pub description: String,
+    #[serde(default)]
+    pub range_id: String,
 }
 
 /// 素質(talent)候補1件（`character_table.json`/`char_patch_table.json`の
 /// `talents[i].candidates[]`）。
-#[derive(Serialize, Deserialize, Clone, Debug)]
+#[derive(Serialize, Deserialize, Clone, Debug, Default)]
 pub struct RawTalentCandidate {
     /// 0=PHASE_0(E0)/1=PHASE_1(E1)/2=PHASE_2(E2)。
     pub phase: u8,
@@ -97,6 +119,20 @@ pub struct RawTalentCandidate {
     pub potential_rank: u8,
     /// `value`が`None`の項目は除外済み。
     pub blackboard: IndexMap<String, f64>,
+    /// 以下は性能まとめ（`engine/operator_profile`）用。`unlockCondition.level`。
+    #[serde(default)]
+    pub level: u32,
+    #[serde(default)]
+    pub name: String,
+    /// 原文（プレースホルダ入り）。
+    #[serde(default)]
+    pub description: String,
+    #[serde(default)]
+    pub range_id: String,
+    #[serde(default)]
+    pub token_key: String,
+    #[serde(default)]
+    pub is_hide: bool,
 }
 
 /// 素質1つ分(候補一覧のみ。`talents`配列上のインデックスがtalentIndexに対応する)。
@@ -166,6 +202,9 @@ pub struct RawOperatorCombat {
     /// (S1=E0/S2=E1/S3=E2が大半だが、実データに即して機械抽出する)。
     #[serde(default)]
     pub skill_unlock_phase: Vec<(String, u8)>,
+    /// 性能まとめ（`engine/operator_profile`）だけが使う項目。
+    #[serde(default)]
+    pub detail: RawCombatDetail,
 }
 
 /// オペレーター戦闘生データ一式。
@@ -175,6 +214,12 @@ pub struct OperatorCombat {
     /// 順序に依存する機能は無いが、`operator_data.rs`との一貫性のため合わせる）。
     pub operators: IndexMap<String, RawOperatorCombat>,
     pub name_to_id: HashMap<String, String>,
+    /// 召喚物（`RawCombatDetail::token_ids` から引く）。
+    #[serde(default)]
+    pub tokens: IndexMap<String, RawToken>,
+    /// 攻撃範囲 id → マス目（row, col）。オペレーターは (0, 0)、row が正で前、col が正で右。
+    #[serde(default)]
+    pub ranges: BTreeMap<String, Vec<[i32; 2]>>,
 }
 
 impl OperatorCombat {
@@ -212,6 +257,11 @@ async fn fetch_impl() -> Result<OperatorCombat, FetchError> {
         jp_patch,
         cn_battle_equip,
         jp_battle_equip,
+        cn_const,
+        jp_const,
+        cn_range,
+        jp_range,
+        cn_meta,
     ) = tokio::try_join!(
         fetch_json_with_retry(&client, CHAR_TABLE_URL_CN),
         fetch_json_with_retry(&client, CHAR_TABLE_URL_JP),
@@ -221,7 +271,13 @@ async fn fetch_impl() -> Result<OperatorCombat, FetchError> {
         fetch_json_with_retry(&client, PATCH_CHAR_TABLE_URL_JP),
         fetch_json_with_retry(&client, BATTLE_EQUIP_TABLE_URL_CN),
         fetch_json_with_retry(&client, BATTLE_EQUIP_TABLE_URL_JP),
+        fetch_json_with_retry(&client, GAMEDATA_CONST_URL_CN),
+        fetch_json_with_retry(&client, GAMEDATA_CONST_URL_JP),
+        fetch_json_with_retry(&client, RANGE_TABLE_URL_CN),
+        fetch_json_with_retry(&client, RANGE_TABLE_URL_JP),
+        fetch_json_with_retry(&client, CHAR_META_URL_CN),
     )?;
+    let tables = DetailTables::new(&cn_uniequip, &jp_uniequip, &cn_const, &jp_const, &cn_meta);
 
     // JP未実装オペレーターの名前フォールバック（`operator_data.rs`と同じファイルを使う）。
     let custom: BTreeMap<String, String> =
@@ -237,12 +293,14 @@ async fn fetch_impl() -> Result<OperatorCombat, FetchError> {
         &cn_table,
         &jp_table,
         &custom,
+        &tables,
         &mut operators,
         &mut name_to_id,
     );
     build_patches(
         &cn_patch,
         &jp_patch,
+        &tables,
         &operators.clone(),
         &mut operators,
         &mut name_to_id,
@@ -255,9 +313,28 @@ async fn fetch_impl() -> Result<OperatorCombat, FetchError> {
         &mut operators,
     );
 
+    let mut tokens = IndexMap::new();
+    for op in operators.values() {
+        for id in &op.detail.token_ids {
+            if tokens.contains_key(id) {
+                continue;
+            }
+            let talents = jp_table
+                .get(id.as_str())
+                .or_else(|| cn_table.get(id.as_str()))
+                .map(parse_talents)
+                .unwrap_or_default();
+            if let Some(token) = build_token(id, &cn_table, &jp_table, talents) {
+                tokens.insert(id.clone(), token);
+            }
+        }
+    }
+
     Ok(OperatorCombat {
         operators,
         name_to_id,
+        tokens,
+        ranges: build_ranges(&cn_range, &jp_range).into_iter().collect(),
     })
 }
 
@@ -269,7 +346,7 @@ fn is_char_key(key: &str) -> bool {
 
 /// `unlockCondition.phase`("PHASE_0"/"PHASE_1"/"PHASE_2")を0/1/2へ変換する。
 /// 未知の値は0扱い。
-fn phase_to_u8(phase: &str) -> u8 {
+pub(super) fn phase_to_u8(phase: &str) -> u8 {
     match phase {
         "PHASE_1" => 1,
         "PHASE_2" => 2,
@@ -279,7 +356,7 @@ fn phase_to_u8(phase: &str) -> u8 {
 
 /// blackboard配列(`[{key, value}]`)をIndexMapへ変換する。`value`が無い/数値でない項目は
 /// 除外する(skill_dataのblackboard構築と同じ方針)。
-fn parse_blackboard(value: Option<&Value>) -> IndexMap<String, f64> {
+pub(super) fn parse_blackboard(value: Option<&Value>) -> IndexMap<String, f64> {
     let Some(Value::Array(items)) = value else {
         return IndexMap::new();
     };
@@ -315,10 +392,29 @@ fn parse_talents(source_value: &Value) -> Vec<RawTalent> {
                                 .map(phase_to_u8)?;
                             let potential_rank = c.get("requiredPotentialRank")?.as_u64()? as u8;
                             let blackboard = parse_blackboard(c.get("blackboard"));
+                            let text = |key: &str| {
+                                c.get(key)
+                                    .and_then(Value::as_str)
+                                    .unwrap_or_default()
+                                    .to_string()
+                            };
                             Some(RawTalentCandidate {
                                 phase,
                                 potential_rank,
                                 blackboard,
+                                level: c
+                                    .get("unlockCondition")
+                                    .and_then(|u| u.get("level"))
+                                    .and_then(Value::as_u64)
+                                    .unwrap_or(1) as u32,
+                                name: text("name"),
+                                description: text("description"),
+                                range_id: text("rangeId"),
+                                token_key: text("tokenKey"),
+                                is_hide: c
+                                    .get("isHideTalent")
+                                    .and_then(Value::as_bool)
+                                    .unwrap_or(false),
                             })
                         })
                         .collect()
@@ -367,10 +463,20 @@ fn parse_module_talent_overrides(
                             let potential_rank =
                                 c.get("requiredPotentialRank").and_then(Value::as_u64)? as u8;
                             let blackboard = parse_blackboard(c.get("blackboard"));
+                            let text = |key: &str| {
+                                c.get(key)
+                                    .and_then(Value::as_str)
+                                    .unwrap_or_default()
+                                    .to_string()
+                            };
                             Some(RawModuleTalentOverride {
                                 talent_index: talent_index as usize,
                                 potential_rank,
                                 blackboard,
+                                name: text("name"),
+                                upgrade_description: text("upgradeDescription"),
+                                description: text("description"),
+                                range_id: text("rangeId"),
                             })
                         })
                         .collect::<Vec<_>>()
@@ -490,6 +596,7 @@ fn build_characters(
     cn_table: &Value,
     jp_table: &Value,
     custom: &BTreeMap<String, String>,
+    tables: &DetailTables,
     operators: &mut IndexMap<String, RawOperatorCombat>,
     name_to_id: &mut HashMap<String, String>,
 ) {
@@ -554,6 +661,7 @@ fn build_characters(
             phases,
             atk_trust_max,
             skill_unlock_phase: parse_skill_unlock_phase(source_value),
+            detail: tables.build(key, source_value, jp_value.is_none()),
         };
         name_to_id.insert(name, key.clone());
         operators.insert(key.clone(), raw);
@@ -566,6 +674,7 @@ fn build_characters(
 fn build_patches(
     cn_patch: &Value,
     jp_patch: &Value,
+    tables: &DetailTables,
     base_operators: &IndexMap<String, RawOperatorCombat>,
     operators: &mut IndexMap<String, RawOperatorCombat>,
     name_to_id: &mut HashMap<String, String>,
@@ -634,6 +743,7 @@ fn build_patches(
             phases,
             atk_trust_max,
             skill_unlock_phase: parse_skill_unlock_phase(source_value),
+            detail: tables.build(key, source_value, jp_value.is_none()),
         };
         name_to_id.insert(name, key.clone());
         operators.insert(key.clone(), raw);
@@ -738,6 +848,7 @@ fn build_modules(
                 unlock_phase,
                 unlock_level,
                 talent_overrides_by_level: parse_module_talent_overrides(battle_value),
+                stages: parse_module_stages(battle_value),
             });
     }
 
@@ -779,6 +890,7 @@ mod tests {
             phases: Vec::new(),
             atk_trust_max: 0.0,
             skill_unlock_phase: Vec::new(),
+            detail: RawCombatDetail::default(),
         };
         let mut operators: IndexMap<String, RawOperatorCombat> = IndexMap::new();
         for id in ["char_002_amiya", "char_1001_amiya2", "char_010_chen"] {

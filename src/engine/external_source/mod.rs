@@ -1,6 +1,7 @@
 pub mod ark_matrix;
 pub mod ark_stages;
 pub mod cache;
+mod combat_detail;
 pub mod enemy_data;
 pub mod fk_data;
 pub mod formulas;

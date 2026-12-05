@@ -25,6 +25,9 @@ pub struct RawSkillLevel {
     #[serde(default, rename = "durationType")]
     pub duration_type: String,
     pub blackboard: Vec<RawBlackboardItem>,
+    /// スキル中の攻撃範囲（範囲が変わらないスキルは無い）。
+    #[serde(default, rename = "rangeId")]
+    pub range_id: Option<String>,
 }
 
 #[derive(Deserialize)]

@@ -9,6 +9,8 @@ use std::collections::HashMap;
 mod description;
 mod raw;
 
+pub use description::render_template;
+
 use raw::RawSkillLevel;
 
 const SKILL_TABLE_URL_CN: &str = "https://raw.githubusercontent.com/Kengxxiao/ArknightsGameData/master/zh_CN/gamedata/excel/skill_table.json";
@@ -36,6 +38,32 @@ pub struct SkillItem {
     /// `durationType == "AMMO"`かどうか（`raw.rs::RawSkillLevel::duration_type`参照）。
     #[serde(default)]
     pub is_ammo_skill: bool,
+    /// 以下は性能まとめ（`engine/operator_profile`）用。最大レベルの `skillType`
+    /// （"AUTO" / "MANUAL" / "PASSIVE"）・`spData.spType`・`durationType`。
+    #[serde(default)]
+    pub skill_type: String,
+    #[serde(default)]
+    pub sp_type: String,
+    #[serde(default)]
+    pub duration_type: String,
+    /// 説明文の原文（プレースホルダ入り）。レベル間で同じ文は1つにまとめ、`levels[].template` で指す。
+    #[serde(default)]
+    pub templates: Vec<String>,
+    /// レベル1〜(データに存在する数だけ)。値は `blackboard_by_level` の同じ位置と組で使う。
+    #[serde(default)]
+    pub levels: Vec<SkillLevelInfo>,
+}
+
+/// スキル1レベル分の数値（説明文の値は `SkillItem::blackboard_by_level`）。
+#[derive(Serialize, Deserialize, Default, Clone)]
+#[serde(default)]
+pub struct SkillLevelInfo {
+    pub template: usize,
+    pub sp_cost: i64,
+    pub init_sp: i64,
+    /// 秒。持続の無いスキルは0以下。
+    pub duration: f64,
+    pub range_id: String,
 }
 
 /// スキルID→名前/説明文。
@@ -80,6 +108,11 @@ impl SkillData {
             .get(id)
             .map(|item| item.is_ammo_skill)
             .unwrap_or(false)
+    }
+
+    /// idからスキル1件を丸ごと引く。無ければ`None`。
+    pub fn get(&self, id: &str) -> Option<&SkillItem> {
+        self.id_to_item.get(id)
     }
 
     #[cfg(test)]
@@ -147,14 +180,50 @@ async fn fetch_impl() -> Result<SkillData, FetchError> {
                         .unwrap_or_default()
                 })
                 .collect();
+            let mut templates: Vec<String> = Vec::new();
+            let level_infos: Vec<SkillLevelInfo> = levels
+                .iter()
+                .map(|lv| {
+                    let parsed = serde_json::from_value::<RawSkillLevel>(lv.clone()).ok();
+                    let text = parsed
+                        .as_ref()
+                        .and_then(|p| p.description.clone())
+                        .unwrap_or_default();
+                    let template = match templates.iter().position(|t| *t == text) {
+                        Some(i) => i,
+                        None => {
+                            templates.push(text);
+                            templates.len() - 1
+                        }
+                    };
+                    let Some(p) = parsed else {
+                        return SkillLevelInfo {
+                            template,
+                            ..Default::default()
+                        };
+                    };
+                    SkillLevelInfo {
+                        template,
+                        sp_cost: p.sp_data.sp_cost,
+                        init_sp: p.sp_data.init_sp,
+                        duration: p.duration,
+                        range_id: p.range_id.unwrap_or_default(),
+                    }
+                })
+                .collect();
             id_to_item.insert(
                 id.clone(),
                 SkillItem {
+                    skill_type: level.skill_type.clone(),
+                    sp_type: level.sp_data.sp_type.clone(),
+                    duration_type: level.duration_type.clone(),
                     name: level.name,
                     description,
                     blackboard,
                     blackboard_by_level,
                     is_ammo_skill,
+                    templates,
+                    levels: level_infos,
                 },
             );
         }
