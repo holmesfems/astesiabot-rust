@@ -14,7 +14,7 @@ mod tests;
 
 use crate::api::rest_common::{
     check_params, endpoint_usage, parse_limit, required, skill_zip_response, suggest, ApiError,
-    ApiResult, EndpointSpec, ParamSpec, Params,
+    ApiResult, EndpointSpec, ParamKind, ParamSpec, Params,
 };
 use crate::engine::enemy_search::{EnemyFilter, EnemySearch, Stat, IMMUNITY_KEYS};
 use crate::engine::external_source::enemy_data::EnemyServer;
@@ -47,6 +47,7 @@ const SERVER_PARAM: ParamSpec = ParamSpec {
     name: "server",
     required: false,
     description: "global(日本版にいる敵だけ) / mainland(日本版に未実装で大陸版にだけいる敵。名前は中国語)。省略時は両方",
+    kind: ParamKind::Choice(&["global", "mainland"]),
 };
 
 const INDEX: EndpointSpec = EndpointSpec {
@@ -54,6 +55,8 @@ const INDEX: EndpointSpec = EndpointSpec {
     description:
         "このAPIの使い方一覧(エンドポイント・引数・数値の名前・状態異常の名前・図鑑の評価の範囲)",
     params: &[],
+    path_params: &[],
+    mcp_tool: Some("enemy_info"),
 };
 
 const FIND: EndpointSpec = EndpointSpec {
@@ -66,20 +69,31 @@ const FIND: EndpointSpec = EndpointSpec {
             name: "name",
             required: true,
             description: "敵の名前・id・図鑑番号(例: キッコウソウ, enemy_1306_mhtrtl, HS07)",
+            kind: ParamKind::Text,
         },
         SERVER_PARAM,
         ParamSpec {
             name: "limit",
             required: false,
             description: "返す敵の数の上限(既定 10)",
+            kind: ParamKind::Integer,
         },
     ],
+    path_params: &[],
+    mcp_tool: Some("enemy_find"),
 };
 
 const DETAIL: EndpointSpec = EndpointSpec {
     path: "/api/enemies/{id}",
     description: "id(例: enemy_1306_mhtrtl)で敵1体の全レベルの詳細を返す",
     params: &[],
+    path_params: &[ParamSpec {
+        name: "id",
+        required: true,
+        description: "敵の id(例: enemy_1306_mhtrtl)。enemy_find / enemy_search の結果の id",
+        kind: ParamKind::Text,
+    }],
+    mcp_tool: Some("enemy_detail"),
 };
 
 /// `{key}_min` / `{key}_max` の組。キーは `Stat::key` と同じ(テストが突き合わせる)。
@@ -91,63 +105,75 @@ macro_rules! search_params {
                     name: concat!($key, "_min"),
                     required: false,
                     description: concat!($label, "の下限(この値を含む)"),
+                    kind: ParamKind::Number,
                 },
                 ParamSpec {
                     name: concat!($key, "_max"),
                     required: false,
                     description: concat!($label, "の上限(この値を含む)"),
+                    kind: ParamKind::Number,
                 },
             )*
             ParamSpec {
                 name: "level_type",
                 required: false,
                 description: "NORMAL(通常) / ELITE(精鋭) / BOSS(ボス)",
+                kind: ParamKind::Choice(&LEVEL_TYPES),
             },
             ParamSpec {
                 name: "apply_way",
                 required: false,
                 description: "MELEE(近接攻撃) / RANGED(遠距離攻撃) / ALL / NONE(攻撃しない)",
+                kind: ParamKind::Choice(&APPLY_WAYS),
             },
             ParamSpec {
                 name: "motion",
                 required: false,
                 description: "WALK(地上) / FLY(飛行)",
+                kind: ParamKind::Choice(&MOTIONS),
             },
             ParamSpec {
                 name: "affected_by",
                 required: false,
                 description: "この状態異常が効く敵だけ(カンマ区切りで複数ならすべて効く)。名前は GET /api/enemies の immunities",
+                kind: ParamKind::Text,
             },
             ParamSpec {
                 name: "immune_to",
                 required: false,
                 description: "この状態異常が効かない敵だけ(カンマ区切りで複数ならすべて効かない)",
+                kind: ParamKind::Text,
             },
             ParamSpec {
                 name: "text",
                 required: false,
                 description: "名前・図鑑の「ステータス」欄・説明のどれかに含む語(例: 軽減, 分裂, 物理ダメージ)",
+                kind: ParamKind::Text,
             },
             SERVER_PARAM,
             ParamSpec {
                 name: "include_hidden",
                 required: false,
                 description: "true で図鑑に載らない敵(召喚物・装置など)も含める(既定 false)",
+                kind: ParamKind::Boolean,
             },
             ParamSpec {
                 name: "sort",
                 required: false,
                 description: "並べ替える数値の名前(例: hp, def)。省略時は id 順",
+                kind: ParamKind::Text,
             },
             ParamSpec {
                 name: "order",
                 required: false,
                 description: "asc(既定。小さい順) / desc(大きい順)",
+                kind: ParamKind::Choice(&["asc", "desc"]),
             },
             ParamSpec {
                 name: "limit",
                 required: false,
                 description: "返す件数の上限(既定 50、最大 500)。total は上限で切る前の件数",
+                kind: ParamKind::Integer,
             },
         ]
     };
@@ -169,15 +195,24 @@ const SEARCH: EndpointSpec = EndpointSpec {
         "range" => "攻撃範囲の半径(マス)",
         "life_point_reduce" => "耐久値の減少量",
     ),
+    path_params: &[],
+    mcp_tool: Some("enemy_search"),
 };
 
 const SKILL: EndpointSpec = EndpointSpec {
     path: SKILL_ZIP_PATH,
     description: "このAPIの使い方の Claude 用スキル(zip。展開して .claude/skills/ に置く)",
     params: &[],
+    path_params: &[],
+    mcp_tool: None,
 };
 
 const ENDPOINTS: &[&EndpointSpec] = &[&INDEX, &FIND, &SEARCH, &DETAIL, &SKILL];
+
+/// エンドポイントの定義（MCP のツールもここから作る）。
+pub(crate) fn endpoints() -> &'static [&'static EndpointSpec] {
+    ENDPOINTS
+}
 
 pub fn router<S>() -> Router<S>
 where
