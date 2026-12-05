@@ -5,7 +5,6 @@ use super::params::{
     check_params, parse_limit, parse_server, parse_upcoming, required, rfc3339, truncate, ApiError,
     ApiResult, Params,
 };
-use super::skill::SKILL_ZIP_PATH;
 use super::spec::{endpoint_usage, ListKind, ENDPOINTS, EVENTS, LISTS, MATERIALS, STAGES};
 use super::suggest::{stage_not_found, suggest, StageKind};
 use super::{RiseiApiState, PREFIX};
@@ -53,7 +52,7 @@ pub(super) async fn index(
             "エラー時は {error, did_you_mean?, usage?} を返す。did_you_mean は近い候補",
         ],
         "endpoints": ENDPOINTS.iter().map(|e| endpoint_usage(e)).collect::<Vec<_>>(),
-        "skill": SKILL_ZIP_PATH,
+        "mcp": crate::api::mcp::PATH,
         "servers": ["global", "mainland"],
         "material_categories": material_categories,
         "list_kinds": list_kinds_json(),

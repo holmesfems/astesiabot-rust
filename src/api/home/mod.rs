@@ -75,8 +75,8 @@ mod tests {
         assert!(html.contains("href=\"/LodChestSolver\""));
         assert!(html.contains("href=\"https://github.com/holmesfems/ai-kaisetsu-studio\""));
         assert!(html.contains("href=\"https://github.com/holmesfems/clawd-parade\""));
-        assert!(html.contains(r#"href="/api/risei/skill.zip" download"#));
-        assert!(html.contains(r#"href="/api/enemies/skill.zip" download"#));
+        assert!(html.contains(r#"href="/ArknightsMCP""#));
+        assert!(!html.contains("skill.zip"));
         assert!(html.contains("<h2>エンドフィールド</h2>"));
         assert!(html.contains("<h2>他の趣味ツール</h2>"));
         assert!(html.contains(r#"<script src="/static/planisphere.js" defer></script>"#));

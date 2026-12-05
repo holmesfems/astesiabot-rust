@@ -152,7 +152,6 @@ dependencies = [
  "tower-http",
  "utoipa",
  "utoipa-swagger-ui",
- "zip",
 ]
 
 [[package]]

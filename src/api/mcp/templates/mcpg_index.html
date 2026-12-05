@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>アークナイツデータ検索MCP | astesiabot</title>
+{% include "head_icons.html" %}
+<meta name="description" content="アークナイツの理性効率・理性価値・オペレーターの育成コスト・敵のステータスを、Claude から直接検索できる MCP サーバー。claude.ai のカスタムコネクタに URL を登録するだけで使えます。">
+<link rel="canonical" href="{{ base }}{{ page_path }}">
+<meta property="og:type" content="website">
+<meta property="og:title" content="アークナイツデータ検索MCP（Claude用）">
+<meta property="og:description" content="理性効率・育成コスト・敵のステータスを Claude から直接検索。">
+<meta property="og:url" content="{{ base }}{{ page_path }}">
+<meta property="og:locale" content="ja_JP">
+{% include "og_square_image.html" %}
+<style>
+  :root{
+    --bg:#070a1c;
+    --plate:#0d1233;
+    --gold:#E3C67B;
+    --gold-dim:#8F7A48;
+    --ivory:#F1E9D2;
+    --text:#e4e7f0;
+    --faint:#b0b7ca;
+    --toolnav-bg:rgba(9,12,32,.86);
+    --toolnav-border:rgba(227,198,123,.22);
+    --toolnav-scrollbar:rgba(227,198,123,.3);
+    --toolnav-label:#9aa2b8;
+    --toolnav-chip-bg:rgba(255,255,255,.04);
+    --toolnav-chip-fg:var(--text);
+    --toolnav-chip-hover-bg:rgba(227,198,123,.10);
+    --toolnav-chip-hover-fg:var(--ivory);
+  }
+  *{box-sizing:border-box}
+  body{
+    margin:0;background:var(--bg);color:var(--text);
+    font-family:"Hiragino Kaku Gothic ProN","Hiragino Sans","Yu Gothic",Meiryo,system-ui,sans-serif;
+    line-height:1.75;
+  }
+  main{max-width:760px;margin:0 auto;padding:40px 20px 72px}
+  h1{font-size:28px;color:var(--ivory);margin:0 0 8px;letter-spacing:.04em}
+  h2{
+    font-size:18px;color:var(--gold);margin:44px 0 12px;padding-bottom:6px;
+    border-bottom:1px solid rgba(143,122,72,.5);letter-spacing:.06em;
+  }
+  .lead{color:var(--faint);margin:0}
+  .badges{display:flex;flex-wrap:wrap;gap:8px;margin:16px 0 0;padding:0;list-style:none}
+  .badges li{
+    font-size:12.5px;color:var(--gold);border:1px solid var(--gold-dim);
+    border-radius:999px;padding:2px 12px;
+  }
+  .url-box{
+    display:flex;align-items:center;gap:10px;margin-top:28px;padding:14px 16px;
+    background:var(--plate);border:1px solid var(--gold-dim);border-radius:10px;
+  }
+  .url-box .label{font-size:12px;color:var(--faint);white-space:nowrap}
+  .url-box code{
+    flex:1;min-width:0;overflow-x:auto;white-space:nowrap;
+    font:600 16px/1.4 ui-monospace,"Cascadia Code",Consolas,monospace;color:var(--ivory);
+  }
+  button.copy{
+    flex:none;cursor:pointer;font:inherit;font-size:13px;color:var(--ivory);
+    background:rgba(227,198,123,.12);border:1px solid var(--gold);border-radius:6px;padding:6px 14px;
+  }
+  button.copy:hover{background:rgba(227,198,123,.22)}
+  button.copy:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+  ol.steps{margin:0;padding-left:1.4em}
+  ol.steps li{margin:6px 0}
+  .muted{color:var(--faint);font-size:14px}
+  pre{
+    margin:10px 0 0;padding:12px 14px;overflow-x:auto;
+    background:var(--plate);border:1px solid rgba(143,122,72,.4);border-radius:8px;
+    font:14px/1.5 ui-monospace,"Cascadia Code",Consolas,monospace;color:var(--ivory);
+  }
+  ul.examples{margin:0;padding-left:1.2em}
+  ul.examples li{margin:4px 0}
+  table{width:100%;border-collapse:collapse;font-size:14px}
+  th,td{text-align:left;vertical-align:top;padding:8px 10px;border-bottom:1px solid rgba(143,122,72,.25)}
+  th{color:var(--faint);font-weight:normal;font-size:12.5px}
+  td code{color:var(--gold);font-family:ui-monospace,"Cascadia Code",Consolas,monospace;white-space:nowrap}
+  td.desc{color:var(--text)}
+  a{color:var(--gold)}
+  @media (max-width:560px){
+    h1{font-size:23px}
+    .url-box{flex-wrap:wrap}
+    .url-box code{flex-basis:100%;order:2}
+    .url-box .label{order:1}
+    button.copy{order:3}
+    td code{white-space:normal;word-break:break-all}
+  }
+</style>
+</head>
+<body>
+{% include "toolnav.html" %}
+<main>
+  <h1>アークナイツデータ検索MCP</h1>
+  <p class="lead">アークナイツの理性効率・理性価値・オペレーターの育成コスト・敵のステータスを、Claude から直接検索できる MCP サーバーです。Discord の astesiabot と同じ計算結果を返します。</p>
+  <ul class="badges">
+    <li>無料</li>
+    <li>ログイン不要</li>
+    <li>読み取り専用</li>
+  </ul>
+
+  <div class="url-box">
+    <span class="label">コネクタ URL</span>
+    <code id="mcp-url">{{ base }}{{ mcp_path }}</code>
+    <button type="button" class="copy" id="copy-url">コピー</button>
+  </div>
+
+  <h2>claude.ai で使う</h2>
+  <ol class="steps">
+    <li>claude.ai の「設定」→「コネクタ」を開く</li>
+    <li>「カスタムコネクタを追加」を押し、名前（例: Astesiabot MCP）と上の URL を入れて追加する</li>
+    <li>チャットで、下の例のように聞く</li>
+  </ol>
+  <p class="muted">デスクトップ版・スマホ版の Claude でも、同じアカウントならそのまま使えます。</p>
+
+  <h2>Claude Code で使う</h2>
+  <pre><code>claude mcp add --transport http astesiabot {{ base }}{{ mcp_path }}</code></pre>
+
+  <h2>聞き方の例</h2>
+  <ul class="examples">
+    <li>砥石はどこで掘るのがいい？</li>
+    <li>ブレイズのS2特化に必要な素材と理性価値は？</li>
+    <li>今の課金パックでお得なのは？</li>
+    <li>キッコウソウの防御と術耐性は？</li>
+    <li>防御が高くて術耐性が低い敵を探して</li>
+  </ul>
+
+  <h2>使えるツール</h2>
+  <table>
+    <thead><tr><th>ツール</th><th>内容</th></tr></thead>
+    <tbody>
+    {% for tool in tools %}
+      <tr><td><code>{{ tool.name }}</code></td><td class="desc">{{ tool.description }}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</main>
+<script>
+  (function () {
+    var button = document.getElementById("copy-url");
+    var url = document.getElementById("mcp-url").textContent;
+    button.addEventListener("click", function () {
+      navigator.clipboard.writeText(url).then(function () {
+        button.textContent = "コピーしました";
+        setTimeout(function () { button.textContent = "コピー"; }, 1600);
+      }, function () {
+        var range = document.createRange();
+        range.selectNodeContents(document.getElementById("mcp-url"));
+        var selection = window.getSelection();
+        selection.removeAllRanges();
+        selection.addRange(range);
+        button.textContent = "選択しました";
+      });
+    });
+  })();
+</script>
+</body>
+</html>

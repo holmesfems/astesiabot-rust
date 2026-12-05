@@ -57,7 +57,7 @@ pub(super) const OPERATOR_MASTERY: EndpointSpec = EndpointSpec {
                   合計の中級素材換算、同じ星の特化ランキング内の順位(ranking)を返す",
     params: &[OPERATOR_PARAM, SKILL_PARAM],
     path_params: &[],
-    mcp_tool: Some("operator_mastery"),
+    mcp_tool: "operator_mastery",
 };
 pub(super) const OPERATOR_ELITE: EndpointSpec = EndpointSpec {
     path: "/api/risei/operators/elite",
@@ -65,7 +65,7 @@ pub(super) const OPERATOR_ELITE: EndpointSpec = EndpointSpec {
                   昇進素材ランキング内の順位(ranking)も返す",
     params: &[OPERATOR_PARAM],
     path_params: &[],
-    mcp_tool: Some("operator_elite"),
+    mcp_tool: "operator_elite",
 };
 pub(super) const OPERATOR_MODULE: EndpointSpec = EndpointSpec {
     path: "/api/risei/operators/module",
@@ -73,7 +73,7 @@ pub(super) const OPERATOR_MODULE: EndpointSpec = EndpointSpec {
                   モジュールが無いオペレーターは404",
     params: &[OPERATOR_PARAM],
     path_params: &[],
-    mcp_tool: Some("operator_module"),
+    mcp_tool: "operator_module",
 };
 pub(super) const OPERATOR_LISTS: EndpointSpec = EndpointSpec {
     path: "/api/risei/operators/lists/{kind}",
@@ -85,7 +85,7 @@ pub(super) const OPERATOR_LISTS: EndpointSpec = EndpointSpec {
         description: "ランキング・統計の種類。一覧は risei_info(GET /api/risei) の operator_list_kinds",
         kind: ParamKind::Choice(&OperatorListKind::KEYS),
     }],
-    mcp_tool: Some("operator_cost_lists"),
+    mcp_tool: "operator_cost_lists",
 };
 
 /// `/api/risei/operators/lists/{kind}`の種類（`bot/commands/operator_cost_calc/operatorcostlist.rs`の

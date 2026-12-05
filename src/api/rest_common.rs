@@ -2,7 +2,7 @@
 //! エンドポイントの定義、エラー応答、クエリ引数の検証、近い候補（did_you_mean）。
 
 use axum::extract::Query;
-use axum::http::{header, StatusCode};
+use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
 use axum::Json;
 use serde::Serialize;
@@ -33,8 +33,8 @@ pub(crate) struct EndpointSpec {
     pub(crate) params: &'static [ParamSpec],
     /// パスの `{name}` の部分。REST の usage には出さず、MCP のツールの必須引数になる。
     pub(crate) path_params: &'static [ParamSpec],
-    /// MCP のツール名。`None` は MCP に出さない（skill.zip のように JSON を返さないもの）。
-    pub(crate) mcp_tool: Option<&'static str>,
+    /// MCP のツール名。
+    pub(crate) mcp_tool: &'static str,
 }
 
 pub(crate) fn endpoint_usage(endpoint: &EndpointSpec) -> Value {
@@ -198,48 +198,4 @@ fn levenshtein(a: &str, b: &str) -> usize {
         prev = cur;
     }
     prev[b.len()]
-}
-
-/// skillのzipをリクエストごとにディスクから組み立てる。
-/// SKILL.mdを直しても再ビルド不要で、配布物が古くなることも無い。
-fn build_skill_zip(skill_name: &str, md_path: &str) -> std::io::Result<Vec<u8>> {
-    use std::io::{Cursor, Write};
-    use zip::write::SimpleFileOptions;
-    use zip::CompressionMethod;
-
-    let options = SimpleFileOptions::default().compression_method(CompressionMethod::Stored);
-    let mut writer = zip::ZipWriter::new(Cursor::new(Vec::new()));
-    let data = std::fs::read(md_path)?;
-    writer
-        .start_file(format!("{skill_name}/SKILL.md"), options)
-        .map_err(std::io::Error::other)?;
-    writer.write_all(&data)?;
-    Ok(writer.finish().map_err(std::io::Error::other)?.into_inner())
-}
-
-/// skill の zip（`{skill_name}/SKILL.md` だけを入れたもの）を返す。
-pub(crate) fn skill_zip_response(skill_name: &str, md_path: &str) -> Response {
-    match build_skill_zip(skill_name, md_path) {
-        Ok(bytes) => (
-            StatusCode::OK,
-            [
-                (header::CONTENT_TYPE, "application/zip".to_string()),
-                (
-                    header::CONTENT_DISPOSITION,
-                    format!("attachment; filename=\"{skill_name}.zip\""),
-                ),
-            ],
-            bytes,
-        )
-            .into_response(),
-        Err(e) => {
-            // デプロイ事故（ファイル欠落等）を黙って隠さない。
-            eprintln!("{skill_name} の skill.zip の組み立てに失敗しました: {e}");
-            (
-                StatusCode::INTERNAL_SERVER_ERROR,
-                "failed to build skill.zip",
-            )
-                .into_response()
-        }
-    }
 }
