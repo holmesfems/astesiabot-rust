@@ -51,8 +51,8 @@ async fn rpc(method: &str, params: Value) -> (StatusCode, Value) {
     (status, json)
 }
 
-/// ツールを呼び、(isError, 本文の JSON) を返す。
-async fn call_tool(name: &str, arguments: Value) -> (bool, Value) {
+/// ツールを呼び、(isError, 本文の文字列) を返す。
+async fn call_tool_text(name: &str, arguments: Value) -> (bool, String) {
     let (status, response) = rpc(
         "tools/call",
         json!({ "name": name, "arguments": arguments }),
@@ -64,11 +64,17 @@ async fn call_tool(name: &str, arguments: Value) -> (bool, Value) {
         .as_str()
         .unwrap_or_else(|| panic!("text の無い応答: {response}"));
     let is_error = result["isError"].as_bool().unwrap_or(false);
-    (is_error, serde_json::from_str(text).unwrap())
+    (is_error, text.to_string())
 }
 
-/// 同じものを REST で GET した本文。
-async fn rest(uri: &str) -> Value {
+/// ツールを呼び、(isError, 本文の JSON) を返す。
+async fn call_tool(name: &str, arguments: Value) -> (bool, Value) {
+    let (is_error, text) = call_tool_text(name, arguments).await;
+    (is_error, serde_json::from_str(&text).unwrap())
+}
+
+/// 同じものを REST で GET した本文（読み込まずに文字列のまま）。
+async fn rest(uri: &str) -> String {
     let response = AstesiaMcp::new(state().await)
         .api
         .oneshot(Request::get(uri).body(Body::empty()).unwrap())
@@ -77,7 +83,7 @@ async fn rest(uri: &str) -> Value {
     let bytes = axum::body::to_bytes(response.into_body(), usize::MAX)
         .await
         .unwrap();
-    serde_json::from_slice(&bytes).unwrap()
+    String::from_utf8(bytes.to_vec()).unwrap()
 }
 
 #[test]
@@ -215,10 +221,16 @@ async fn tools_return_the_same_json_as_rest() {
             json!({ "id": "enemy_1306_mhtrtl" }),
             "/api/enemies/enemy_1306_mhtrtl",
         ),
+        (
+            "risei_materials",
+            json!({ "target": "砥石" }),
+            "/api/risei/materials?target=%E7%A0%A5%E7%9F%B3",
+        ),
         ("risei_info", json!({}), "/api/risei"),
     ];
     for (tool, args, uri) in cases {
-        let (is_error, body) = call_tool(tool, args).await;
+        // 小数の最後の桁まで同じであることを見るため、JSON として読まずに文字列で比べる。
+        let (is_error, body) = call_tool_text(tool, args).await;
         assert!(!is_error, "{tool}: {body}");
         assert_eq!(body, rest(uri).await, "{tool}");
     }

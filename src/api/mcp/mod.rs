@@ -156,8 +156,8 @@ fn build_uri(endpoint: &EndpointSpec, args: &JsonObject) -> Result<String, Value
     Ok(path)
 }
 
-fn json_result(status: StatusCode, body: Value) -> CallToolResult {
-    let content = vec![ContentBlock::text(body.to_string())];
+fn json_result(status: StatusCode, body: String) -> CallToolResult {
+    let content = vec![ContentBlock::text(body)];
     if status.is_success() {
         CallToolResult::success(content)
     } else {
@@ -191,7 +191,7 @@ impl AstesiaMcp {
         };
         let uri = match build_uri(endpoint, args) {
             Ok(uri) => uri,
-            Err(body) => return Ok(json_result(StatusCode::BAD_REQUEST, body)),
+            Err(body) => return Ok(json_result(StatusCode::BAD_REQUEST, body.to_string())),
         };
         let request = Request::get(&uri)
             .body(Body::empty())
@@ -206,8 +206,12 @@ impl AstesiaMcp {
         let bytes = axum::body::to_bytes(response.into_body(), usize::MAX)
             .await
             .map_err(|e| McpError::internal_error(e.to_string(), None))?;
-        let body = serde_json::from_slice(&bytes)
-            .unwrap_or_else(|_| json!({ "error": String::from_utf8_lossy(&bytes) }));
+        // 本文は読み込み直さずにそのまま渡す。serde_json の既定の f64 の読み込みは最後の1桁が
+        // ずれることがあり、読んで書き直すと REST と値が変わる。
+        let body = match String::from_utf8(bytes.to_vec()) {
+            Ok(text) if serde_json::from_str::<serde::de::IgnoredAny>(&text).is_ok() => text,
+            _ => json!({ "error": String::from_utf8_lossy(&bytes) }).to_string(),
+        };
         Ok(json_result(status, body))
     }
 }
