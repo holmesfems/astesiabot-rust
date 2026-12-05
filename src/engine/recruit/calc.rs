@@ -241,6 +241,11 @@ impl RecruitData {
         self.tag_name_order.iter().any(|t| t == name)
     }
 
+    /// tagList.json の全タグの正式名（定義順）。
+    pub fn tag_names(&self) -> &[String] {
+        &self.tag_name_order
+    }
+
     /// title 用：既知タグのみ・定義順ソートした「名前」を返す。
     pub fn normalize_names(&self, input: &[String]) -> Vec<String> {
         self.normalize_input(input)

@@ -25,11 +25,19 @@ async fn state() -> risei::RiseiApiState {
         .clone()
 }
 
+fn recruit() -> Arc<RecruitEngine> {
+    static RECRUIT: std::sync::OnceLock<Arc<RecruitEngine>> = std::sync::OnceLock::new();
+    RECRUIT
+        .get_or_init(|| Arc::new(RecruitEngine::load_from_seed()))
+        .clone()
+}
+
 fn all_endpoints() -> impl Iterator<Item = &'static EndpointSpec> {
     risei::endpoints()
         .iter()
         .chain(operators::endpoints())
         .chain(enemies::endpoints())
+        .chain(recruit_api::endpoints())
         .copied()
 }
 
@@ -42,7 +50,10 @@ async fn rpc(method: &str, params: Value) -> (StatusCode, Value) {
         .header(header::ACCEPT, "application/json, text/event-stream")
         .body(Body::from(body.to_string()))
         .unwrap();
-    let response = router::<()>(state().await).oneshot(request).await.unwrap();
+    let response = router::<()>(state().await, recruit())
+        .oneshot(request)
+        .await
+        .unwrap();
     let status = response.status();
     let bytes = axum::body::to_bytes(response.into_body(), usize::MAX)
         .await
@@ -76,7 +87,7 @@ async fn call_tool(name: &str, arguments: Value) -> (bool, Value) {
 
 /// 同じものを REST で GET した本文（読み込まずに文字列のまま）。
 async fn rest(uri: &str) -> String {
-    let response = AstesiaMcp::new(state().await)
+    let response = AstesiaMcp::new(state().await, recruit())
         .api
         .oneshot(Request::get(uri).body(Body::empty()).unwrap())
         .await
@@ -230,6 +241,16 @@ async fn tools_return_the_same_json_as_rest() {
             json!({ "name": "エクシア", "skill": 3, "skill_levels": [7, 10] }),
             "/api/operators/profile?name=%E3%82%A8%E3%82%AF%E3%82%B7%E3%82%A2&skill=3&skill_levels=7%2C10",
         ),
+        (
+            "recruit_calc",
+            json!({ "tags": "Sniper,AoE,Debuff,Ranged,Top Operator" }),
+            "/api/recruitment/calc?tags=Sniper%2CAoE%2CDebuff%2CRanged%2CTop%20Operator",
+        ),
+        (
+            "recruit_guaranteed",
+            json!({ "star": 5 }),
+            "/api/recruitment/guaranteed?star=5",
+        ),
     ];
     for (tool, args, uri) in cases {
         // 小数の最後の桁まで同じであることを見るため、JSON として読まずに文字列で比べる。
@@ -266,7 +287,7 @@ async fn unknown_tool_is_a_protocol_error() {
 
 #[tokio::test]
 async fn get_is_not_served() {
-    let response = router::<()>(state().await)
+    let response = router::<()>(state().await, recruit())
         .oneshot(
             Request::get(PATH)
                 .header(header::HOST, "astesiabot.com")

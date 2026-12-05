@@ -5,6 +5,7 @@ pub mod jp_release;
 pub mod labels;
 pub mod matcher;
 pub mod model;
+pub mod tag_input;
 pub mod tag_ocr;
 
 use crate::engine::external_source::recruit_pool::RecruitPool;

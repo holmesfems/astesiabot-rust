@@ -164,8 +164,10 @@ mod tests {
         dotenvy::dotenv().ok();
         let moderation = ModerationState::from_env();
         let outer_source = engine::external_source::ExternalSourceRegistry::load(false).await;
-        let recruit = engine::recruit::RecruitEngine::load(&*outer_source.recruit_pool.get().await)
-            .expect("recruit data should load");
+        let recruit = std::sync::Arc::new(
+            engine::recruit::RecruitEngine::load(&*outer_source.recruit_pool.get().await)
+                .expect("recruit data should load"),
+        );
         let risei_calculator =
             engine::risei_calculator_engine::RiseiCalculatorEngine::load(&outer_source)
                 .await

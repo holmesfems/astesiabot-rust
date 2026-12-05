@@ -3,7 +3,7 @@ use std::cmp::Reverse;
 use std::collections::BTreeSet;
 
 /// 並び順（display_chunks と response_for_ai で共通）。安定ソートの重ねがけで、最後が最優先。
-fn sort_items(items: &mut [MatchItem]) {
+pub(crate) fn sort_items(items: &mut [MatchItem]) {
     items.sort_by_key(|a| Reverse(a.combo.len()));
     items.sort_by_key(|a| a.operators.len());
     items.sort_by(|a, b| {

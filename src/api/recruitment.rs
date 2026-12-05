@@ -147,7 +147,7 @@ pub(super) fn legacy_host_reply(base: &str) -> TagReplyData {
 const PICKUP_ALIASES: &[(&str, &str)] = &[("GALLUS2", "GALLUS²")];
 
 /// pickupOperators の各名前を正式表記へ寄せる（前後空白の除去 + 別名の置き換え）。
-fn normalize_pickup_operators(names: Vec<String>) -> Vec<String> {
+pub(super) fn normalize_pickup_operators(names: Vec<String>) -> Vec<String> {
     names
         .into_iter()
         .map(|name| {
