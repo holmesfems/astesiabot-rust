@@ -91,6 +91,14 @@ impl Matcher {
         })
     }
 
+    /// 正式名の、日本版の画面での表記（`狙撃` → `狙撃タイプ`）。辞書に無ければ None。
+    pub fn ja_label(&self, official: &str) -> Option<&str> {
+        self.ja
+            .iter()
+            .find(|(_, tag)| *tag == official)
+            .map(|(label, _)| label.as_str())
+    }
+
     /// OCR全文テキストからタグ集合を判定。
     pub fn match_tag(&self, result: &str) -> MatchResult {
         // 改行で分割 → strip → clear正規表現除去 → 誤字置換

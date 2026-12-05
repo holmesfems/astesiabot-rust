@@ -67,7 +67,7 @@ async fn main() {
     let uranai = astesiabot_rust::bot::services::uranai::UranaiState::from_env();
     let local_ocr = astesiabot_rust::bot::services::recruit::local_ocr::LocalOcr::from_env();
     let state = Arc::new(AppState {
-        recruit: recruit_engine,
+        recruit: Arc::new(recruit_engine),
         moderation,
         external_source,
         risei_calculator,

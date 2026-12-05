@@ -7,6 +7,7 @@ mod lod_chest_solver;
 pub mod mcp;
 mod operators;
 mod origin_secret;
+mod recruit_api;
 mod recruitment;
 mod rest_common;
 pub mod risei;
@@ -47,7 +48,8 @@ fn swagger_ui() -> SwaggerUi {
 
 /// アプリ全体で共有する状態。
 pub struct AppState {
-    pub recruit: RecruitEngine,
+    /// 公開求人の計算データ。REST API（`/api/recruitment/*`）と MCP のルーターにも渡すので Arc で持つ。
+    pub recruit: Arc<RecruitEngine>,
     pub moderation: ModerationState,
     /// 外部サイトから取得する情報のレジストリ（operator_data など）。
     pub external_source: Arc<ExternalSourceRegistry>,
@@ -238,7 +240,8 @@ pub async fn run_api(state: Arc<AppState>) {
         )
         .merge(risei::router(risei_state.clone()))
         .merge(operators::router(state.external_source.clone()))
-        .merge(mcp::router(risei_state))
+        .merge(recruit_api::router(state.recruit.clone()))
+        .merge(mcp::router(risei_state, state.recruit.clone()))
         .merge(swagger_ui())
         .fallback(not_found)
         .with_state(state);

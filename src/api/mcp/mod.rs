@@ -1,6 +1,6 @@
 //! MCP サーバー（`POST /mcp`。Streamable HTTP・stateless）。
 //!
-//! `/api/risei/*` と `/api/enemies/*` を MCP のツールとして出す。ツールの名前・説明・引数は
+//! `/api/risei/*`・`/api/operators/*`・`/api/enemies/*`・`/api/recruitment/*` を MCP のツールとして出す。ツールの名前・説明・引数は
 //! 各 API の `EndpointSpec` から作り、呼ばれたら同じ API を
 //! プロセスの中で GET して、応答の JSON をそのまま返す。引数のチェック・`did_you_mean`・
 //! `usage` は REST と同じものになる。
@@ -14,7 +14,8 @@
 mod tests;
 
 use crate::api::rest_common::{EndpointSpec, ParamKind, ParamSpec};
-use crate::api::{enemies, operators, risei};
+use crate::api::{enemies, operators, recruit_api, risei};
+use crate::engine::recruit::RecruitEngine;
 use askama::Template;
 use axum::body::Body;
 use axum::http::{HeaderMap, Request, StatusCode};
@@ -43,12 +44,13 @@ const MAX_REQUEST_BODY_BYTES: usize = 64 * 1024;
 
 const INSTRUCTIONS: &str = "\
 アークナイツ（明日方舟 / Arknights）の理性効率・理性価値・オペレーターの育成コスト（risei_* / operator_*）、\
-オペレーターの性能（operator_profile）と、敵のステータス（enemy_*）を返す。Discord bot astesiabot と同じ計算結果。
+オペレーターの性能（operator_profile）、敵のステータス（enemy_*）、公開求人のタグ計算（recruit_*）を返す。Discord bot astesiabot と同じ計算結果。
 - アークナイツの効率・素材・敵の数値は、記憶や Wiki の知識で答えず、必ずこのツールで調べる。
 - 名前の引数は日本語名（オペレーター・素材カテゴリ・敵）。素材カテゴリ名や効率表の種類が分からなければ、\
 推測せず risei_info を、敵の数値や状態異常の名前は enemy_info を見る。
 - オペレーターの性能・スキル・素質・モジュールの数値も記憶で答えず operator_profile で調べる。\
 特化やモジュールの比較は skill_levels / module_levels にレベルを並べ、必要な項目だけ include で絞る。
+- 公開求人のタグは、画面の表示どおりの文字で recruit_calc に渡す（翻訳しない。言語で日本版か大陸版かを判別する）。応答の tags で読み方を確かめる。結果だけを返すので、どれを選ぶかは自分で決める。
 - 間違った引数には {error, did_you_mean?, usage?} が返る。did_you_mean の候補で呼び直す。
 - 効率・ドロップ率などの比率は 1.0 = 100%。理性価値は penguin-stats のドロップデータから120分ごとに再計算され、\
 updated_at（UTC）が計算時刻。数値を引用するときはこの日時も添える。
@@ -61,6 +63,7 @@ fn tool_endpoints() -> impl Iterator<Item = &'static EndpointSpec> {
         .iter()
         .chain(operators::endpoints())
         .chain(enemies::endpoints())
+        .chain(recruit_api::endpoints())
         .copied()
 }
 
@@ -177,16 +180,17 @@ fn json_result(status: StatusCode, body: String) -> CallToolResult {
 
 #[derive(Clone)]
 pub struct AstesiaMcp {
-    /// `/api/risei/*` と `/api/enemies/*` だけを載せたルーター。ツールはこれを GET する。
+    /// ツールに出す REST API だけを載せたルーター。ツールはこれを GET する。
     api: Router,
 }
 
 impl AstesiaMcp {
-    pub fn new(risei_state: risei::RiseiApiState) -> Self {
+    pub fn new(risei_state: risei::RiseiApiState, recruit: Arc<RecruitEngine>) -> Self {
         Self {
             api: operators::router(risei_state.external_source.clone())
                 .merge(risei::router(risei_state))
-                .merge(enemies::router()),
+                .merge(enemies::router())
+                .merge(recruit_api::router(recruit)),
         }
     }
 
@@ -257,11 +261,11 @@ impl ServerHandler for AstesiaMcp {
 }
 
 /// `POST /mcp` を受けるルーター。
-pub fn router<S>(risei_state: risei::RiseiApiState) -> Router<S>
+pub fn router<S>(risei_state: risei::RiseiApiState, recruit: Arc<RecruitEngine>) -> Router<S>
 where
     S: Clone + Send + Sync + 'static,
 {
-    let handler = AstesiaMcp::new(risei_state);
+    let handler = AstesiaMcp::new(risei_state, recruit);
     let config = StreamableHttpServerConfig::default()
         .with_legacy_session_mode(false)
         .with_json_response(true)
