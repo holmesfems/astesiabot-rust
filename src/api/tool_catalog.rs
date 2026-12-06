@@ -11,8 +11,9 @@
 mod tests;
 
 use crate::api::rest_common::{EndpointSpec, ParamKind, ParamSpec};
-use crate::api::{enemies, operators, recruit_api, risei};
+use crate::api::{enemies, fk, operators, recruit_api, risei};
 use crate::engine::external_source::ExternalSourceRegistry;
+use crate::engine::fk_data_search::FkDataSearchEngine;
 use crate::engine::recruit::RecruitEngine;
 use crate::engine::risei_calculator_engine::RiseiCalculatorEngine;
 use axum::body::Body;
@@ -25,13 +26,15 @@ use tower::ServiceExt;
 
 pub(crate) const INSTRUCTIONS: &str = "\
 アークナイツ（明日方舟 / Arknights）の理性効率・理性価値・オペレーターの育成コスト（risei_* / operator_*）、\
-オペレーターの性能（operator_profile）、敵のステータス（enemy_*）、公開求人のタグ計算（recruit_*）を返す。Discord bot astesiabot と同じ計算結果。
+オペレーターの性能（operator_profile）、敵のステータス（enemy_*）、公開求人のタグ計算（recruit_*）、\
+フレームキル（FK）の情報（fk_search）を返す。Discord bot astesiabot と同じ計算結果。
 - アークナイツの効率・素材・敵の数値は、記憶や Wiki の知識で答えず、必ずこのツールで調べる。
 - 名前の引数は日本語名（オペレーター・素材カテゴリ・敵）。素材カテゴリ名や効率表の種類が分からなければ、\
 推測せず risei_info を、敵の数値や状態異常の名前は enemy_info を見る。
 - オペレーターの性能・スキル・素質・モジュールの数値も記憶で答えず operator_profile で調べる。\
 特化やモジュールの比較は skill_levels / module_levels にレベルを並べ、必要な項目だけ include で絞る。
 - 公開求人のタグは、画面の表示どおりの文字で recruit_calc に渡す（翻訳しない。言語で日本版か大陸版かを判別する）。応答の tags で読み方を確かめる。結果だけを返すので、どれを選ぶかは自分で決める。
+- フレームキル（FK）の数は fk_search で調べる。スキルが複数あれば choices の skill で呼び直す。
 - 間違った引数には {error, did_you_mean?, usage?} が返る。did_you_mean の候補で呼び直す。
 - 効率・ドロップ率などの比率は 1.0 = 100%。理性価値は penguin-stats のドロップデータから120分ごとに再計算され、\
 updated_at（UTC）が計算時刻。数値を引用するときはこの日時も添える。
@@ -44,6 +47,7 @@ pub struct ToolDeps {
     pub risei: Arc<RiseiCalculatorEngine>,
     pub external_source: Arc<ExternalSourceRegistry>,
     pub recruit: Arc<RecruitEngine>,
+    pub fk_data_search: Arc<FkDataSearchEngine>,
 }
 
 /// ツールにする API 群1つ: エンドポイントの定義と、それを受けるルーター。
@@ -71,6 +75,10 @@ fn recruit_router(deps: &ToolDeps) -> Router {
     recruit_api::router(deps.recruit.clone())
 }
 
+fn fk_router(deps: &ToolDeps) -> Router {
+    fk::router(deps.fk_data_search.clone(), deps.external_source.clone())
+}
+
 /// ツールにする API 群の唯一の一覧（ツールの並び順もこの順）。
 const GROUPS: &[ToolGroup] = &[
     ToolGroup {
@@ -88,6 +96,10 @@ const GROUPS: &[ToolGroup] = &[
     ToolGroup {
         endpoints: recruit_api::endpoints,
         router: recruit_router,
+    },
+    ToolGroup {
+        endpoints: fk::endpoints,
+        router: fk_router,
     },
 ];
 
@@ -381,6 +393,7 @@ pub(crate) async fn test_deps() -> ToolDeps {
             risei,
             external_source,
             recruit: Arc::new(RecruitEngine::load_from_seed()),
+            fk_data_search: Arc::new(FkDataSearchEngine::new()),
         }
     })
     .await

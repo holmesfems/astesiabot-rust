@@ -63,7 +63,7 @@ async fn main() {
             .await
             .expect("理性価値表の初期計算に失敗"),
     );
-    let fk_data_search = engine::fk_data_search::FkDataSearchEngine::new();
+    let fk_data_search = std::sync::Arc::new(engine::fk_data_search::FkDataSearchEngine::new());
     let uranai = astesiabot_rust::bot::services::uranai::UranaiState::from_env();
     let local_ocr = astesiabot_rust::bot::services::recruit::local_ocr::LocalOcr::from_env();
     let recruit = Arc::new(recruit_engine);
@@ -72,6 +72,7 @@ async fn main() {
             risei: risei_calculator.clone(),
             external_source: external_source.clone(),
             recruit: recruit.clone(),
+            fk_data_search: fk_data_search.clone(),
         },
     );
     let state = Arc::new(AppState {

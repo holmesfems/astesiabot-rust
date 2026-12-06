@@ -1,5 +1,6 @@
 mod ef_recipe_calculator;
 mod enemies;
+mod fk;
 pub mod fk_kill_calculator;
 mod home;
 mod legacy_host_redirect;
@@ -57,8 +58,9 @@ pub struct AppState {
     /// 理性価値表の計算エンジン（グローバル版・大陸版）。REST API(`/api/risei`)の
     /// ルーターにも単体で渡すためArcで持つ（`external_source`も同じ理由でArc）。
     pub risei_calculator: Arc<RiseiCalculatorEngine>,
-    /// FK情報スプレッドシートの鮮度管理（読み取り駆動で1時間毎に再fetch）。
-    pub fk_data_search: FkDataSearchEngine,
+    /// FK情報スプレッドシートの鮮度管理（読み取り駆動で1時間毎に再fetch）。/fksearch・FK計算機・
+    /// `/api/fk` で同じ時計を共有するので Arc で持つ。
+    pub fk_data_search: Arc<FkDataSearchEngine>,
     /// 占い館（OpenAIチャット）の会話セッション・課金ロール判定・APIクライアント。
     pub uranai: UranaiState,
     /// 公開求人のローカル OCR（タグ枠のテンプレート照合）。モードは LOCAL_OCR_MODE（既定 off）。

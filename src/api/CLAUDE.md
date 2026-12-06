@@ -59,6 +59,10 @@
   タグは画面の表示どおりの文字で受け、言語で日本版か大陸版かを判別する（`engine/recruit/tag_input.rs`）。
   読めないタグは黙って捨てずに400（読み違いのまま計算させない）。結果だけを返し、どれを選ぶかは呼び出し側が決める
   （おすすめは返さない）。`RecruitEngine` を読むので `run_api` に載せる（serve_web には無い）。
+- `fk/` … `GET /api/fk/search`（フレームキルの表。`/fksearch` と同じ。認証なし公開・オーナー了承済み）。名前は
+  `engine/fk_data_search` で照合してから完全一致で引き、無ければ404で `did_you_mean`、表にいる候補が複数なら400で
+  `candidates`。それ以外は200で `status`（found / needs_skill_selection / skill_not_found）。表の鮮度は
+  `AppState.fk_data_search`（/fksearch・FK計算機と同じ時計）。出典は README・トップにも出さない（オーナーの判断）。
 - `mcp/` … `POST /mcp`（MCP サーバー。Streamable HTTP・stateless・認証なし・読むだけ）。ツールは
   risei・operators・enemies・recruit_api の `EndpointSpec` から作る（`mcp_tool` が名前、`params` と `path_params` の `kind` が
   inputSchema の型）。呼ばれたら同じ REST をプロセス内で GET して JSON をそのまま返すので、新しい
