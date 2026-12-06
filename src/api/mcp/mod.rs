@@ -13,11 +13,10 @@
 #[cfg(test)]
 mod tests;
 
-use crate::api::rest_common::EndpointSpec;
 #[cfg(test)]
 use crate::api::tool_catalog::build_uri;
 use crate::api::tool_catalog::{
-    input_schema, tool_endpoints, ToolInvoker, UnknownTool, INSTRUCTIONS,
+    mcp_input_schema, tool_defs, tool_endpoints, ToolDef, ToolInvoker, UnknownTool, INSTRUCTIONS,
 };
 use askama::Template;
 #[cfg(test)]
@@ -49,13 +48,8 @@ pub const GUIDE_PATH: &str = "/ArknightsMCP";
 /// `/recruitment/` と同じ上限。ツールの引数は短いので十分。
 const MAX_REQUEST_BODY_BYTES: usize = 64 * 1024;
 
-fn tool(endpoint: &'static EndpointSpec) -> Tool {
-    Tool::new(
-        endpoint.mcp_tool,
-        endpoint.description,
-        input_schema(endpoint),
-    )
-    .with_annotations(
+fn tool(def: &ToolDef) -> Tool {
+    Tool::new(def.name, def.description, mcp_input_schema(def)).with_annotations(
         ToolAnnotations::new()
             .read_only(true)
             .destructive(false)
@@ -75,7 +69,7 @@ impl AstesiaMcp {
     }
 
     fn tools() -> Vec<Tool> {
-        tool_endpoints().map(tool).collect()
+        tool_defs().iter().map(tool).collect()
     }
 
     async fn call(&self, name: &str, args: &JsonObject) -> Result<CallToolResult, McpError> {

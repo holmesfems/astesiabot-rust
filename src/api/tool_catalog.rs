@@ -102,32 +102,120 @@ pub(crate) fn find_endpoint(tool: &str) -> Option<&'static EndpointSpec> {
     tool_endpoints().find(|e| e.mcp_tool == tool)
 }
 
-fn param_schema(param: &ParamSpec) -> Value {
-    let mut schema = match param.kind {
-        ParamKind::Text => json!({ "type": "string" }),
-        ParamKind::Integer => json!({ "type": "integer" }),
-        ParamKind::Number => json!({ "type": "number" }),
-        ParamKind::Boolean => json!({ "type": "boolean" }),
-        ParamKind::Choice(values) => json!({ "type": "string", "enum": values }),
-    };
-    schema["description"] = json!(param.description);
-    schema
+/// ツールの定義（HTTP の都合のパスなどは持たない）。MCP と会話がここからスキーマを作る。
+pub(crate) struct ToolDef {
+    pub(crate) name: &'static str,
+    pub(crate) description: &'static str,
+    /// パスに入る引数が先、クエリの引数が後。
+    pub(crate) params: Vec<ParamDef>,
 }
 
-pub(crate) fn input_schema(endpoint: &EndpointSpec) -> Map<String, Value> {
-    let params = || endpoint.path_params.iter().chain(endpoint.params);
-    let properties: Map<String, Value> = params()
-        .map(|p| (p.name.to_string(), param_schema(p)))
-        .collect();
-    let required: Vec<&str> = params().filter(|p| p.required).map(|p| p.name).collect();
+pub(crate) struct ParamDef {
+    pub(crate) name: &'static str,
+    pub(crate) description: &'static str,
+    pub(crate) required: bool,
+    pub(crate) kind: ParamKind,
+}
+
+fn tool_def(endpoint: &EndpointSpec) -> ToolDef {
+    let param = |p: &ParamSpec| ParamDef {
+        name: p.name,
+        description: p.description,
+        required: p.required,
+        kind: p.kind,
+    };
+    ToolDef {
+        name: endpoint.mcp_tool,
+        description: endpoint.description,
+        params: endpoint
+            .path_params
+            .iter()
+            .chain(endpoint.params)
+            .map(param)
+            .collect(),
+    }
+}
+
+/// 全ツールの定義（並びは [`GROUPS`] の順）。
+pub(crate) fn tool_defs() -> Vec<ToolDef> {
+    tool_endpoints().map(tool_def).collect()
+}
+
+/// JSON Schema の型名と、決まった値（あれば）。
+fn json_type(kind: ParamKind) -> (&'static str, Option<&'static [&'static str]>) {
+    match kind {
+        ParamKind::Text => ("string", None),
+        ParamKind::Integer => ("integer", None),
+        ParamKind::Number => ("number", None),
+        ParamKind::Boolean => ("boolean", None),
+        ParamKind::Choice(values) => ("string", Some(values)),
+    }
+}
+
+fn object_schema(
+    properties: Map<String, Value>,
+    required: Option<Vec<&str>>,
+) -> Map<String, Value> {
     let mut schema = Map::new();
     schema.insert("type".into(), json!("object"));
     schema.insert("properties".into(), Value::Object(properties));
-    if !required.is_empty() {
+    if let Some(required) = required {
         schema.insert("required".into(), json!(required));
     }
     schema.insert("additionalProperties".into(), json!(false));
     schema
+}
+
+/// MCP のツールの inputSchema。任意の引数は required に入れない（必須が無ければ required を書かない）。
+pub(crate) fn mcp_input_schema(def: &ToolDef) -> Map<String, Value> {
+    let properties = def
+        .params
+        .iter()
+        .map(|p| {
+            let (ty, values) = json_type(p.kind);
+            let mut schema = json!({ "type": ty });
+            if let Some(values) = values {
+                schema["enum"] = json!(values);
+            }
+            schema["description"] = json!(p.description);
+            (p.name.to_string(), schema)
+        })
+        .collect();
+    let required: Vec<&str> = def
+        .params
+        .iter()
+        .filter(|p| p.required)
+        .map(|p| p.name)
+        .collect();
+    object_schema(properties, (!required.is_empty()).then_some(required))
+}
+
+/// OpenAI の function calling（strict）の parameters。strict は全部の引数を required に入れる決まりなので、
+/// 任意の引数は型に null を足して「省略」を null で受ける（null は [`arg_to_string`] が省略として扱う）。
+pub(crate) fn openai_strict_parameters(def: &ToolDef) -> Map<String, Value> {
+    let properties = def
+        .params
+        .iter()
+        .map(|p| {
+            let (ty, values) = json_type(p.kind);
+            let mut schema = if p.required {
+                json!({ "type": ty })
+            } else {
+                json!({ "type": [ty, "null"] })
+            };
+            if let Some(values) = values {
+                let mut values: Vec<Value> = values.iter().map(|v| json!(v)).collect();
+                if !p.required {
+                    values.push(Value::Null);
+                }
+                schema["enum"] = Value::Array(values);
+            }
+            schema["description"] = json!(p.description);
+            (p.name.to_string(), schema)
+        })
+        .collect();
+    let required = def.params.iter().map(|p| p.name).collect();
+    object_schema(properties, Some(required))
 }
 
 /// 引数の値を REST のクエリの文字列にする。配列はカンマ区切り（`affected_by` などがその形）。

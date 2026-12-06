@@ -1,0 +1,63 @@
+---
+source: src/api/tool_catalog/tests.rs
+expression: pretty(openai_strict_parameters(&sample_def()))
+---
+{
+  "type": "object",
+  "properties": {
+    "kind": {
+      "type": "string",
+      "enum": [
+        "a",
+        "b"
+      ],
+      "description": "パスの引数"
+    },
+    "name": {
+      "type": "string",
+      "description": "必須の文字列"
+    },
+    "limit": {
+      "type": [
+        "integer",
+        "null"
+      ],
+      "description": "任意の整数"
+    },
+    "min": {
+      "type": [
+        "number",
+        "null"
+      ],
+      "description": "任意の数"
+    },
+    "flag": {
+      "type": [
+        "boolean",
+        "null"
+      ],
+      "description": "任意の真偽"
+    },
+    "server": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "enum": [
+        "global",
+        "mainland",
+        null
+      ],
+      "description": "任意の選択肢"
+    }
+  },
+  "required": [
+    "kind",
+    "name",
+    "limit",
+    "min",
+    "flag",
+    "server"
+  ],
+  "additionalProperties": false
+}

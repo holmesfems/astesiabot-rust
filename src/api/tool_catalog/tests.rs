@@ -2,6 +2,10 @@ use super::*;
 use crate::api::{mcp, web_ui_router};
 use std::collections::HashSet;
 
+fn input_schema(endpoint: &EndpointSpec) -> Map<String, Value> {
+    mcp_input_schema(&tool_def(endpoint))
+}
+
 async fn invoker() -> ToolInvoker {
     ToolInvoker::new(&test_deps().await)
 }
@@ -127,6 +131,143 @@ fn examples_name_only_known_params_and_fill_the_required_ones() {
                 "{tool}: 必須の {} が無い",
                 p.name
             );
+        }
+    }
+}
+
+/// 変換の形を固定する代表の定義（実際のエンドポイントを使うと、足すたびに snapshot が変わる）。
+fn sample_def() -> ToolDef {
+    ToolDef {
+        name: "sample",
+        description: "説明",
+        params: vec![
+            ParamDef {
+                name: "kind",
+                description: "パスの引数",
+                required: true,
+                kind: ParamKind::Choice(&["a", "b"]),
+            },
+            ParamDef {
+                name: "name",
+                description: "必須の文字列",
+                required: true,
+                kind: ParamKind::Text,
+            },
+            ParamDef {
+                name: "limit",
+                description: "任意の整数",
+                required: false,
+                kind: ParamKind::Integer,
+            },
+            ParamDef {
+                name: "min",
+                description: "任意の数",
+                required: false,
+                kind: ParamKind::Number,
+            },
+            ParamDef {
+                name: "flag",
+                description: "任意の真偽",
+                required: false,
+                kind: ParamKind::Boolean,
+            },
+            ParamDef {
+                name: "server",
+                description: "任意の選択肢",
+                required: false,
+                kind: ParamKind::Choice(&["global", "mainland"]),
+            },
+        ],
+    }
+}
+
+fn pretty(schema: Map<String, Value>) -> String {
+    serde_json::to_string_pretty(&Value::Object(schema)).unwrap()
+}
+
+#[test]
+fn schemas_for_the_sample_tool() {
+    insta::assert_snapshot!("mcp_input_schema", pretty(mcp_input_schema(&sample_def())));
+    insta::assert_snapshot!(
+        "openai_strict_parameters",
+        pretty(openai_strict_parameters(&sample_def()))
+    );
+}
+
+#[test]
+fn schemas_for_a_tool_without_params() {
+    let def = ToolDef {
+        name: "info",
+        description: "引数なし",
+        params: vec![],
+    };
+    assert_eq!(
+        Value::Object(mcp_input_schema(&def)),
+        json!({ "type": "object", "properties": {}, "additionalProperties": false })
+    );
+    assert_eq!(
+        Value::Object(openai_strict_parameters(&def)),
+        json!({ "type": "object", "properties": {}, "required": [], "additionalProperties": false })
+    );
+}
+
+/// OpenAI の strict の決まり: 全部の引数が required、必須の引数は null 不可、任意の引数は null 可、
+/// 選択肢の任意の引数は enum にも null、追加の引数は不可。
+#[test]
+fn every_tool_follows_the_strict_rules() {
+    for def in tool_defs() {
+        let schema = Value::Object(openai_strict_parameters(&def));
+        let tool = def.name;
+        assert_eq!(schema["additionalProperties"], json!(false), "{tool}");
+        let required: HashSet<&str> = schema["required"]
+            .as_array()
+            .unwrap_or_else(|| panic!("{tool}: required が無い"))
+            .iter()
+            .map(|v| v.as_str().unwrap())
+            .collect();
+        let properties = schema["properties"].as_object().unwrap();
+        assert_eq!(
+            required,
+            properties
+                .keys()
+                .map(String::as_str)
+                .collect::<HashSet<_>>(),
+            "{tool}"
+        );
+        for p in &def.params {
+            let prop = &properties[p.name];
+            let nullable = prop["type"]
+                .as_array()
+                .is_some_and(|types| types.contains(&json!("null")));
+            assert_eq!(nullable, !p.required, "{tool}.{}", p.name);
+            if let Some(values) = prop["enum"].as_array() {
+                assert_eq!(
+                    values.contains(&Value::Null),
+                    !p.required,
+                    "{tool}.{}",
+                    p.name
+                );
+            }
+        }
+    }
+}
+
+/// 例の引数が strict の定義に合う（型・選択肢）。配列など strict では来ない形を例に書かない。
+#[test]
+fn examples_fit_the_strict_schema() {
+    for endpoint in tool_endpoints() {
+        let def = tool_def(endpoint);
+        let example: Map<String, Value> = serde_json::from_str(endpoint.example).unwrap();
+        for (key, value) in &example {
+            let param = def.params.iter().find(|p| p.name == key).unwrap();
+            let fits = match param.kind {
+                ParamKind::Text => value.is_string(),
+                ParamKind::Integer => value.is_i64() || value.is_u64(),
+                ParamKind::Number => value.is_number(),
+                ParamKind::Boolean => value.is_boolean(),
+                ParamKind::Choice(values) => value.as_str().is_some_and(|v| values.contains(&v)),
+            };
+            assert!(fits, "{}.{key} = {value}", def.name);
         }
     }
 }
