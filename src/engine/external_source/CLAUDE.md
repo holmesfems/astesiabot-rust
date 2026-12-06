@@ -83,6 +83,13 @@ bot にも api にも依存しない。fetch 失敗の扱いと Seed の運用�
   `custom_operator_names_need_no_tidying` が、誤字のキー・JP 実装済みで消してよい行・仮訳の無い
   CN 限定オペレーターを見つけて落ちる（regen_seeds 後に落ちたら直す）。
 
+## 基地スキル（base_skills.rs）
+
+- JP/CN の building_data の `chars`・`buffs` と、gamedata_const の `termDescriptionDict`（用語の中身）。
+- 各枠（`buffChar` の1要素）の最後の段（最大育成）だけ持つ。JP にいないオペレーターだけ CN の文（`in_global` が false）。
+- JP は空の枠の `buffData` が `[]` でなく `{}` になる。
+- 説明文の色タグは外し、用語のタグは文字を残して id を `terms` に持つ。`buffId` や用語が引けなければ fetch 失敗。
+
 ## 敵のステータス（enemy_data.rs）
 
 - **Seed だけで持つ**（`jp_first_seen` と同じく `include_str!` で埋め込み、実行時は fetch しない）。

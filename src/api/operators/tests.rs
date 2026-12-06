@@ -100,3 +100,114 @@ async fn bad_arguments_are_400_with_usage() {
     let (_, body) = get(&uri("name=char_103_angel&include=stat")).await;
     assert_eq!(body["did_you_mean"], json!(["stats"]));
 }
+
+fn base_uri(query: &str) -> String {
+    format!("/api/operators/base_skills?{query}")
+}
+
+#[tokio::test]
+async fn base_skills_default_to_shift_rooms_of_global_operators() {
+    let (status, body) = get(&base_uri("")).await;
+    assert_eq!(status, StatusCode::OK, "{body}");
+    assert_eq!(
+        body["rooms"],
+        json!(["制御中枢", "発電所", "製造所", "貿易所", "応接室", "事務室"])
+    );
+    let operators = body["operators"].as_array().unwrap();
+    assert_eq!(body["operator_count"], operators.len());
+    assert!(operators.iter().all(|o| o["in_global"] == true));
+    let rooms: Vec<&str> = operators
+        .iter()
+        .flat_map(|o| o["skills"].as_array().unwrap())
+        .map(|s| s["room"].as_str().unwrap())
+        .collect();
+    assert!(!rooms.contains(&"宿舎") && !rooms.contains(&"訓練室") && !rooms.contains(&"加工所"));
+    assert!(body["note"].is_string());
+}
+
+#[tokio::test]
+async fn base_skills_for_a_roster_resolve_names_and_terms() {
+    let (status, body) = get(&base_uri(&format!(
+        "operators={}",
+        enc("えくしあ,ムリナール")
+    )))
+    .await;
+    assert_eq!(status, StatusCode::OK, "{body}");
+    let operators = body["operators"].as_array().unwrap();
+    let names: Vec<&str> = operators
+        .iter()
+        .map(|o| o["name"].as_str().unwrap())
+        .collect();
+    assert_eq!(names.len(), 2, "{names:?}");
+    let exusia = operators
+        .iter()
+        .find(|o| o["id"] == "char_103_angel")
+        .unwrap();
+    assert_eq!(exusia["rarity"], 6);
+    assert!(exusia["skills"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .any(|s| s["room"] == "貿易所"));
+    // 説明文に出てくる用語は terms で引ける。
+    let mlynar = operators
+        .iter()
+        .find(|o| o["id"] == "char_4064_mlynar")
+        .unwrap();
+    for skill in mlynar["skills"].as_array().unwrap() {
+        assert!(
+            !skill["description"].as_str().unwrap().contains('<'),
+            "{skill}"
+        );
+        for term in skill["terms"].as_array().unwrap() {
+            assert!(body["terms"][term.as_str().unwrap()]["description"].is_string());
+        }
+    }
+}
+
+#[tokio::test]
+async fn base_skills_rooms_keyword_and_ambiguous_names() {
+    let (status, body) = get(&base_uri(&format!(
+        "operators={}&rooms={}",
+        enc("アーミヤ"),
+        enc("中枢,宿舎")
+    )))
+    .await;
+    assert_eq!(status, StatusCode::OK, "{body}");
+    assert_eq!(body["rooms"], json!(["制御中枢", "宿舎"]));
+    assert_eq!(body["ambiguous"][0]["input"], "アーミヤ");
+    assert!(body["operators"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .any(|o| o["id"] == "char_002_amiya"));
+
+    let (status, body) = get(&base_uri(&format!("keyword={}", enc("受注効率")))).await;
+    assert_eq!(status, StatusCode::OK, "{body}");
+    assert!(body["operator_count"].as_u64().unwrap() > 0);
+}
+
+#[tokio::test]
+async fn base_skills_bad_arguments_are_400() {
+    let (status, body) = get(&base_uri(&format!(
+        "operators={}",
+        enc("エクシア,エクシアア,だれでもない人")
+    )))
+    .await;
+    assert_eq!(status, StatusCode::BAD_REQUEST, "{body}");
+    let unknown = body["unknown"].as_array().unwrap();
+    assert_eq!(unknown.len(), 2, "見つからない名前はまとめて返す: {body}");
+    assert!(unknown[0]["did_you_mean"]
+        .as_array()
+        .unwrap()
+        .contains(&json!("エクシア")));
+
+    let (status, body) = get(&base_uri(&format!("rooms={}", enc("倉庫")))).await;
+    assert_eq!(status, StatusCode::BAD_REQUEST, "{body}");
+    assert!(body["usage"].is_object() || body["usage"].is_array());
+
+    let (status, _) = get(&base_uri("server=cn")).await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+    let (status, _) = get(&base_uri("room=x")).await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+}

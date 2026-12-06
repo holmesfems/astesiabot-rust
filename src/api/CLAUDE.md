@@ -54,6 +54,9 @@
   `engine/operator_name` で照合し、候補が複数なら400で `candidates`、無ければ404で `did_you_mean`。
   応答が大きくなりやすいので `include`・`skill`・`skill_levels`・`module`・`module_levels` で絞れる。
   Seed（operator_combat・skill_data）を読むので `run_api` に載せる（serve_web には無い）。
+  `GET /api/operators/base_skills`（MCP の `base_skills`）は基地スキル。既定は交代で回す6施設だけ（宿舎・訓練室・加工所は
+  `rooms` で指定したときだけ）。手持ち（`operators`）の名前は見つからないものをまとめて400（`unknown`）にし、
+  書き方で決まらない名前は候補を全員入れて `ambiguous` で知らせる。シフトの組み立て・効率の計算はしない（呼び出し側のスキル）。
 - `recruit_api/` … `GET /api/recruitment/calc`・`/guaranteed`（公開求人のタグ計算。認証なし公開）。AI が画面から
   読んだタグを渡す入口で、iOS ショートカット向けの `POST /recruitment/` とは応答の形が違うので別に置く（計算は同じ）。
   タグは画面の表示どおりの文字で受け、言語で日本版か大陸版かを判別する（`engine/recruit/tag_input.rs`）。

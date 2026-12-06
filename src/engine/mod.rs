@@ -1,3 +1,4 @@
+pub mod base_skill;
 pub mod enemy_search;
 pub mod external_source;
 pub mod fk_data_search;
