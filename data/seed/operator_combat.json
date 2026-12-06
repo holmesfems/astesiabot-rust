@@ -346,6 +346,7 @@
     "メランサ": "char_208_melan",
     "モスティマ": "char_213_mostma",
     "モーガン": "char_154_morgan",
+    "モーフィアス": "char_4152_morphs",
     "ヤトウ": "char_502_nblade",
     "ユー": "char_2026_yu",
     "ユーネクテス": "char_416_zumama",
@@ -356,6 +357,7 @@
     "リィン": "char_2023_ling",
     "リェータ": "char_194_leto",
     "リスカム": "char_107_liskam",
+    "リネイチャー": "char_4241_renatu",
     "リプレーザ": "char_4031_liesel",
     "リン": "char_4080_lin",
     "リー": "char_322_lmlee",
@@ -383,6 +385,7 @@
     "ロベルタ": "char_484_robrta",
     "ローズソルト": "char_4163_rosesa",
     "ロープ": "char_236_rope",
+    "ローランド": "char_4240_roland",
     "ワイフー": "char_243_waaifu",
     "ワイルドメイン": "char_496_wildmn",
     "ワルファリン": "char_171_bldsk",
@@ -405,7 +408,6 @@
     "予願アンジェリーナ": "char_1015_aglna2",
     "八幡海鈴": "char_4186_tmoris",
     "凛御シルバーアッシュ": "char_1045_svash2",
-    "初旬": "char_4241_renatu",
     "司霆レイズ": "char_1043_leizi2",
     "寒芒クルース": "char_1021_kroos2",
     "岳羽ゆかり": "char_4219_yukari",
@@ -430,14 +432,12 @@
     "祐天寺にゃむ": "char_4185_amoris",
     "純燼エイヤフィヤトラ": "char_1016_agoat2",
     "結城理": "char_4217_makoto",
-    "罗兰": "char_4240_roland",
     "羅小黒": "char_4067_lolxh",
     "耀騎士ニアール": "char_1014_nearl2",
     "聖約イグゼキュター": "char_1032_excu2",
     "聖聆プラマニクス": "char_1046_sbell2",
     "若葉睦": "char_4183_mortis",
     "荒蕪ラップランド": "char_1038_whitw2",
-    "莫菲丝": "char_4152_morphs",
     "萃香パフューマー": "char_1022_flwr2",
     "血掟テキサス": "char_1028_texas2",
     "豊川祥子": "char_4182_oblvns",
@@ -150696,7 +150696,7 @@
           "unlock_phase": 2
         }
       ],
-      "name": "莫菲丝",
+      "name": "モーフィアス",
       "nation_id": "victoria",
       "phases": [
         {
@@ -179024,7 +179024,7 @@
       },
       "id": "char_4240_roland",
       "modules": [],
-      "name": "罗兰",
+      "name": "ローランド",
       "nation_id": "victoria",
       "phases": [
         {
@@ -179493,7 +179493,7 @@
           "unlock_phase": 2
         }
       ],
-      "name": "初旬",
+      "name": "リネイチャー",
       "nation_id": "victoria",
       "phases": [
         {
