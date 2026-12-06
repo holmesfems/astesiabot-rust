@@ -12,6 +12,7 @@ mod recruitment;
 mod rest_common;
 pub mod risei;
 mod site_icons;
+mod tool_catalog;
 mod wl_battery_simulator;
 
 use crate::bot::services::moderation::ModerationState;
