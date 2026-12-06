@@ -254,7 +254,7 @@ async fn run_worker(
     };
     let uranai = &state.uranai;
     let sessions = &uranai.mention.sessions;
-    let instructions = format!("{}\n\n{MENTION_PROMPT}", super::SYSTEM_PROMPT);
+    let instructions = super::chat_instructions(Some(MENTION_PROMPT));
     loop {
         let step = lock(sessions).take_batch(channel, session_id);
         let (batch, history, allow_image) = match step {
@@ -297,7 +297,7 @@ async fn run_worker(
                 &batch.text,
                 &batch.attachments,
                 allow_image,
-                &state,
+                &state.tools,
             )
             .await;
         typing.stop();

@@ -182,7 +182,7 @@ macro_rules! search_params {
 
 const SEARCH: EndpointSpec = EndpointSpec {
     path: "/api/enemies/search",
-    description: "数値の範囲・タイプ・状態異常・語で敵を逆引きする。判定は敵×レベルの1組ずつで、当たったレベルを1件として返す",
+    description: "数値の範囲・タイプ・状態異常・語で敵を逆引きする。判定は敵×レベルの1組ずつで、当たったレベルを1件として返す。1件ごとの応答が大きいので、最初は limit を10程度にして total を見てから広げる",
     params: search_params!(
         "hp" => "HP",
         "atk" => "攻撃力",

@@ -17,9 +17,12 @@
   ボタン/モーダル由来は数えない。数える時刻は返信の到着ではなく interaction の作成時刻（ID から取れる）で、
   検知の窓より古い返信は数えない（interaction token は15分間フォローアップできるので、溜めて一斉に出されると
   打った人が BAN される）。遡及削除はその人が打ったコマンドへの bot の返信を消す。
-- **占い館の function calling**: `data/uranai/toolList.yaml` は `build_tool_list_entries()` と一致して
-  いる必要がある（`tool_list_yaml_matches_registered_functions`）。関数を足したり description /
-  parameters を変えたら `cargo run --bin regen_uranai_tools` で作り直して commit する。
+- **会話（占い館・メンション会話）のツール**は `api::tool_catalog` のツール（MCP と同じもの・同じ結果）と
+  web_search・image_generation だけ（`uranai/tools.rs`）。会話のための関数は書かない: ツールを足すときは
+  REST の `EndpointSpec` を足せば会話にも出る。定義は OpenAI の strict（任意の引数は null 可）で、起動時に1回作る。
+  応答が `MAX_TOOL_OUTPUT_CHARS`（2万字）を超えたら、途中で切らずに絞り直しを頼む。instructions は
+  キャラ設定 → ツールの使い方（`TOOL_GUIDE`。MCP と共用）→ メンションの決まり、の順（先頭を2つの会話で同じにして
+  prompt cache を効かせる）。宣伝文（`write_in_character`）にはツールの使い方を入れない。
 - **占い館の会話**（`uranai/conversation.rs` が純粋ロジック、`mod.rs` がワーカー）: 考え中に来た発言は捨てずに貯め、
   返事を送ったあとにまとめて1回で AI に渡す（最大10件・4000字・添付10件/50MB。超えたら古い方から落とす）。
   会話は `std::sync::Mutex` で持ち `.await` をまたいで握らない。ワーカーが panic しても `WorkerGuard` が busy を下ろす。
@@ -43,8 +46,8 @@
 - 閉じる: end（AI のお別れ）・呼び出し20回のあとの発言（決まった文面）・silent 5回連続（黙って）・エラー3回連続・
   参加者の最後の発言から10分（黙って。タイマーは持たず次の発言で掃除）・送信の403/404・`@アステシア reset`（参加者か管理者）。
   同時に開ける会話は鯖全体で3つ。画像は1会話1枚。
-- 本物の OpenAI で構造化出力とツール一式が通るかの確認: `cargo test --lib -- --ignored structured_output_live --nocapture`
-  （.env の OPENAI_API_KEY を使う）。
+- 本物の OpenAI で構造化出力とツール一式が通るかの確認: `cargo test --lib -- --ignored structured_output_live tool_call_live --nocapture`
+  （.env の OPENAI_API_KEY を使う。tool_call_live は実際にツールを呼ばせて、結果の数字が返事に入るかを見る）。
 - **fksearch のオートコンプリート**は1時間 TTL のチェックを通さず fk_data を直接読む（コマンド本体は TTL 付き）。
 
 ## YouTube のお知らせ（youtube_notify.rs）

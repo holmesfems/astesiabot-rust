@@ -1,5 +1,4 @@
 pub mod conversation;
-pub mod functioncalling;
 mod membership;
 pub mod mention;
 mod openai_client;
@@ -30,6 +29,25 @@ const DEFAULT_DAILY_CALL_LIMIT: u32 = 200;
 const DAILY_LIMIT_MESSAGE: &str =
     "ごめんなさい、今日はもう星がよく見えないみたい。また明日話しかけてちょうだい。";
 const ERROR_MESSAGE: &str = "ごめんなさい、エラーが発生したみたい。";
+
+/// 会話（占い館・メンション会話）の instructions: キャラ設定 → ツールの使い方 → `extra`。
+/// 先頭を2つの会話で同じにして、OpenAI の prompt cache を効かせる。
+pub(crate) fn chat_instructions(extra: Option<&str>) -> String {
+    let mut instructions = format!(
+        "{SYSTEM_PROMPT}\n\n# Arknights data tools (astesiabot):\n{}",
+        crate::api::tool_catalog::TOOL_GUIDE
+    );
+    if let Some(extra) = extra {
+        instructions.push_str("\n\n");
+        instructions.push_str(extra);
+    }
+    instructions
+}
+
+/// ツールを使わない1回きりの文章（宣伝文など）の instructions。ツールの使い方は入れない。
+fn character_task_instructions(task: &str) -> String {
+    format!("{SYSTEM_PROMPT}\n\n{task}")
+}
 
 /// 占い館（OpenAIチャット）のbot起動中ずっと保持する状態。AppStateから共有される。
 pub struct UranaiState {
@@ -68,8 +86,9 @@ impl UranaiState {
         task: &str,
         user_message: &str,
     ) -> Result<String, Error> {
-        let instructions = format!("{SYSTEM_PROMPT}\n\n{task}");
-        self.client.generate_text(&instructions, user_message).await
+        self.client
+            .generate_text(&character_task_instructions(task), user_message)
+            .await
     }
 
     /// 今日（JST）の AI 呼び出し枠を1回使う。残っていなければ `false`。
@@ -222,11 +241,11 @@ async fn run_worker(ctx: serenity::Context, channel_id: serenity::ChannelId, sta
         let result = uranai
             .client
             .run_turn(
-                SYSTEM_PROMPT,
+                &chat_instructions(None),
                 history_input,
                 &batch.text,
                 &batch.attachments,
-                &state,
+                &state.tools,
             )
             .await;
         println!(
@@ -447,6 +466,27 @@ fn session_command(raw: &str) -> Option<SessionCommand> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn both_chats_share_the_character_and_tool_guide_prefix() {
+        let uranai = chat_instructions(None);
+        let mention = chat_instructions(Some("MENTION RULES"));
+        assert!(uranai.starts_with(SYSTEM_PROMPT));
+        assert!(uranai.contains(crate::api::tool_catalog::TOOL_GUIDE));
+        assert!(
+            mention.starts_with(&uranai),
+            "先頭が同じでないと prompt cache が効かない"
+        );
+        assert!(mention.ends_with("MENTION RULES"));
+    }
+
+    #[test]
+    fn one_off_writing_has_no_tool_guide() {
+        let instructions = character_task_instructions("宣伝文を書く");
+        assert!(instructions.starts_with(SYSTEM_PROMPT));
+        assert!(!instructions.contains(crate::api::tool_catalog::TOOL_GUIDE));
+        assert!(instructions.ends_with("宣伝文を書く"));
+    }
 
     #[test]
     fn session_commands_match_raw_content_only() {

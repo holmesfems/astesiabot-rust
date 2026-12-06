@@ -271,3 +271,29 @@ fn examples_fit_the_strict_schema() {
         }
     }
 }
+
+/// 使い方の文に書いたツール名・引数名が実在する（改名したのに文が古い、を止める）。
+/// `risei_*` のような書き方はその前置きのツールがあればよい。
+#[test]
+fn names_in_the_tool_guide_exist() {
+    let response_fields = ["did_you_mean", "updated_at"];
+    let defs = tool_defs();
+    let known = |word: &str| -> bool {
+        if let Some(prefix) = word.strip_suffix('*') {
+            return defs.iter().any(|d| d.name.starts_with(prefix));
+        }
+        response_fields.contains(&word)
+            || defs
+                .iter()
+                .any(|d| d.name == word || d.params.iter().any(|p| p.name == word))
+    };
+    let text = mcp_instructions();
+    let words: Vec<&str> = text
+        .split(|c: char| !(c.is_ascii_lowercase() || c == '_' || c == '*'))
+        .filter(|w| w.contains('_'))
+        .collect();
+    assert!(words.contains(&"fk_search"), "{words:?}");
+    for word in words {
+        assert!(known(word), "使い方の文に知らない名前: {word}");
+    }
+}

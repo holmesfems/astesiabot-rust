@@ -24,22 +24,24 @@ use serde_json::{json, Map, Value};
 use std::sync::Arc;
 use tower::ServiceExt;
 
-pub(crate) const INSTRUCTIONS: &str = "\
-アークナイツ（明日方舟 / Arknights）の理性効率・理性価値・オペレーターの育成コスト（risei_* / operator_*）、\
-オペレーターの性能（operator_profile）、敵のステータス（enemy_*）、公開求人のタグ計算（recruit_*）、\
-フレームキル（FK）の情報（fk_search）を返す。Discord bot astesiabot と同じ計算結果。
-- アークナイツの効率・素材・敵の数値は、記憶や Wiki の知識で答えず、必ずこのツールで調べる。
-- 名前の引数は日本語名（オペレーター・素材カテゴリ・敵）。素材カテゴリ名や効率表の種類が分からなければ、\
-推測せず risei_info を、敵の数値や状態異常の名前は enemy_info を見る。
-- オペレーターの性能・スキル・素質・モジュールの数値も記憶で答えず operator_profile で調べる。\
-特化やモジュールの比較は skill_levels / module_levels にレベルを並べ、必要な項目だけ include で絞る。
-- 公開求人のタグは、画面の表示どおりの文字で recruit_calc に渡す（翻訳しない。言語で日本版か大陸版かを判別する）。応答の tags で読み方を確かめる。結果だけを返すので、どれを選ぶかは自分で決める。
+/// MCP の instructions の前置き（外のクライアント向けの言い方。会話には入れない）。
+const MCP_OVERVIEW: &str = "アークナイツ（明日方舟 / Arknights）の理性効率・理性価値・オペレーターの育成コスト（risei_* / operator_*）、オペレーターの性能（operator_profile）、敵のステータス（enemy_*）、公開求人のタグ計算（recruit_*）、フレームキル（FK）の情報（fk_search）を返す。Discord bot astesiabot と同じ計算結果。結果だけを返すので、どれを選ぶかは自分で決める。";
+
+/// ツールの使い方。MCP の instructions と会話（占い館・メンション会話）の instructions で共用する。
+pub(crate) const TOOL_GUIDE: &str = "- アークナイツの効率・素材・敵の数値は、記憶や Wiki の知識で答えず、必ずツールで調べる。
+- 名前の引数は日本語名（オペレーター・素材カテゴリ・敵）。素材カテゴリ名や効率表の種類が分からなければ、推測せず risei_info を、敵の数値や状態異常の名前は enemy_info を見る。
+- オペレーターの性能・スキル・素質・モジュールの数値も記憶で答えず operator_profile で調べる。特化やモジュールの比較は skill_levels / module_levels にレベルを並べ、必要な項目だけ include で絞る。
+- 公開求人のタグは、画面の表示どおりの文字で recruit_calc に渡す（翻訳しない。言語で日本版か大陸版かを判別する）。応答の tags で読み方を確かめる。
 - フレームキル（FK）の数は fk_search で調べる。スキルが複数あれば choices の skill で呼び直す。
 - 間違った引数には {error, did_you_mean?, usage?} が返る。did_you_mean の候補で呼び直す。
-- 効率・ドロップ率などの比率は 1.0 = 100%。理性価値は penguin-stats のドロップデータから120分ごとに再計算され、\
-updated_at（UTC）が計算時刻。数値を引用するときはこの日時も添える。
+- 効率・ドロップ率などの比率は 1.0 = 100%。理性価値は penguin-stats のドロップデータから120分ごとに再計算され、updated_at（UTC）が計算時刻。数値を引用するときはこの日時も添える。
 - server=global は日本版（グローバル版）基準、mainland は大陸版基準（新ステージ・新素材込み）。
 - 敵の数値は基本値で、ステージごとのレベル・上書き・強襲や契約の倍率は入らない（応答の note）。";
+
+/// MCP の instructions。
+pub(crate) fn mcp_instructions() -> String {
+    format!("{MCP_OVERVIEW}\n{TOOL_GUIDE}")
+}
 
 /// ツールにする API が読む状態。`AppState` は渡さない（`AppState` がツールを持つので循環する）。
 #[derive(Clone)]

@@ -24,7 +24,6 @@ cargo run --bin regen_seeds      # data/seed/*.json を作り直す（自動 PR 
 $env:UPDATE_GOLDEN=1; cargo test risei_golden; Remove-Item Env:UPDATE_GOLDEN  # Seed を作り直したら理性価値表の golden も出し直す
 $env:INSTA_UPDATE="always"; cargo test; Remove-Item Env:INSTA_UPDATE  # bot の文面の snapshot（snapshots/*.snap）を出し直す。差分を見てから commit
 cargo mutants --file <ファイル> -j 4 -o $env:TEMP -- --lib  # テストが変化に気づけない所を探す（手元専用・時間がかかる。リファクタリングの前に）
-cargo run --bin regen_uranai_tools  # 占い館の data/uranai/toolList.yaml を作り直す
 # 公開求人のローカル OCR のテンプレート作り直し（手元のスクショが要る。詳しくは src/engine/recruit/CLAUDE.md）
 cargo run --release --bin cut_tag_boxes; cargo run --release --bin fit_tag_templates -- --export data/recruitment/tag_templates
 # 本番の求人スクショ＋botのタグ返信を集める（手元専用。環境変数 COLLECT_DISCORD_TOKEN に本番トークン、.env は読まない。出力は gitignore 済みの local/ へ）
@@ -85,7 +84,7 @@ cargo run --release --bin fit_tag_templates  # 箱とタグの対応を決めて
 src/
 ├── lib.rs / main.rs   … main.rs が ExternalSourceRegistry・RecruitEngine・RiseiCalculatorEngine を
 │                        起動時に作り、bot と api に Arc で共有。日次の refresh_all と理性価値表の再計算ループも起動
-├── bin/               … regen_seeds / regen_uranai_tools / serve_web（main.rs に依存しない）
+├── bin/               … regen_seeds / serve_web など（main.rs に依存しない）
 ├── engine/            … ドメインロジック。bot にも api にも依存しない
 │   ├── external_source/      … 外部データ（ゲームデータ・penguin-stats・FK シート）の取得とキャッシュ
 │   ├── risei_calculator_engine/ … 理性価値表の計算・ステージ検索・課金パック効率
@@ -98,7 +97,7 @@ src/
 │   └── fk_kill_calc/         … フレームキル計算機のカタログ組み立て
 ├── api/               … axum。/recruitment/、/api/risei/*、/api/operators/*、各 Web UI ツール
 └── bot/               … Discord bot。コマンドとチャンネルごとのサービス
-data/                  … 実行時に読む静的データ（recruitment/ risei/ uranai/ fk_kill_calc/ seed/ と名前の仮訳 YAML）
+data/                  … 実行時に読む静的データ（recruitment/ risei/ fk_kill_calc/ seed/ と名前の仮訳 YAML）
 assets/icon/           … サイトアイコンの元画像と generate.mjs
 ```
 

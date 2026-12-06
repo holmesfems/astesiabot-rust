@@ -1,77 +1,85 @@
-use super::functioncalling::{self, ToolResponse};
-use crate::api::AppState;
-use crate::bot::data::Error;
-use serde_json::Value;
+//! 会話（占い館・メンション会話）の AI に渡すツール。
+//!
+//! function は全部 `api::tool_catalog` のツール（MCP と同じもの・同じ結果）で、ここに関数は書かない。
+//! ツールを足すときは REST の `EndpointSpec` を足すだけで会話にも出る。
 
-const TOOL_LIST_PATH: &str = "data/uranai/toolList.yaml";
+use crate::api::tool_catalog::{
+    openai_strict_parameters, tool_defs, ToolDef, ToolInvoker, UnknownTool,
+};
+use serde_json::{json, Value};
 
-/// `functioncalling`に登録された8つのcustom functionのJSON Schema定義を
-/// `data/uranai/toolList.yaml` から読み込む（起動時に一度だけ呼ぶ想定）。
-/// このファイルは`functioncalling::build_tool_list_entries()`の内容と一致している必要があり、
-/// ズレは`functioncalling::tests::tool_list_yaml_matches_registered_functions`で検出される
-/// （再生成は`cargo run --bin regen_uranai_tools`）。
-/// 組み込みツールのうち`web_search`のみ固定エントリとして含む（要件定義で確定済み）。
-pub fn load_tool_definitions() -> Result<Vec<Value>, Error> {
-    let content = std::fs::read_to_string(TOOL_LIST_PATH)?;
-    Ok(serde_saphyr::from_str(&content)?)
+/// ツールの応答の上限（字）。超えたら途中で切らずに絞り直しを頼む（途中で切った JSON は
+/// AI が数字を読み違える）。token は日本語だとバイト数より字数に近いので字で数える。
+pub const MAX_TOOL_OUTPUT_CHARS: usize = 20_000;
+
+/// 組み込みツールのうち、画像を使えない会話で外すもの。
+pub const IMAGE_GENERATION: &str = "image_generation";
+
+/// Responses API の `tools`。並びは固定（OpenAI の prompt cache が効くように）で、
+/// カタログのツール → web_search → image_generation（外すことがあるので最後）。
+pub fn chat_tool_definitions() -> Vec<Value> {
+    let mut tools: Vec<Value> = tool_defs()
+        .iter()
+        .map(|def| {
+            json!({
+                "type": "function",
+                "name": def.name,
+                "description": def.description,
+                "parameters": Value::Object(openai_strict_parameters(def)),
+                "strict": true,
+            })
+        })
+        .collect();
+    tools.push(json!({ "type": "web_search" }));
+    tools.push(json!({ "type": IMAGE_GENERATION }));
+    tools
 }
 
-/// `functioncalling::all_tools()`から名前引きして実行する。未登録の名前や不正なJSON引数は
-/// エラーレスポンスとして返す（GPT側には通常のtool結果として渡るので、会話自体は継続できる）。
-pub async fn dispatch(name: &str, arguments_json: &str, state: &AppState) -> String {
-    let tools = functioncalling::all_tools();
-    let Some(func) = tools.into_iter().find(|f| f.name() == name) else {
-        return ToolResponse::Error(format!("unknown function: {name}")).to_json_string();
-    };
-    let map = match serde_json::from_str::<Value>(arguments_json) {
+/// AI の function call を実行して、`function_call_output` に入れる文字列を返す。
+///
+/// 失敗（400 など）の本文はそのまま渡す（`did_you_mean`・`usage` を見て AI が呼び直せる）。
+/// strict の任意の引数の `null` はカタログが「省略」として扱うので、ここでは消さない。
+pub async fn dispatch(name: &str, arguments_json: &str, tools: &ToolInvoker) -> String {
+    let args = match serde_json::from_str::<Value>(arguments_json) {
         Ok(Value::Object(map)) => map,
-        _ => return ToolResponse::Error("invalid arguments JSON".to_string()).to_json_string(),
+        _ => {
+            return json!({ "error": "引数が JSON のオブジェクトではありません" }).to_string();
+        }
     };
-    func.execute(&map, state).await.to_json_string()
+    match tools.call(name, &args).await {
+        Ok(output) => limit_size(name, output.body),
+        Err(UnknownTool(name)) => {
+            json!({ "error": format!("不明なツールです: {name}") }).to_string()
+        }
+    }
+}
+
+fn limit_size(name: &str, body: String) -> String {
+    let chars = body.chars().count();
+    if chars <= MAX_TOOL_OUTPUT_CHARS {
+        return body;
+    }
+    let def = tool_defs().into_iter().find(|d| d.name == name);
+    json!({
+        "error": format!(
+            "応答が大きすぎます（{chars}字）。usage の引数（limit・include など）で絞って呼び直してください"
+        ),
+        "usage": def.as_ref().map(usage),
+    })
+    .to_string()
+}
+
+/// そのツールが実際に持つ引数（絞れる引数が無いツールで無理な指示をしないため）。
+fn usage(def: &ToolDef) -> Value {
+    json!({
+        "tool": def.name,
+        "params": def
+            .params
+            .iter()
+            .map(|p| json!({ "name": p.name, "required": p.required, "description": p.description }))
+            .collect::<Vec<_>>(),
+    })
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn loads_all_eight_tools_plus_web_search_from_yaml() {
-        let tools = load_tool_definitions().expect("data/uranai/toolList.yaml should parse");
-        let functions: Vec<&Value> = tools
-            .iter()
-            .filter(|t| t.get("type").and_then(Value::as_str) == Some("function"))
-            .collect();
-        let names: Vec<&str> = functions
-            .iter()
-            .map(|t| t.get("name").and_then(Value::as_str).expect("name field"))
-            .collect();
-        assert_eq!(
-            names,
-            vec![
-                "riseiMaterials",
-                "riseiStages",
-                "riseiLists",
-                "operatorEliteCost",
-                "operatorSkillInfo",
-                "operatorModuleCost",
-                "operatorFKInfo",
-                "getRecruitmentList",
-            ]
-        );
-        for tool in &functions {
-            assert_eq!(
-                tool.get("parameters")
-                    .and_then(|p| p.get("additionalProperties"))
-                    .and_then(Value::as_bool),
-                Some(false)
-            );
-            assert_eq!(tool.get("strict").and_then(Value::as_bool), Some(true));
-        }
-        let fixed_types: Vec<&str> = tools
-            .iter()
-            .filter(|t| t.get("type").and_then(Value::as_str) != Some("function"))
-            .filter_map(|t| t.get("type").and_then(Value::as_str))
-            .collect();
-        assert_eq!(fixed_types, vec!["web_search", "image_generation"]);
-    }
-}
+mod tests;

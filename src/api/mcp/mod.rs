@@ -16,7 +16,8 @@ mod tests;
 #[cfg(test)]
 use crate::api::tool_catalog::build_uri;
 use crate::api::tool_catalog::{
-    mcp_input_schema, tool_defs, tool_endpoints, ToolDef, ToolInvoker, UnknownTool, INSTRUCTIONS,
+    mcp_input_schema, mcp_instructions, tool_defs, tool_endpoints, ToolDef, ToolInvoker,
+    UnknownTool,
 };
 use askama::Template;
 #[cfg(test)]
@@ -96,7 +97,7 @@ impl ServerHandler for AstesiaMcp {
                 Implementation::new("astesiabot", env!("CARGO_PKG_VERSION"))
                     .with_title("astesiabot（アークナイツ）"),
             )
-            .with_instructions(INSTRUCTIONS)
+            .with_instructions(mcp_instructions())
     }
 
     async fn list_tools(
