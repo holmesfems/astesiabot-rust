@@ -2,8 +2,7 @@
 //!
 //! Claude が「この敵のステータス」「このスキルを見せるのにちょうど良い敵」を調べる用途。
 //! 認証なしの公開で、全部 GET＋クエリ（claude.ai の web fetch は GET しか使えないため）。
-//! データはビルド時に埋め込んだ Seed（`EnemySearch::embedded`）なので状態を持たず、
-//! `web_ui_router()` に載せる（serve_web でも同じものが見える）。
+//! データはビルド時に埋め込んだ Seed（`EnemySearch::embedded`）なので状態を持たない。
 //!
 //! risei の API と同じく、エラーは常に JSON で `did_you_mean` / `usage` を添え、未知の
 //! クエリ引数は400にする。数値は敵の基本値で、ステージごとの補正は入らないことを応答の
@@ -53,6 +52,8 @@ const INDEX: EndpointSpec = EndpointSpec {
     params: &[],
     path_params: &[],
     mcp_tool: "enemy_info",
+
+    example: r#"{}"#,
 };
 
 const FIND: EndpointSpec = EndpointSpec {
@@ -77,6 +78,8 @@ const FIND: EndpointSpec = EndpointSpec {
     ],
     path_params: &[],
     mcp_tool: "enemy_find",
+
+    example: r#"{"name":"キッコウソウ"}"#,
 };
 
 const DETAIL: EndpointSpec = EndpointSpec {
@@ -90,6 +93,8 @@ const DETAIL: EndpointSpec = EndpointSpec {
         kind: ParamKind::Text,
     }],
     mcp_tool: "enemy_detail",
+
+    example: r#"{"id":"enemy_1306_mhtrtl"}"#,
 };
 
 /// `{key}_min` / `{key}_max` の組。キーは `Stat::key` と同じ(テストが突き合わせる)。
@@ -177,7 +182,7 @@ macro_rules! search_params {
 
 const SEARCH: EndpointSpec = EndpointSpec {
     path: "/api/enemies/search",
-    description: "数値の範囲・タイプ・状態異常・語で敵を逆引きする。判定は敵×レベルの1組ずつで、当たったレベルを1件として返す",
+    description: "数値の範囲・タイプ・状態異常・語で敵を逆引きする。判定は敵×レベルの1組ずつで、当たったレベルを1件として返す。1件ごとの応答が大きいので、最初は limit を10程度にして total を見てから広げる",
     params: search_params!(
         "hp" => "HP",
         "atk" => "攻撃力",
@@ -193,6 +198,8 @@ const SEARCH: EndpointSpec = EndpointSpec {
     ),
     path_params: &[],
     mcp_tool: "enemy_search",
+
+    example: r#"{"def_min":1000,"res_max":20,"limit":5}"#,
 };
 
 const ENDPOINTS: &[&EndpointSpec] = &[&INDEX, &FIND, &SEARCH, &DETAIL];

@@ -7,7 +7,10 @@
 - 入口は `mod.rs` の `run_api`（本番）と `web_ui_router()`（本番と `serve_web` で共通の UI ルート）。
 - **UI ルートは `web_ui_router()` に足す**。`run_api` に直接書くと dev 用の `serve_web` と `e2e.mjs`
   から見えなくなり、dev と本番でルートがずれる。`run_api` はそれに状態が要るルート
-  （`/recruitment/`、`/api/risei/*`、`/mcp`、FK の catalog.json）と SwaggerUi を足すだけにする。
+  （`/recruitment/`、ツールにする REST API 群、`/mcp`、FK の catalog.json）と SwaggerUi を足すだけにする。
+- **ツールにする REST API 群は `tool_catalog.rs` の `GROUPS` だけに書く**（エンドポイントの定義とルーターの対）。
+  公開 REST（`run_api` は `AppState.tools.rest_router()` を載せる）・MCP・会話のツール・案内ページがここから作られるので、
+  片方にだけ足すことができない。新しい API 群は `GROUPS` に1行足す。
 - **絶対 URL（canonical/hreflang/sitemap）は `base_url()` に集約**: `PUBLIC_BASE_URL`（任意）を優先し、
   無ければ `X-Forwarded-Proto` + `Host`（Heroku 等は手前で TLS を終端するので、scheme をヘッダから
   見ないと http になる）。個別にホスト名を書かない。
@@ -44,7 +47,7 @@
   `/api/risei/lists/kakin` はグローバル版のみ（mainland は400）で、`baselines` / `packs` を返す
   （計算は `engine/risei_calculator_engine/kakin.rs` を bot と共有）。
 - `enemies/` … `GET /api/enemies/*`（敵のステータスの検索・逆引き。認証なし公開）。データは埋め込みの Seed で
-  状態を持たないので、丸ごと web_ui_router に載せる。
+  状態を持たないが、ツールにする API 群なので `GROUPS` から run_api に載る（serve_web には無い）。
   エラーの形・未知の引数を400にするのは risei と同じで、共通部品は `rest_common.rs`。
   数値は基本値でステージの補正は入らないので、応答には毎回 `note` でそう書く。
 - `operators/` … `GET /api/operators/profile`（オペレーターの性能まとめ。認証なし公開）。名前は
@@ -56,10 +59,16 @@
   タグは画面の表示どおりの文字で受け、言語で日本版か大陸版かを判別する（`engine/recruit/tag_input.rs`）。
   読めないタグは黙って捨てずに400（読み違いのまま計算させない）。結果だけを返し、どれを選ぶかは呼び出し側が決める
   （おすすめは返さない）。`RecruitEngine` を読むので `run_api` に載せる（serve_web には無い）。
+- `fk/` … `GET /api/fk/search`（フレームキルの表。`/fksearch` と同じ。認証なし公開・オーナー了承済み）。名前は
+  `engine/fk_data_search` で照合してから完全一致で引き、無ければ404で `did_you_mean`、表にいる候補が複数なら400で
+  `candidates`。それ以外は200で `status`（found / needs_skill_selection / skill_not_found）。表の鮮度は
+  `AppState.fk_data_search`（/fksearch・FK計算機と同じ時計）。出典は README・トップにも出さない（オーナーの判断）。
 - `mcp/` … `POST /mcp`（MCP サーバー。Streamable HTTP・stateless・認証なし・読むだけ）。ツールは
-  risei・operators・enemies・recruit_api の `EndpointSpec` から作る（`mcp_tool` が名前、`params` と `path_params` の `kind` が
+  `tool_catalog.rs` の `GROUPS` の `EndpointSpec` から作る（`mcp_tool` が名前、`params` と `path_params` の `kind` が
   inputSchema の型）。呼ばれたら同じ REST をプロセス内で GET して JSON をそのまま返すので、新しい
-  エンドポイントは `mcp_tool` を決めるだけで MCP にも出る（JSON を返すものだけを EndpointSpec にする）。
+  エンドポイントは `mcp_tool` と `example`（例の引数。全ツールをこれで呼ぶテストがある）を決めるだけで
+  MCP・会話（占い館・メンション会話）・案内ページにも出る（JSON を返すものだけを EndpointSpec にする）。
+  呼び出しとスキーマ（MCP 用・OpenAI strict 用）は `tool_catalog.rs`。
   `{kind}` などパスに入る値は `path_params` に書く（REST の usage には出ない）。`/mcp` は run_api だけに載る
   （理性価値エンジンが要るため）。Claude 向けの配布は MCP だけで、スキル（skill.zip）は出さない
   （スキルがあると MCP より先に呼ばれるため）。使い方の案内ページ `GET /ArknightsMCP`（`mcpg_index.html`。

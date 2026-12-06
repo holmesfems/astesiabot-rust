@@ -1,5 +1,6 @@
 mod ef_recipe_calculator;
 mod enemies;
+mod fk;
 pub mod fk_kill_calculator;
 mod home;
 mod legacy_host_redirect;
@@ -12,6 +13,7 @@ mod recruitment;
 mod rest_common;
 pub mod risei;
 mod site_icons;
+pub mod tool_catalog;
 mod wl_battery_simulator;
 
 use crate::bot::services::moderation::ModerationState;
@@ -56,12 +58,15 @@ pub struct AppState {
     /// 理性価値表の計算エンジン（グローバル版・大陸版）。REST API(`/api/risei`)の
     /// ルーターにも単体で渡すためArcで持つ（`external_source`も同じ理由でArc）。
     pub risei_calculator: Arc<RiseiCalculatorEngine>,
-    /// FK情報スプレッドシートの鮮度管理（読み取り駆動で1時間毎に再fetch）。
-    pub fk_data_search: FkDataSearchEngine,
+    /// FK情報スプレッドシートの鮮度管理（読み取り駆動で1時間毎に再fetch）。/fksearch・FK計算機・
+    /// `/api/fk` で同じ時計を共有するので Arc で持つ。
+    pub fk_data_search: Arc<FkDataSearchEngine>,
     /// 占い館（OpenAIチャット）の会話セッション・課金ロール判定・APIクライアント。
     pub uranai: UranaiState,
     /// 公開求人のローカル OCR（タグ枠のテンプレート照合）。モードは LOCAL_OCR_MODE（既定 off）。
     pub local_ocr: crate::bot::services::recruit::local_ocr::LocalOcr,
+    /// ツール（REST の API 群）の呼び出し口。公開 REST・MCP・会話がこの1つを共有する。
+    pub tools: tool_catalog::ToolInvoker,
 }
 
 /// canonical / hreflang / sitemap で使う絶対URLの起点（例: `https://example.com`）。
@@ -173,7 +178,6 @@ where
     Router::new()
         .merge(home::router())
         .merge(site_icons::router())
-        .merge(enemies::router())
         .merge(mcp::guide_router())
         .merge(recruitment::shortcut_router())
         .route("/health", get(|| async { "ok" }))
@@ -224,10 +228,6 @@ fn catalog_provider_for(state: Arc<AppState>) -> fk_kill_calculator::CatalogProv
 
 pub async fn run_api(state: Arc<AppState>) {
     let catalog_provider = catalog_provider_for(state.clone());
-    let risei_state = risei::RiseiApiState {
-        risei: state.risei_calculator.clone(),
-        external_source: state.external_source.clone(),
-    };
     let mut app = web_ui_router::<Arc<AppState>>()
         .merge(fk_kill_calculator::catalog_router::<Arc<AppState>>(
             catalog_provider,
@@ -238,10 +238,8 @@ pub async fn run_api(state: Arc<AppState>) {
             post(recruitment::do_recruitment)
                 .layer(DefaultBodyLimit::max(recruitment::MAX_BODY_BYTES)),
         )
-        .merge(risei::router(risei_state.clone()))
-        .merge(operators::router(state.external_source.clone()))
-        .merge(recruit_api::router(state.recruit.clone()))
-        .merge(mcp::router(risei_state, state.recruit.clone()))
+        .merge(state.tools.rest_router().with_state(()))
+        .merge(mcp::router(state.tools.clone()))
         .merge(swagger_ui())
         .fallback(not_found)
         .with_state(state);

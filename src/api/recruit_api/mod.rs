@@ -66,6 +66,8 @@ min_star=4（既定）のときは★1（ロボット）だけの組み合わせ
     ],
     path_params: &[],
     mcp_tool: "recruit_calc",
+
+    example: r#"{"tags":"Sniper,AoE,Debuff,Ranged,Top Operator"}"#,
 };
 
 const GUARANTEED: EndpointSpec = EndpointSpec {
@@ -88,6 +90,8 @@ const GUARANTEED: EndpointSpec = EndpointSpec {
     ],
     path_params: &[],
     mcp_tool: "recruit_guaranteed",
+
+    example: r#"{"star":5}"#,
 };
 
 static ENDPOINTS: &[&EndpointSpec] = &[&CALC, &GUARANTEED];

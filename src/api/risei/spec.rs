@@ -26,6 +26,8 @@ const INDEX: EndpointSpec = EndpointSpec {
     params: &[],
     path_params: &[],
     mcp_tool: "risei_info",
+
+    example: r#"{}"#,
 };
 
 pub(super) const MATERIALS: EndpointSpec = EndpointSpec {
@@ -44,6 +46,8 @@ pub(super) const MATERIALS: EndpointSpec = EndpointSpec {
     ],
     path_params: &[],
     mcp_tool: "risei_materials",
+
+    example: r#"{"target":"砥石"}"#,
 };
 
 pub(super) const STAGES: EndpointSpec = EndpointSpec {
@@ -63,6 +67,8 @@ pub(super) const STAGES: EndpointSpec = EndpointSpec {
     ],
     path_params: &[],
     mcp_tool: "risei_stages",
+
+    example: r#"{"stage":"1-7"}"#,
 };
 
 pub(super) const EVENTS: EndpointSpec = EndpointSpec {
@@ -82,6 +88,8 @@ pub(super) const EVENTS: EndpointSpec = EndpointSpec {
     ],
     path_params: &[],
     mcp_tool: "risei_events",
+
+    example: r#"{"stage":"SV-8"}"#,
 };
 
 pub(super) const LISTS: EndpointSpec = EndpointSpec {
@@ -105,6 +113,8 @@ pub(super) const LISTS: EndpointSpec = EndpointSpec {
         kind: ParamKind::Choice(&ListKind::KEYS),
     }],
     mcp_tool: "risei_lists",
+
+    example: r#"{"kind":"te2"}"#,
 };
 
 pub(super) const ENDPOINTS: &[&EndpointSpec] = &[

@@ -58,6 +58,8 @@ pub(super) const OPERATOR_MASTERY: EndpointSpec = EndpointSpec {
     params: &[OPERATOR_PARAM, SKILL_PARAM],
     path_params: &[],
     mcp_tool: "operator_mastery",
+
+    example: r#"{"operator":"エクシア","skill":3}"#,
 };
 pub(super) const OPERATOR_ELITE: EndpointSpec = EndpointSpec {
     path: "/api/risei/operators/elite",
@@ -66,6 +68,8 @@ pub(super) const OPERATOR_ELITE: EndpointSpec = EndpointSpec {
     params: &[OPERATOR_PARAM],
     path_params: &[],
     mcp_tool: "operator_elite",
+
+    example: r#"{"operator":"エクシア"}"#,
 };
 pub(super) const OPERATOR_MODULE: EndpointSpec = EndpointSpec {
     path: "/api/risei/operators/module",
@@ -74,6 +78,8 @@ pub(super) const OPERATOR_MODULE: EndpointSpec = EndpointSpec {
     params: &[OPERATOR_PARAM],
     path_params: &[],
     mcp_tool: "operator_module",
+
+    example: r#"{"operator":"エクシア"}"#,
 };
 pub(super) const OPERATOR_LISTS: EndpointSpec = EndpointSpec {
     path: "/api/risei/operators/lists/{kind}",
@@ -86,6 +92,8 @@ pub(super) const OPERATOR_LISTS: EndpointSpec = EndpointSpec {
         kind: ParamKind::Choice(&OperatorListKind::KEYS),
     }],
     mcp_tool: "operator_cost_lists",
+
+    example: r#"{"kind":"mastery","star":6}"#,
 };
 
 /// `/api/risei/operators/lists/{kind}`の種類（`bot/commands/operator_cost_calc/operatorcostlist.rs`の

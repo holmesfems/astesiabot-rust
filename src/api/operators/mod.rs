@@ -93,6 +93,8 @@ const PROFILE: EndpointSpec = EndpointSpec {
     ],
     path_params: &[],
     mcp_tool: "operator_profile",
+
+    example: r#"{"name":"エクシア","skill":3,"skill_levels":"7,10","include":"skills"}"#,
 };
 
 static ENDPOINTS: &[&EndpointSpec] = &[&PROFILE];

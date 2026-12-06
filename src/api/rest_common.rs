@@ -35,6 +35,9 @@ pub(crate) struct EndpointSpec {
     pub(crate) path_params: &'static [ParamSpec],
     /// MCP のツール名。
     pub(crate) mcp_tool: &'static str,
+    /// ツールの例の引数（JSON）。全ツールをこの例で呼んで成功するかをテストで見るので必須。
+    /// OpenAI の strict でも来る形で書く（カンマ区切りの引数は配列でなく `"7,10"`）。
+    pub(crate) example: &'static str,
 }
 
 pub(crate) fn endpoint_usage(endpoint: &EndpointSpec) -> Value {

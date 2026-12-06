@@ -1,0 +1,46 @@
+---
+source: src/api/tool_catalog/tests.rs
+expression: pretty(mcp_input_schema(&sample_def()))
+---
+{
+  "type": "object",
+  "properties": {
+    "kind": {
+      "type": "string",
+      "enum": [
+        "a",
+        "b"
+      ],
+      "description": "パスの引数"
+    },
+    "name": {
+      "type": "string",
+      "description": "必須の文字列"
+    },
+    "limit": {
+      "type": "integer",
+      "description": "任意の整数"
+    },
+    "min": {
+      "type": "number",
+      "description": "任意の数"
+    },
+    "flag": {
+      "type": "boolean",
+      "description": "任意の真偽"
+    },
+    "server": {
+      "type": "string",
+      "enum": [
+        "global",
+        "mainland"
+      ],
+      "description": "任意の選択肢"
+    }
+  },
+  "required": [
+    "kind",
+    "name"
+  ],
+  "additionalProperties": false
+}

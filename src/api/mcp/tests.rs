@@ -1,44 +1,9 @@
 use super::*;
-use crate::engine::external_source::ExternalSourceRegistry;
-use crate::engine::risei_calculator_engine::RiseiCalculatorEngine;
 use axum::http::header;
 use std::collections::HashSet;
-use tokio::sync::OnceCell;
 
-/// Seed だけ（ネットワーク無し）で組み立てた状態をテスト間で共有する（初期計算が重いため）。
-async fn state() -> risei::RiseiApiState {
-    static STATE: OnceCell<risei::RiseiApiState> = OnceCell::const_new();
-    STATE
-        .get_or_init(|| async {
-            let external_source = Arc::new(ExternalSourceRegistry::load(true).await);
-            let risei = Arc::new(
-                RiseiCalculatorEngine::load(&external_source)
-                    .await
-                    .expect("seedから理性価値表を計算できる"),
-            );
-            risei::RiseiApiState {
-                risei,
-                external_source,
-            }
-        })
-        .await
-        .clone()
-}
-
-fn recruit() -> Arc<RecruitEngine> {
-    static RECRUIT: std::sync::OnceLock<Arc<RecruitEngine>> = std::sync::OnceLock::new();
-    RECRUIT
-        .get_or_init(|| Arc::new(RecruitEngine::load_from_seed()))
-        .clone()
-}
-
-fn all_endpoints() -> impl Iterator<Item = &'static EndpointSpec> {
-    risei::endpoints()
-        .iter()
-        .chain(operators::endpoints())
-        .chain(enemies::endpoints())
-        .chain(recruit_api::endpoints())
-        .copied()
+async fn invoker() -> ToolInvoker {
+    ToolInvoker::new(&crate::api::tool_catalog::test_deps().await)
 }
 
 /// MCP のクライアントと同じく `POST /mcp` に JSON-RPC を1つ送り、応答の JSON を返す。
@@ -50,7 +15,7 @@ async fn rpc(method: &str, params: Value) -> (StatusCode, Value) {
         .header(header::ACCEPT, "application/json, text/event-stream")
         .body(Body::from(body.to_string()))
         .unwrap();
-    let response = router::<()>(state().await, recruit())
+    let response = router::<()>(invoker().await)
         .oneshot(request)
         .await
         .unwrap();
@@ -87,8 +52,9 @@ async fn call_tool(name: &str, arguments: Value) -> (bool, Value) {
 
 /// 同じものを REST で GET した本文（読み込まずに文字列のまま）。
 async fn rest(uri: &str) -> String {
-    let response = AstesiaMcp::new(state().await, recruit())
-        .api
+    let response = invoker()
+        .await
+        .rest_router()
         .oneshot(Request::get(uri).body(Body::empty()).unwrap())
         .await
         .unwrap();
@@ -101,78 +67,11 @@ async fn rest(uri: &str) -> String {
 #[test]
 fn every_endpoint_is_a_tool_with_a_unique_name() {
     let mut names = HashSet::new();
-    for endpoint in all_endpoints() {
+    for endpoint in tool_endpoints() {
         let name = endpoint.mcp_tool;
         assert!(names.insert(name), "ツール名が重複: {name}");
     }
     assert_eq!(names.len(), AstesiaMcp::tools().len());
-}
-
-#[test]
-fn path_params_match_the_placeholders_in_the_path() {
-    for endpoint in all_endpoints() {
-        let placeholders: HashSet<&str> = endpoint
-            .path
-            .split('/')
-            .filter_map(|s| s.strip_prefix('{')?.strip_suffix('}'))
-            .collect();
-        let params: HashSet<&str> = endpoint.path_params.iter().map(|p| p.name).collect();
-        assert_eq!(placeholders, params, "{}", endpoint.path);
-        assert!(endpoint.path_params.iter().all(|p| p.required));
-    }
-}
-
-#[test]
-fn input_schema_carries_types_enums_and_required() {
-    let stages = find_endpoint("risei_stages").unwrap();
-    let schema = Value::Object(input_schema(stages));
-    assert_eq!(schema["required"], json!(["stage"]));
-    assert_eq!(schema["additionalProperties"], json!(false));
-    assert_eq!(schema["properties"]["stage"]["type"], "string");
-    assert_eq!(schema["properties"]["limit"]["type"], "integer");
-    assert_eq!(
-        schema["properties"]["server"]["enum"],
-        json!(["global", "mainland"])
-    );
-
-    let lists = Value::Object(input_schema(find_endpoint("risei_lists").unwrap()));
-    assert_eq!(lists["required"], json!(["kind"]));
-    assert_eq!(lists["properties"]["upcoming"]["type"], "boolean");
-    assert!(lists["properties"]["kind"]["enum"]
-        .as_array()
-        .unwrap()
-        .contains(&json!("kakin")));
-
-    let search = Value::Object(input_schema(find_endpoint("enemy_search").unwrap()));
-    assert!(search.get("required").is_none());
-    assert_eq!(search["properties"]["def_min"]["type"], "number");
-}
-
-#[test]
-fn uri_encodes_values_and_fills_path_params() {
-    let args = |v: Value| v.as_object().unwrap().clone();
-    let find = find_endpoint("enemy_find").unwrap();
-    assert_eq!(
-        build_uri(find, &args(json!({ "name": "キッコウソウ", "limit": 3 }))).unwrap(),
-        "/api/enemies/find?name=%E3%82%AD%E3%83%83%E3%82%B3%E3%82%A6%E3%82%BD%E3%82%A6&limit=3"
-    );
-    let search = find_endpoint("enemy_search").unwrap();
-    assert_eq!(
-        build_uri(
-            search,
-            &args(
-                json!({ "affected_by": ["stun", "sleep"], "include_hidden": true, "motion": null })
-            )
-        )
-        .unwrap(),
-        "/api/enemies/search?affected_by=stun%2Csleep&include_hidden=true"
-    );
-    let lists = find_endpoint("operator_cost_lists").unwrap();
-    assert_eq!(
-        build_uri(lists, &args(json!({ "kind": "mastery", "star": 6 }))).unwrap(),
-        "/api/risei/operators/lists/mastery?star=6"
-    );
-    assert!(build_uri(lists, &args(json!({ "star": 6 }))).is_err());
 }
 
 #[tokio::test]
@@ -260,6 +159,21 @@ async fn tools_return_the_same_json_as_rest() {
     }
 }
 
+/// 全ツールを例の引数で呼び、成功して REST と1文字も違わない本文が返る
+/// （例が古い・公開 REST に載っていない・変換が壊れた、を止める）。
+#[tokio::test]
+async fn every_tool_answers_its_example_like_rest() {
+    for endpoint in tool_endpoints() {
+        let tool = endpoint.mcp_tool;
+        let args: Value = serde_json::from_str(endpoint.example)
+            .unwrap_or_else(|e| panic!("{tool} の example が JSON でない: {e}"));
+        let uri = build_uri(endpoint, args.as_object().unwrap()).unwrap();
+        let (is_error, body) = call_tool_text(tool, args).await;
+        assert!(!is_error, "{tool}: {body}");
+        assert_eq!(body, rest(&uri).await, "{tool}");
+    }
+}
+
 #[tokio::test]
 async fn bad_arguments_come_back_as_tool_errors() {
     let (is_error, body) = call_tool("risei_materials", json!({ "target": "砥岩" })).await;
@@ -287,7 +201,7 @@ async fn unknown_tool_is_a_protocol_error() {
 
 #[tokio::test]
 async fn get_is_not_served() {
-    let response = router::<()>(state().await, recruit())
+    let response = router::<()>(invoker().await)
         .oneshot(
             Request::get(PATH)
                 .header(header::HOST, "astesiabot.com")
@@ -326,4 +240,42 @@ async fn guide_page_shows_the_url_and_every_tool() {
             tool.name
         );
     }
+}
+
+#[tokio::test]
+async fn request_bodies_up_to_the_limit_are_accepted() {
+    // ツールの引数に長い文（公開求人の画面の文字など）が来ても受ける。
+    let long_text = "あ".repeat(3_000);
+    let (status, response) = rpc(
+        "tools/call",
+        json!({ "name": "risei_stages", "arguments": { "stage": long_text } }),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{response}");
+    assert!(response["result"].is_object(), "{response}");
+}
+
+#[tokio::test]
+async fn guide_page_shows_an_example_for_every_tool() {
+    let response = guide_router::<()>()
+        .oneshot(
+            Request::get(GUIDE_PATH)
+                .header(header::HOST, "astesiabot.com")
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    let bytes = axum::body::to_bytes(response.into_body(), usize::MAX)
+        .await
+        .unwrap();
+    let html = String::from_utf8(bytes.to_vec()).unwrap();
+    assert_eq!(
+        html.matches("例: <code>").count(),
+        AstesiaMcp::tools().len()
+    );
+    assert!(
+        html.contains("例: <code>{&#34;stage&#34;:&#34;1-7&#34;}</code>"),
+        "{html}"
+    );
 }

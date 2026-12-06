@@ -1,22 +1,12 @@
 use crate::api::AppState;
 use crate::bot::data::{Context, Error};
 use crate::bot::reply::{to_embed_batches, EmbedReply, MsgType};
-use crate::engine::fk_data_search::{FkDataView, FkSearchResult};
+use crate::engine::fk_data_search::{FkLookup, FkSearchResult};
 use poise::serenity_prelude as serenity;
 
 const BASE_TITLE: &str = "FK情報検索";
 /// reply_dispatch がリプライ解決時にfooterから読む固有名。
 pub const REPLY_MARKER_KEY: &str = "FKSEARCH";
-
-/// コマンド呼び出し1回分の検索コンテキストを構築する（TTLチェック込み）。
-/// `operator_data`/`skill_data`はスキル名解決にのみ使う。
-pub async fn build_view(state: &AppState) -> FkDataView {
-    FkDataView {
-        fk_data: state.fk_data_search.snapshot(&state.external_source).await,
-        operator_data: state.external_source.operator_data.get().await,
-        skill_data: state.external_source.skill_data.get().await,
-    }
-}
 
 fn display_name(skill_num: &str, skill_name: &str) -> String {
     if skill_name.is_empty() {
@@ -35,18 +25,38 @@ pub async fn fk_parse_payload_reply(state: &AppState, payload: &str, reply: &str
 
 /// 検索結果の整形込み。
 pub async fn fk_search_reply(state: &AppState, operator_name: &str, skill_num: &str) -> EmbedReply {
-    let view = build_view(state).await;
-    match view.search(operator_name, skill_num) {
+    let view = state.fk_data_search.view(&state.external_source).await;
+    format_reply(view.lookup(operator_name, skill_num))
+}
+
+fn format_reply(lookup: FkLookup) -> EmbedReply {
+    let operator_name = lookup.operator;
+    match lookup.result {
         FkSearchResult::OperatorNotFound => EmbedReply {
             title: BASE_TITLE.to_string(),
             chunks: vec!["指定のオペレーターのFK情報は見つかりませんでした".to_string()],
             msg_type: MsgType::Err,
             reply_marker: None,
         },
+        FkSearchResult::AmbiguousOperator { candidates } => EmbedReply {
+            title: BASE_TITLE.to_string(),
+            chunks: vec![format!(
+                "当てはまるオペレーターが複数います。名前を正確に入れてください:\n{}",
+                candidates.join("\n")
+            )],
+            msg_type: MsgType::Err,
+            reply_marker: None,
+        },
         FkSearchResult::NeedsSkillSelection { choices } => {
             let list = choices
                 .iter()
-                .map(|(num, name)| format!("{num}: {name}"))
+                .map(|c| {
+                    format!(
+                        "{}: {}",
+                        c.skill_num,
+                        display_name(&c.skill_num, &c.skill_name)
+                    )
+                })
                 .collect::<Vec<_>>()
                 .join("\n");
             EmbedReply {
@@ -84,7 +94,7 @@ pub async fn fk_search_reply(state: &AppState, operator_name: &str, skill_num: &
             let header = if !skill.skill_name.is_empty() {
                 format!("スキル名: {}\n", skill.skill_name)
             } else {
-                format!("スキル指定: {}\n", skill.requested_skill_num)
+                format!("スキル指定: {}\n", skill.skill_num)
             };
             EmbedReply {
                 title: BASE_TITLE.to_string(),
