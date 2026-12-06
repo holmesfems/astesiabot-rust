@@ -41,12 +41,8 @@ fn format_reply(lookup: FkLookup) -> EmbedReply {
         FkSearchResult::AmbiguousOperator { candidates } => EmbedReply {
             title: BASE_TITLE.to_string(),
             chunks: vec![format!(
-                "当てはまるオペレーターが複数います。名前を正確に入れてください:
-{}",
-                candidates.join(
-                    "
-"
-                )
+                "当てはまるオペレーターが複数います。名前を正確に入れてください:\n{}",
+                candidates.join("\n")
             )],
             msg_type: MsgType::Err,
             reply_marker: None,
