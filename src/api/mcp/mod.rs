@@ -114,7 +114,20 @@ impl ServerHandler for AstesiaMcp {
         _context: RequestContext<RoleServer>,
     ) -> Result<CallToolResponse, McpError> {
         let args = request.arguments.unwrap_or_default();
-        self.call(&request.name, &args).await.map(Into::into)
+        let started = std::time::Instant::now();
+        let result = self.call(&request.name, &args).await;
+        // どのツールがどれだけ使われているかを Heroku のログで数えるため。引数は出さない（利用者の入力を残さない）。
+        let outcome = match &result {
+            Ok(r) if r.is_error == Some(true) => "error",
+            Ok(_) => "ok",
+            Err(_) => "unknown_tool",
+        };
+        eprintln!(
+            "mcp tool={} result={outcome} ms={}",
+            request.name,
+            started.elapsed().as_millis()
+        );
+        result.map(Into::into)
     }
 }
 
