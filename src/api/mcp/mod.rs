@@ -15,7 +15,7 @@ mod tests;
 
 use crate::api::rest_common::EndpointSpec;
 #[cfg(test)]
-use crate::api::tool_catalog::{build_uri, find_endpoint};
+use crate::api::tool_catalog::build_uri;
 use crate::api::tool_catalog::{
     input_schema, tool_endpoints, ToolInvoker, UnknownTool, INSTRUCTIONS,
 };
@@ -148,6 +148,7 @@ where
 struct GuideTool {
     name: &'static str,
     description: &'static str,
+    example: &'static str,
 }
 
 #[derive(Template)]
@@ -171,6 +172,7 @@ async fn guide(headers: HeaderMap) -> Html<String> {
             .map(|e| GuideTool {
                 name: e.mcp_tool,
                 description: e.description,
+                example: e.example,
             })
             .collect(),
         active_tool: "mcp",

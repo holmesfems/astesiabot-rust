@@ -79,6 +79,8 @@
   th{color:var(--faint);font-weight:normal;font-size:12.5px}
   td code{color:var(--gold);font-family:ui-monospace,"Cascadia Code",Consolas,monospace;white-space:nowrap}
   td.desc{color:var(--text)}
+  td .example{display:block;margin-top:4px;font-size:.85em;color:var(--text);opacity:.75}
+  td .example code{white-space:normal;word-break:break-all}
   a{color:var(--gold)}
   @media (max-width:560px){
     h1{font-size:23px}
@@ -134,7 +136,7 @@
     <thead><tr><th>ツール</th><th>内容</th></tr></thead>
     <tbody>
     {% for tool in tools %}
-      <tr><td><code>{{ tool.name }}</code></td><td class="desc">{{ tool.description }}</td></tr>
+      <tr><td><code>{{ tool.name }}</code></td><td class="desc">{{ tool.description }}<span class="example">例: <code>{{ tool.example }}</code></span></td></tr>
     {% endfor %}
     </tbody>
   </table>

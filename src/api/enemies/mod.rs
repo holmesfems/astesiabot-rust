@@ -52,6 +52,8 @@ const INDEX: EndpointSpec = EndpointSpec {
     params: &[],
     path_params: &[],
     mcp_tool: "enemy_info",
+
+    example: r#"{}"#,
 };
 
 const FIND: EndpointSpec = EndpointSpec {
@@ -76,6 +78,8 @@ const FIND: EndpointSpec = EndpointSpec {
     ],
     path_params: &[],
     mcp_tool: "enemy_find",
+
+    example: r#"{"name":"キッコウソウ"}"#,
 };
 
 const DETAIL: EndpointSpec = EndpointSpec {
@@ -89,6 +93,8 @@ const DETAIL: EndpointSpec = EndpointSpec {
         kind: ParamKind::Text,
     }],
     mcp_tool: "enemy_detail",
+
+    example: r#"{"id":"enemy_1306_mhtrtl"}"#,
 };
 
 /// `{key}_min` / `{key}_max` の組。キーは `Stat::key` と同じ(テストが突き合わせる)。
@@ -192,6 +198,8 @@ const SEARCH: EndpointSpec = EndpointSpec {
     ),
     path_params: &[],
     mcp_tool: "enemy_search",
+
+    example: r#"{"def_min":1000,"res_max":20,"limit":5}"#,
 };
 
 const ENDPOINTS: &[&EndpointSpec] = &[&INDEX, &FIND, &SEARCH, &DETAIL];

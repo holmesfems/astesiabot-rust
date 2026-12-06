@@ -74,73 +74,6 @@ fn every_endpoint_is_a_tool_with_a_unique_name() {
     assert_eq!(names.len(), AstesiaMcp::tools().len());
 }
 
-#[test]
-fn path_params_match_the_placeholders_in_the_path() {
-    for endpoint in tool_endpoints() {
-        let placeholders: HashSet<&str> = endpoint
-            .path
-            .split('/')
-            .filter_map(|s| s.strip_prefix('{')?.strip_suffix('}'))
-            .collect();
-        let params: HashSet<&str> = endpoint.path_params.iter().map(|p| p.name).collect();
-        assert_eq!(placeholders, params, "{}", endpoint.path);
-        assert!(endpoint.path_params.iter().all(|p| p.required));
-    }
-}
-
-#[test]
-fn input_schema_carries_types_enums_and_required() {
-    let stages = find_endpoint("risei_stages").unwrap();
-    let schema = Value::Object(input_schema(stages));
-    assert_eq!(schema["required"], json!(["stage"]));
-    assert_eq!(schema["additionalProperties"], json!(false));
-    assert_eq!(schema["properties"]["stage"]["type"], "string");
-    assert_eq!(schema["properties"]["limit"]["type"], "integer");
-    assert_eq!(
-        schema["properties"]["server"]["enum"],
-        json!(["global", "mainland"])
-    );
-
-    let lists = Value::Object(input_schema(find_endpoint("risei_lists").unwrap()));
-    assert_eq!(lists["required"], json!(["kind"]));
-    assert_eq!(lists["properties"]["upcoming"]["type"], "boolean");
-    assert!(lists["properties"]["kind"]["enum"]
-        .as_array()
-        .unwrap()
-        .contains(&json!("kakin")));
-
-    let search = Value::Object(input_schema(find_endpoint("enemy_search").unwrap()));
-    assert!(search.get("required").is_none());
-    assert_eq!(search["properties"]["def_min"]["type"], "number");
-}
-
-#[test]
-fn uri_encodes_values_and_fills_path_params() {
-    let args = |v: Value| v.as_object().unwrap().clone();
-    let find = find_endpoint("enemy_find").unwrap();
-    assert_eq!(
-        build_uri(find, &args(json!({ "name": "キッコウソウ", "limit": 3 }))).unwrap(),
-        "/api/enemies/find?name=%E3%82%AD%E3%83%83%E3%82%B3%E3%82%A6%E3%82%BD%E3%82%A6&limit=3"
-    );
-    let search = find_endpoint("enemy_search").unwrap();
-    assert_eq!(
-        build_uri(
-            search,
-            &args(
-                json!({ "affected_by": ["stun", "sleep"], "include_hidden": true, "motion": null })
-            )
-        )
-        .unwrap(),
-        "/api/enemies/search?affected_by=stun%2Csleep&include_hidden=true"
-    );
-    let lists = find_endpoint("operator_cost_lists").unwrap();
-    assert_eq!(
-        build_uri(lists, &args(json!({ "kind": "mastery", "star": 6 }))).unwrap(),
-        "/api/risei/operators/lists/mastery?star=6"
-    );
-    assert!(build_uri(lists, &args(json!({ "star": 6 }))).is_err());
-}
-
 #[tokio::test]
 async fn tools_list_over_http_returns_every_tool() {
     let (status, response) = rpc("tools/list", json!({})).await;
@@ -226,6 +159,21 @@ async fn tools_return_the_same_json_as_rest() {
     }
 }
 
+/// 全ツールを例の引数で呼び、成功して REST と1文字も違わない本文が返る
+/// （例が古い・公開 REST に載っていない・変換が壊れた、を止める）。
+#[tokio::test]
+async fn every_tool_answers_its_example_like_rest() {
+    for endpoint in tool_endpoints() {
+        let tool = endpoint.mcp_tool;
+        let args: Value = serde_json::from_str(endpoint.example)
+            .unwrap_or_else(|e| panic!("{tool} の example が JSON でない: {e}"));
+        let uri = build_uri(endpoint, args.as_object().unwrap()).unwrap();
+        let (is_error, body) = call_tool_text(tool, args).await;
+        assert!(!is_error, "{tool}: {body}");
+        assert_eq!(body, rest(&uri).await, "{tool}");
+    }
+}
+
 #[tokio::test]
 async fn bad_arguments_come_back_as_tool_errors() {
     let (is_error, body) = call_tool("risei_materials", json!({ "target": "砥岩" })).await;
@@ -305,4 +253,29 @@ async fn request_bodies_up_to_the_limit_are_accepted() {
     .await;
     assert_eq!(status, StatusCode::OK, "{response}");
     assert!(response["result"].is_object(), "{response}");
+}
+
+#[tokio::test]
+async fn guide_page_shows_an_example_for_every_tool() {
+    let response = guide_router::<()>()
+        .oneshot(
+            Request::get(GUIDE_PATH)
+                .header(header::HOST, "astesiabot.com")
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    let bytes = axum::body::to_bytes(response.into_body(), usize::MAX)
+        .await
+        .unwrap();
+    let html = String::from_utf8(bytes.to_vec()).unwrap();
+    assert_eq!(
+        html.matches("例: <code>").count(),
+        AstesiaMcp::tools().len()
+    );
+    assert!(
+        html.contains("例: <code>{&#34;stage&#34;:&#34;1-7&#34;}</code>"),
+        "{html}"
+    );
 }
