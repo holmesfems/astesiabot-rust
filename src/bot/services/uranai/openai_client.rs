@@ -271,20 +271,16 @@ impl OpenAiClient {
             let response_id = response
                 .get("id")
                 .and_then(Value::as_str)
-                .unwrap_or_default()
-                .to_string();
-            // `previous_response_id` では `instructions` 等は引き継がれないので、毎回送り直す
-            // （送らないとツールを使った後の返事でキャラ設定・出力の形が抜ける）。
-            let mut body = json!({
-                "model": self.model,
-                "instructions": instructions,
-                "previous_response_id": response_id,
-                "input": tool_outputs,
-                "tools": tools,
-            });
-            if let Some(format) = text_format {
-                body["text"] = format.clone();
-            }
+                .unwrap_or_default();
+            let body = follow_up_body(
+                &self.model,
+                instructions,
+                response_id,
+                tool_outputs,
+                tools,
+                text_format,
+                round,
+            );
             response = self.call(&body).await?;
         }
 
@@ -309,6 +305,41 @@ impl OpenAiClient {
             images,
         })
     }
+}
+
+/// ツールの結果を返す2回目以降のリクエスト（`round` はいま読んだ応答の番号。最初の応答が0）。
+///
+/// `previous_response_id` では `instructions` 等は引き継がれないので、毎回送り直す
+/// （送らないとツールを使った後の返事でキャラ設定・出力の形が抜ける）。
+/// 往復の上限の手前では `tool_choice: none` でツールを使わせず、結果を読んだ返事を書かせる
+/// （結果を捨てて止まると、占い館は返事が空、メンション会話は構造化出力が無くなる）。
+#[allow(
+    clippy::too_many_arguments,
+    reason = "run_loop が毎回送る要素をそのまま受け取る"
+)]
+fn follow_up_body(
+    model: &str,
+    instructions: &str,
+    response_id: &str,
+    tool_outputs: Vec<Value>,
+    tools: &[Value],
+    text_format: Option<&Value>,
+    round: usize,
+) -> Value {
+    let mut body = json!({
+        "model": model,
+        "instructions": instructions,
+        "previous_response_id": response_id,
+        "input": tool_outputs,
+        "tools": tools,
+    });
+    if let Some(format) = text_format {
+        body["text"] = format.clone();
+    }
+    if round + 1 >= MAX_TOOL_ROUNDS {
+        body["tool_choice"] = json!("none");
+    }
+    body
 }
 
 struct LoopOutput {
@@ -508,6 +539,30 @@ mod tests {
         println!("メンション: {:?}", structured.reply);
         assert_eq!(structured.reply.action, ReplyAction::Reply);
         assert!(structured.reply.message.contains('1'));
+    }
+
+    #[test]
+    fn the_last_follow_up_forbids_tools_so_the_results_are_answered() {
+        let body = |round| {
+            follow_up_body(
+                "m",
+                "inst",
+                "resp_1",
+                vec![json!({"type": "function_call_output"})],
+                &[json!({"type": "web_search"})],
+                Some(&json!({"format": "f"})),
+                round,
+            )
+        };
+        for round in 0..MAX_TOOL_ROUNDS - 1 {
+            assert!(body(round).get("tool_choice").is_none(), "{round}");
+        }
+        let last = body(MAX_TOOL_ROUNDS - 1);
+        assert_eq!(last["tool_choice"], "none");
+        assert_eq!(last["instructions"], "inst");
+        assert_eq!(last["previous_response_id"], "resp_1");
+        assert_eq!(last["text"], json!({"format": "f"}));
+        assert_eq!(last["input"][0]["type"], "function_call_output");
     }
 
     #[test]
