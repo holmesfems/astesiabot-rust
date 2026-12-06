@@ -25,12 +25,13 @@ use std::sync::Arc;
 use tower::ServiceExt;
 
 /// MCP の instructions の前置き（外のクライアント向けの言い方。会話には入れない）。
-const MCP_OVERVIEW: &str = "アークナイツ（明日方舟 / Arknights）の理性効率・理性価値・オペレーターの育成コスト（risei_* / operator_*）、オペレーターの性能（operator_profile）、敵のステータス（enemy_*）、公開求人のタグ計算（recruit_*）、フレームキル（FK）の情報（fk_search）を返す。Discord bot astesiabot と同じ計算結果。結果だけを返すので、どれを選ぶかは自分で決める。";
+const MCP_OVERVIEW: &str = "アークナイツ（明日方舟 / Arknights）の理性効率・理性価値・オペレーターの育成コスト（risei_* / operator_*）、オペレーターの性能（operator_profile）・基地スキル（base_skills）、敵のステータス（enemy_*）、公開求人のタグ計算（recruit_*）、フレームキル（FK）の情報（fk_search）を返す。Discord bot astesiabot と同じ計算結果。結果だけを返すので、どれを選ぶかは自分で決める。";
 
 /// ツールの使い方。MCP の instructions と会話（占い館・メンション会話）の instructions で共用する。
 pub(crate) const TOOL_GUIDE: &str = "- アークナイツの効率・素材・敵の数値は、記憶や Wiki の知識で答えず、必ずツールで調べる。
 - 名前の引数は日本語名（オペレーター・素材カテゴリ・敵）。素材カテゴリ名や効率表の種類が分からなければ、推測せず risei_info を、敵の数値や状態異常の名前は enemy_info を見る。
 - オペレーターの性能・スキル・素質・モジュールの数値も記憶で答えず operator_profile で調べる。特化やモジュールの比較は skill_levels / module_levels にレベルを並べ、必要な項目だけ include で絞る。
+- 基地スキルは base_skills で調べる（記憶で答えない）。シフトを組むときは手持ちを operators に並べ、施設の数・交代の回数はユーザーに確かめる。スキルの条件は説明文と terms（用語の中身）を読んで判断する。
 - 公開求人のタグは、画面の表示どおりの文字で recruit_calc に渡す（翻訳しない。言語で日本版か大陸版かを判別する）。応答の tags で読み方を確かめる。
 - フレームキル（FK）の数は fk_search で調べる。スキルが複数あれば choices の skill で呼び直す。
 - 間違った引数には {error, did_you_mean?, usage?} が返る。did_you_mean の候補で呼び直す。

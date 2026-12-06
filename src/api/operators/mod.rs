@@ -1,4 +1,5 @@
-//! オペレーターの性能まとめの REST API（`GET /api/operators/profile`）。
+//! オペレーターの性能まとめ（`GET /api/operators/profile`）と基地スキル
+//! （`GET /api/operators/base_skills`）の REST API。
 //!
 //! Claude が「このオペレーターの性能」「特化した方がいい？」「モジュールどれ？」を調べる用途で、
 //! MCP のツール `operator_profile` もこれを呼ぶ。データは Seed（operator_combat・skill_data）だけ。
@@ -12,6 +13,7 @@ use crate::api::rest_common::{
     check_params, endpoint_usage, required, suggest, ApiError, ApiResult, EndpointSpec, ParamKind,
     ParamSpec, Params,
 };
+use crate::engine::base_skill::{self, BaseSkillQuery, Room};
 use crate::engine::external_source::ExternalSourceRegistry;
 use crate::engine::operator_name::{NameMatch, OperatorNameIndex};
 use crate::engine::operator_profile::{build_profile, Levels, ProfileQuery, Section};
@@ -97,7 +99,47 @@ const PROFILE: EndpointSpec = EndpointSpec {
     example: r#"{"name":"エクシア","skill":3,"skill_levels":"7,10","include":"skills"}"#,
 };
 
-static ENDPOINTS: &[&EndpointSpec] = &[&PROFILE];
+const BASE_SKILLS: EndpointSpec = EndpointSpec {
+    path: "/api/operators/base_skills",
+    description: "オペレーターの基地スキル（最大育成で使えるもの。★4〜6は昇進2、★3は昇進1）。\
+既定は交代で回す施設（制御中枢・発電所・製造所・貿易所・応接室・事務室）だけ。\
+シフトを組むときは operators に手持ちを並べる。説明文の用語（「一部の施設」など）の中身は terms。\
+効率の計算やシフトの組み立てはしない（スキルの条件は説明文を読んで判断する）",
+    params: &[
+        ParamSpec {
+            name: "operators",
+            required: false,
+            description: "手持ちのオペレーター名（カンマ区切り。日本語・中国語・英語・id）。省略時は全員",
+            kind: ParamKind::Text,
+        },
+        ParamSpec {
+            name: "rooms",
+            required: false,
+            description: "施設（カンマ区切り）: 制御中枢, 発電所, 製造所, 貿易所, 応接室, 事務室, 宿舎, 訓練室, 加工所 か all。省略時は宿舎・訓練室・加工所以外",
+            kind: ParamKind::Text,
+        },
+        ParamSpec {
+            name: "keyword",
+            required: false,
+            description: "スキル名・説明文・用語に含まれる文字（例: 感知情報、思念、純金）",
+            kind: ParamKind::Text,
+        },
+        ParamSpec {
+            name: "server",
+            required: false,
+            description: "global(日本版にいるオペレーターだけ) / mainland(日本版に未実装のオペレーターも入れる。説明文は中国語)。省略時は global",
+            kind: ParamKind::Choice(&["global", "mainland"]),
+        },
+    ],
+    path_params: &[],
+    mcp_tool: "base_skills",
+
+    example: r#"{"operators":"エクシア,テキサス,ラップランド","rooms":"貿易所"}"#,
+};
+
+const BASE_SKILLS_NOTE: &str = "最大育成で使えるスキルだけ（昇進で上位版に変わるものは上位版だけ）。同じ id のスキルは同じ効果。説明文の用語の中身は terms。";
+
+static ENDPOINTS: &[&EndpointSpec] = &[&PROFILE, &BASE_SKILLS];
 
 /// エンドポイントの定義（MCP のツールもここから作る）。
 pub(crate) fn endpoints() -> &'static [&'static EndpointSpec] {
@@ -110,6 +152,7 @@ where
 {
     Router::new()
         .route(PROFILE.path, get(profile))
+        .route(BASE_SKILLS.path, get(base_skills))
         .with_state(external_source)
 }
 
@@ -246,4 +289,112 @@ async fn profile(
         Ok(profile) => Ok(Json(json!(profile))),
         Err(e) => Err(bad_request(e.to_string())),
     }
+}
+
+fn base_skills_bad_request(message: impl Into<String>) -> ApiError {
+    ApiError::new(StatusCode::BAD_REQUEST, message).with("usage", endpoint_usage(&BASE_SKILLS))
+}
+
+fn parse_rooms(params: &HashMap<String, String>) -> Result<Vec<Room>, ApiError> {
+    let Some(raw) = params
+        .get("rooms")
+        .map(|v| v.trim())
+        .filter(|v| !v.is_empty())
+    else {
+        return Ok(Room::SHIFT.to_vec());
+    };
+    if raw.eq_ignore_ascii_case("all") {
+        return Ok(Room::ALL.to_vec());
+    }
+    let mut rooms = Vec::new();
+    for part in raw.split(',').map(str::trim).filter(|p| !p.is_empty()) {
+        match Room::parse(part) {
+            Some(room) if !rooms.contains(&room) => rooms.push(room),
+            Some(_) => {}
+            None => {
+                return Err(base_skills_bad_request(format!(
+                    "rooms に知らない施設があります: {part}"
+                ))
+                .with("did_you_mean", suggest(part, Room::names())))
+            }
+        }
+    }
+    Ok(rooms)
+}
+
+async fn base_skills(
+    State(external_source): State<Arc<ExternalSourceRegistry>>,
+    Query(params): Params,
+) -> ApiResult {
+    check_params(&params, &BASE_SKILLS)?;
+    let rooms = parse_rooms(&params)?;
+    let include_mainland = match params
+        .get("server")
+        .map(|v| v.trim().to_ascii_lowercase())
+        .as_deref()
+    {
+        None | Some("") | Some("global") => false,
+        Some("mainland") => true,
+        Some(other) => {
+            return Err(base_skills_bad_request(format!(
+                "server は global か mainland です: {other}"
+            ))
+            .with("did_you_mean", suggest(other, ["global", "mainland"])))
+        }
+    };
+    let combat = external_source.operator_combat.get().await;
+    let base = external_source.base_skills.get().await;
+
+    // 手持ちは名前が引けないものを全部まとめて400にする（1人ずつ呼び直させない）。
+    // 書き方で決まらない名前（「アーミヤ」など）は候補を全員入れ、応答の ambiguous で知らせる。
+    let mut ambiguous = Vec::new();
+    let operators = match params
+        .get("operators")
+        .map(|v| v.trim())
+        .filter(|v| !v.is_empty())
+    {
+        None => None,
+        Some(raw) => {
+            let index = OperatorNameIndex::from_combat(&combat);
+            let mut ids = Vec::new();
+            let mut unknown = Vec::new();
+            for name in raw.split(',').map(str::trim).filter(|n| !n.is_empty()) {
+                match index.resolve(name) {
+                    NameMatch::Found(id) => ids.push(id),
+                    NameMatch::Ambiguous(candidates) => {
+                        ids.extend(candidates.iter().map(|c| c.id.clone()));
+                        ambiguous.push(json!({
+                            "input": name,
+                            "candidates": candidates.iter().map(|c| json!({ "id": c.id, "name": c.name })).collect::<Vec<_>>(),
+                        }));
+                    }
+                    NameMatch::NotFound => unknown.push(json!({
+                        "input": name,
+                        "did_you_mean": suggest(name, index.names()),
+                    })),
+                }
+            }
+            if !unknown.is_empty() {
+                return Err(base_skills_bad_request(format!(
+                    "見つからないオペレーターがいます（{}人）。unknown の did_you_mean で直して呼び直してください",
+                    unknown.len()
+                ))
+                .with("unknown", unknown));
+            }
+            Some(ids)
+        }
+    };
+    let query = BaseSkillQuery {
+        operators,
+        rooms,
+        keyword: params.get("keyword").cloned(),
+        include_mainland,
+    };
+    let result = base_skill::search(&base, &combat, &query);
+    let mut body = json!(result);
+    body["note"] = json!(BASE_SKILLS_NOTE);
+    if !ambiguous.is_empty() {
+        body["ambiguous"] = json!(ambiguous);
+    }
+    Ok(Json(body))
 }

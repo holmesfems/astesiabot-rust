@@ -1,5 +1,6 @@
 pub mod ark_matrix;
 pub mod ark_stages;
+pub mod base_skills;
 pub mod cache;
 mod combat_detail;
 pub mod enemy_data;
@@ -60,11 +61,13 @@ pub struct ExternalSourceRegistry {
     pub recruit_pool: Source<recruit_pool::RecruitPool>,
     /// オペレーターの誕生日（bot の誕生日お祝い用。プロフィールの「生日」から作る）。
     pub operator_birthdays: Source<operator_birthdays::OperatorBirthdays>,
+    /// オペレーターの基地スキル（最大育成の段だけ）。
+    pub base_skills: Source<base_skills::BaseSkills>,
 }
 
 impl ExternalSourceRegistry {
     /// 起動時に情報源を読み込む。ゲームデータ（オペレーター・スキル・アイテム名・合成レシピ・
-    /// 公開求人・誕生日）は Seed を読むだけ（[`Source::from_seed`]）。速く変わる penguin-stats の
+    /// 公開求人・誕生日・基地スキル）は Seed を読むだけ（[`Source::from_seed`]）。速く変わる penguin-stats の
     /// ステージ・ドロップ・区分名と FK のシートだけを fetch する。fetch 失敗時の扱いは
     /// [`Source::load`] を参照（Seedがあればそれで代替、無ければpanic）。
     ///
@@ -111,6 +114,11 @@ impl ExternalSourceRegistry {
                 "operator_birthdays",
                 operator_birthdays::SEED_PATH,
                 operator_birthdays::fetch,
+            ),
+            base_skills: Source::from_seed(
+                "base_skills",
+                base_skills::SEED_PATH,
+                base_skills::fetch,
             ),
         }
     }
@@ -201,6 +209,12 @@ pub const SEED_JOBS: &[SeedJob] = &[
         name: "operator_birthdays",
         path: operator_birthdays::SEED_PATH,
         update: operator_birthdays::update_seed,
+        seed_only: true,
+    },
+    SeedJob {
+        name: "base_skills",
+        path: base_skills::SEED_PATH,
+        update: base_skills::update_seed,
         seed_only: true,
     },
     // Source ではない（実行時はfetchしない）。JPに初めて現れた日の記録を差分だけ追記する。
