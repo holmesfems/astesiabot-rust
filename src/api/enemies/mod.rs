@@ -2,8 +2,7 @@
 //!
 //! Claude が「この敵のステータス」「このスキルを見せるのにちょうど良い敵」を調べる用途。
 //! 認証なしの公開で、全部 GET＋クエリ（claude.ai の web fetch は GET しか使えないため）。
-//! データはビルド時に埋め込んだ Seed（`EnemySearch::embedded`）なので状態を持たず、
-//! `web_ui_router()` に載せる（serve_web でも同じものが見える）。
+//! データはビルド時に埋め込んだ Seed（`EnemySearch::embedded`）なので状態を持たない。
 //!
 //! risei の API と同じく、エラーは常に JSON で `did_you_mean` / `usage` を添え、未知の
 //! クエリ引数は400にする。数値は敵の基本値で、ステージごとの補正は入らないことを応答の

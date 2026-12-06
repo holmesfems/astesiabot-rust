@@ -14,19 +14,17 @@
 mod tests;
 
 use crate::api::rest_common::EndpointSpec;
-use crate::api::risei;
-use crate::api::tool_catalog::{
-    self, build_uri, find_endpoint, input_schema, tool_endpoints, INSTRUCTIONS,
-};
 #[cfg(test)]
-use crate::api::{enemies, operators, recruit_api};
-use crate::engine::recruit::RecruitEngine;
+use crate::api::tool_catalog::{build_uri, find_endpoint};
+use crate::api::tool_catalog::{
+    input_schema, tool_endpoints, ToolInvoker, UnknownTool, INSTRUCTIONS,
+};
 use askama::Template;
 #[cfg(test)]
 use axum::body::Body;
+use axum::http::HeaderMap;
 #[cfg(test)]
-use axum::http::Request;
-use axum::http::{HeaderMap, StatusCode};
+use axum::http::{Request, StatusCode};
 use axum::response::Html;
 use axum::routing::get;
 use axum::Router;
@@ -66,26 +64,14 @@ fn tool(endpoint: &'static EndpointSpec) -> Tool {
     )
 }
 
-fn json_result(status: StatusCode, body: String) -> CallToolResult {
-    let content = vec![ContentBlock::text(body)];
-    if status.is_success() {
-        CallToolResult::success(content)
-    } else {
-        CallToolResult::error(content)
-    }
-}
-
 #[derive(Clone)]
 pub struct AstesiaMcp {
-    /// ツールに出す REST API だけを載せたルーター。ツールはこれを GET する。
-    api: Router,
+    tools: ToolInvoker,
 }
 
 impl AstesiaMcp {
-    pub fn new(risei_state: risei::RiseiApiState, recruit: Arc<RecruitEngine>) -> Self {
-        Self {
-            api: tool_catalog::rest_router(risei_state, recruit),
-        }
+    pub fn new(tools: ToolInvoker) -> Self {
+        Self { tools }
     }
 
     fn tools() -> Vec<Tool> {
@@ -93,20 +79,19 @@ impl AstesiaMcp {
     }
 
     async fn call(&self, name: &str, args: &JsonObject) -> Result<CallToolResult, McpError> {
-        let Some(endpoint) = find_endpoint(name) else {
-            return Err(McpError::invalid_params(
-                format!("不明なツールです: {name}"),
-                None,
-            ));
-        };
-        let uri = match build_uri(endpoint, args) {
-            Ok(uri) => uri,
-            Err(body) => return Ok(json_result(StatusCode::BAD_REQUEST, body.to_string())),
-        };
-        let (status, body) = tool_catalog::get(&self.api, &uri)
+        let output = self
+            .tools
+            .call(name, args)
             .await
-            .map_err(|e| McpError::internal_error(e, None))?;
-        Ok(json_result(status, body))
+            .map_err(|UnknownTool(name)| {
+                McpError::invalid_params(format!("不明なツールです: {name}"), None)
+            })?;
+        let content = vec![ContentBlock::text(output.body)];
+        Ok(if output.ok {
+            CallToolResult::success(content)
+        } else {
+            CallToolResult::error(content)
+        })
     }
 }
 
@@ -139,11 +124,11 @@ impl ServerHandler for AstesiaMcp {
 }
 
 /// `POST /mcp` を受けるルーター。
-pub fn router<S>(risei_state: risei::RiseiApiState, recruit: Arc<RecruitEngine>) -> Router<S>
+pub fn router<S>(tools: ToolInvoker) -> Router<S>
 where
     S: Clone + Send + Sync + 'static,
 {
-    let handler = AstesiaMcp::new(risei_state, recruit);
+    let handler = AstesiaMcp::new(tools);
     let config = StreamableHttpServerConfig::default()
         .with_legacy_session_mode(false)
         .with_json_response(true)

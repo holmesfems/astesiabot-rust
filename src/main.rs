@@ -66,14 +66,23 @@ async fn main() {
     let fk_data_search = engine::fk_data_search::FkDataSearchEngine::new();
     let uranai = astesiabot_rust::bot::services::uranai::UranaiState::from_env();
     let local_ocr = astesiabot_rust::bot::services::recruit::local_ocr::LocalOcr::from_env();
+    let recruit = Arc::new(recruit_engine);
+    let tools = astesiabot_rust::api::tool_catalog::ToolInvoker::new(
+        &astesiabot_rust::api::tool_catalog::ToolDeps {
+            risei: risei_calculator.clone(),
+            external_source: external_source.clone(),
+            recruit: recruit.clone(),
+        },
+    );
     let state = Arc::new(AppState {
-        recruit: Arc::new(recruit_engine),
+        recruit,
         moderation,
         external_source,
         risei_calculator,
         fk_data_search,
         uranai,
         local_ocr,
+        tools,
     });
     let bot_state = state.clone();
 

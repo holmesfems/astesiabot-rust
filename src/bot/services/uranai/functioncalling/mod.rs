@@ -174,14 +174,23 @@ mod tests {
                 .expect("risei engine should build against real network data");
         let fk_data_search = engine::fk_data_search::FkDataSearchEngine::new();
         let uranai = crate::bot::services::uranai::UranaiState::from_env();
+        let external_source = std::sync::Arc::new(outer_source);
+        let risei_calculator = std::sync::Arc::new(risei_calculator);
+        let tools =
+            crate::api::tool_catalog::ToolInvoker::new(&crate::api::tool_catalog::ToolDeps {
+                risei: risei_calculator.clone(),
+                external_source: external_source.clone(),
+                recruit: recruit.clone(),
+            });
         AppState {
             recruit,
             moderation,
-            external_source: std::sync::Arc::new(outer_source),
-            risei_calculator: std::sync::Arc::new(risei_calculator),
+            external_source,
+            risei_calculator,
             fk_data_search,
             uranai,
             local_ocr: crate::bot::services::recruit::local_ocr::LocalOcr::from_env(),
+            tools,
         }
     }
 

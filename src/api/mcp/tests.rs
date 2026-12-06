@@ -1,44 +1,9 @@
 use super::*;
-use crate::engine::external_source::ExternalSourceRegistry;
-use crate::engine::risei_calculator_engine::RiseiCalculatorEngine;
 use axum::http::header;
 use std::collections::HashSet;
-use tokio::sync::OnceCell;
 
-/// Seed だけ（ネットワーク無し）で組み立てた状態をテスト間で共有する（初期計算が重いため）。
-async fn state() -> risei::RiseiApiState {
-    static STATE: OnceCell<risei::RiseiApiState> = OnceCell::const_new();
-    STATE
-        .get_or_init(|| async {
-            let external_source = Arc::new(ExternalSourceRegistry::load(true).await);
-            let risei = Arc::new(
-                RiseiCalculatorEngine::load(&external_source)
-                    .await
-                    .expect("seedから理性価値表を計算できる"),
-            );
-            risei::RiseiApiState {
-                risei,
-                external_source,
-            }
-        })
-        .await
-        .clone()
-}
-
-fn recruit() -> Arc<RecruitEngine> {
-    static RECRUIT: std::sync::OnceLock<Arc<RecruitEngine>> = std::sync::OnceLock::new();
-    RECRUIT
-        .get_or_init(|| Arc::new(RecruitEngine::load_from_seed()))
-        .clone()
-}
-
-fn all_endpoints() -> impl Iterator<Item = &'static EndpointSpec> {
-    risei::endpoints()
-        .iter()
-        .chain(operators::endpoints())
-        .chain(enemies::endpoints())
-        .chain(recruit_api::endpoints())
-        .copied()
+async fn invoker() -> ToolInvoker {
+    ToolInvoker::new(&crate::api::tool_catalog::test_deps().await)
 }
 
 /// MCP のクライアントと同じく `POST /mcp` に JSON-RPC を1つ送り、応答の JSON を返す。
@@ -50,7 +15,7 @@ async fn rpc(method: &str, params: Value) -> (StatusCode, Value) {
         .header(header::ACCEPT, "application/json, text/event-stream")
         .body(Body::from(body.to_string()))
         .unwrap();
-    let response = router::<()>(state().await, recruit())
+    let response = router::<()>(invoker().await)
         .oneshot(request)
         .await
         .unwrap();
@@ -87,8 +52,9 @@ async fn call_tool(name: &str, arguments: Value) -> (bool, Value) {
 
 /// 同じものを REST で GET した本文（読み込まずに文字列のまま）。
 async fn rest(uri: &str) -> String {
-    let response = AstesiaMcp::new(state().await, recruit())
-        .api
+    let response = invoker()
+        .await
+        .rest_router()
         .oneshot(Request::get(uri).body(Body::empty()).unwrap())
         .await
         .unwrap();
@@ -101,7 +67,7 @@ async fn rest(uri: &str) -> String {
 #[test]
 fn every_endpoint_is_a_tool_with_a_unique_name() {
     let mut names = HashSet::new();
-    for endpoint in all_endpoints() {
+    for endpoint in tool_endpoints() {
         let name = endpoint.mcp_tool;
         assert!(names.insert(name), "ツール名が重複: {name}");
     }
@@ -110,7 +76,7 @@ fn every_endpoint_is_a_tool_with_a_unique_name() {
 
 #[test]
 fn path_params_match_the_placeholders_in_the_path() {
-    for endpoint in all_endpoints() {
+    for endpoint in tool_endpoints() {
         let placeholders: HashSet<&str> = endpoint
             .path
             .split('/')
@@ -287,7 +253,7 @@ async fn unknown_tool_is_a_protocol_error() {
 
 #[tokio::test]
 async fn get_is_not_served() {
-    let response = router::<()>(state().await, recruit())
+    let response = router::<()>(invoker().await)
         .oneshot(
             Request::get(PATH)
                 .header(header::HOST, "astesiabot.com")

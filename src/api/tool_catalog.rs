@@ -3,10 +3,18 @@
 //! ツールの名前・説明・引数は各 API の `EndpointSpec` から作る。呼ばれたら同じ API を
 //! プロセスの中で GET して、応答の JSON をそのまま返す。引数のチェック・`did_you_mean`・
 //! `usage` は REST と同じものになる。
+//!
+//! ツールにする API 群は [`GROUPS`] だけに書く。ツールの一覧（MCP・会話・案内ページ）と
+//! 公開 REST のルーター（`run_api`）はどちらもここから作るので、片方にだけ足すことはできない。
+
+#[cfg(test)]
+mod tests;
 
 use crate::api::rest_common::{EndpointSpec, ParamKind, ParamSpec};
 use crate::api::{enemies, operators, recruit_api, risei};
+use crate::engine::external_source::ExternalSourceRegistry;
 use crate::engine::recruit::RecruitEngine;
+use crate::engine::risei_calculator_engine::RiseiCalculatorEngine;
 use axum::body::Body;
 use axum::http::{Request, StatusCode};
 use axum::Router;
@@ -30,14 +38,64 @@ updated_at（UTC）が計算時刻。数値を引用するときはこの日時�
 - server=global は日本版（グローバル版）基準、mainland は大陸版基準（新ステージ・新素材込み）。
 - 敵の数値は基本値で、ステージごとのレベル・上書き・強襲や契約の倍率は入らない（応答の note）。";
 
+/// ツールにする API が読む状態。`AppState` は渡さない（`AppState` がツールを持つので循環する）。
+#[derive(Clone)]
+pub struct ToolDeps {
+    pub risei: Arc<RiseiCalculatorEngine>,
+    pub external_source: Arc<ExternalSourceRegistry>,
+    pub recruit: Arc<RecruitEngine>,
+}
+
+/// ツールにする API 群1つ: エンドポイントの定義と、それを受けるルーター。
+struct ToolGroup {
+    endpoints: fn() -> &'static [&'static EndpointSpec],
+    router: fn(&ToolDeps) -> Router,
+}
+
+fn risei_router(deps: &ToolDeps) -> Router {
+    risei::router(risei::RiseiApiState {
+        risei: deps.risei.clone(),
+        external_source: deps.external_source.clone(),
+    })
+}
+
+fn operators_router(deps: &ToolDeps) -> Router {
+    operators::router(deps.external_source.clone())
+}
+
+fn enemies_router(_: &ToolDeps) -> Router {
+    enemies::router()
+}
+
+fn recruit_router(deps: &ToolDeps) -> Router {
+    recruit_api::router(deps.recruit.clone())
+}
+
+/// ツールにする API 群の唯一の一覧（ツールの並び順もこの順）。
+const GROUPS: &[ToolGroup] = &[
+    ToolGroup {
+        endpoints: risei::endpoints,
+        router: risei_router,
+    },
+    ToolGroup {
+        endpoints: operators::endpoints,
+        router: operators_router,
+    },
+    ToolGroup {
+        endpoints: enemies::endpoints,
+        router: enemies_router,
+    },
+    ToolGroup {
+        endpoints: recruit_api::endpoints,
+        router: recruit_router,
+    },
+];
+
 /// ツールに出すエンドポイント（ツールの並び順もこの順）。
 pub(crate) fn tool_endpoints() -> impl Iterator<Item = &'static EndpointSpec> {
-    risei::endpoints()
+    GROUPS
         .iter()
-        .chain(operators::endpoints())
-        .chain(enemies::endpoints())
-        .chain(recruit_api::endpoints())
-        .copied()
+        .flat_map(|group| (group.endpoints)().iter().copied())
 }
 
 pub(crate) fn find_endpoint(tool: &str) -> Option<&'static EndpointSpec> {
@@ -130,19 +188,15 @@ pub(crate) fn build_uri(
     Ok(path)
 }
 
-/// ツールに出す REST API だけを載せたルーター。ツールはこれを GET する。
-pub(crate) fn rest_router(
-    risei_state: risei::RiseiApiState,
-    recruit: Arc<RecruitEngine>,
-) -> Router {
-    operators::router(risei_state.external_source.clone())
-        .merge(risei::router(risei_state))
-        .merge(enemies::router())
-        .merge(recruit_api::router(recruit))
+/// ツールにする API 群の REST ルーター（公開 REST もこれ。[`ToolInvoker::rest_router`]）。
+fn rest_router(deps: &ToolDeps) -> Router {
+    GROUPS.iter().fold(Router::new(), |router, group| {
+        router.merge((group.router)(deps))
+    })
 }
 
 /// `api` に GET して (状態, 本文) を返す。失敗は内部エラーの文。
-pub(crate) async fn get(api: &Router, uri: &str) -> Result<(StatusCode, String), String> {
+async fn get(api: &Router, uri: &str) -> Result<(StatusCode, String), String> {
     let request = Request::get(uri)
         .body(Body::empty())
         .map_err(|e| e.to_string())?;
@@ -162,4 +216,85 @@ pub(crate) async fn get(api: &Router, uri: &str) -> Result<(StatusCode, String),
         _ => json!({ "error": String::from_utf8_lossy(&bytes) }).to_string(),
     };
     Ok((status, body))
+}
+
+/// ツールの呼び出しの結果。`body` は REST の本文そのもの（読み直さない）。
+#[derive(Debug)]
+pub struct ToolOutput {
+    /// REST が 2xx を返したか。
+    pub ok: bool,
+    pub body: String,
+}
+
+/// 知らないツール名。
+#[derive(Debug)]
+pub struct UnknownTool(pub String);
+
+/// ツールを名前と引数で呼ぶ。MCP と会話が同じものを使う（`AppState.tools`）。
+#[derive(Clone)]
+pub struct ToolInvoker {
+    api: Router,
+}
+
+impl ToolInvoker {
+    pub fn new(deps: &ToolDeps) -> Self {
+        Self {
+            api: rest_router(deps),
+        }
+    }
+
+    /// ツールが呼ぶのと同じルーター。`run_api` はこれを公開 REST として載せる。
+    pub fn rest_router(&self) -> Router {
+        self.api.clone()
+    }
+
+    pub async fn call(
+        &self,
+        name: &str,
+        args: &Map<String, Value>,
+    ) -> Result<ToolOutput, UnknownTool> {
+        let Some(endpoint) = find_endpoint(name) else {
+            return Err(UnknownTool(name.to_string()));
+        };
+        let uri = match build_uri(endpoint, args) {
+            Ok(uri) => uri,
+            Err(body) => {
+                return Ok(ToolOutput {
+                    ok: false,
+                    body: body.to_string(),
+                })
+            }
+        };
+        Ok(match get(&self.api, &uri).await {
+            Ok((status, body)) => ToolOutput {
+                ok: status.is_success(),
+                body,
+            },
+            Err(e) => ToolOutput {
+                ok: false,
+                body: json!({ "error": e }).to_string(),
+            },
+        })
+    }
+}
+
+/// Seed だけ（ネットワーク無し）で組み立てた状態をテスト間で共有する（初期計算が重いため）。
+#[cfg(test)]
+pub(crate) async fn test_deps() -> ToolDeps {
+    static DEPS: tokio::sync::OnceCell<ToolDeps> = tokio::sync::OnceCell::const_new();
+    DEPS.get_or_init(|| async {
+        let external_source = Arc::new(ExternalSourceRegistry::load(true).await);
+        let risei = Arc::new(
+            RiseiCalculatorEngine::load(&external_source)
+                .await
+                .expect("seedから理性価値表を計算できる"),
+        );
+        ToolDeps {
+            risei,
+            external_source,
+            recruit: Arc::new(RecruitEngine::load_from_seed()),
+        }
+    })
+    .await
+    .clone()
 }
