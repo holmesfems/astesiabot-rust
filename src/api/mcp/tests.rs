@@ -327,3 +327,16 @@ async fn guide_page_shows_the_url_and_every_tool() {
         );
     }
 }
+
+#[tokio::test]
+async fn request_bodies_up_to_the_limit_are_accepted() {
+    // ツールの引数に長い文（公開求人の画面の文字など）が来ても受ける。
+    let long_text = "あ".repeat(3_000);
+    let (status, response) = rpc(
+        "tools/call",
+        json!({ "name": "risei_stages", "arguments": { "stage": long_text } }),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{response}");
+    assert!(response["result"].is_object(), "{response}");
+}
