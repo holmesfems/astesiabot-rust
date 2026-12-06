@@ -1,9 +1,10 @@
 pub mod dto;
 pub mod search;
 
-pub use dto::{FkSearchResult, FkSkillView, SkillCandidate};
+pub use dto::{FkLookup, FkSearchResult, FkSkillView, SkillCandidate};
 
 use super::external_source::fk_data::FkSheetData;
+use super::external_source::operator_combat::OperatorCombat;
 use super::external_source::operator_data::OperatorData;
 use super::external_source::skill_data::SkillData;
 use super::external_source::ExternalSourceRegistry;
@@ -35,6 +36,16 @@ impl FkDataSearchEngine {
         }
         outer_source.fk_data.get().await
     }
+
+    /// 検索1回分の材料（FKの表は [`Self::snapshot`] と同じく鮮度を確かめてから読む）。
+    pub async fn view(&self, outer_source: &ExternalSourceRegistry) -> FkDataView {
+        FkDataView {
+            fk_data: self.snapshot(outer_source).await,
+            operator_data: outer_source.operator_data.get().await,
+            operator_combat: outer_source.operator_combat.get().await,
+            skill_data: outer_source.skill_data.get().await,
+        }
+    }
 }
 
 impl Default for FkDataSearchEngine {
@@ -47,14 +58,18 @@ impl Default for FkDataSearchEngine {
 pub struct FkDataView {
     pub fk_data: Arc<FkSheetData>,
     pub operator_data: Arc<OperatorData>,
+    /// 名前の照合（別名・異格など）に使う。
+    pub operator_combat: Arc<OperatorCombat>,
     pub skill_data: Arc<SkillData>,
 }
 
 impl FkDataView {
-    pub fn search(&self, operator_name: &str, skill_num: &str) -> FkSearchResult {
-        search::resolve(
+    /// 名前を照合してから引く（`/fksearch`・`/api/fk/search` で共通）。
+    pub fn lookup(&self, operator_name: &str, skill_num: &str) -> FkLookup {
+        search::lookup(
             &self.fk_data,
             &self.operator_data,
+            &self.operator_combat,
             &self.skill_data,
             operator_name,
             skill_num,
@@ -71,7 +86,7 @@ impl FkDataView {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::engine::external_source::{fk_data, operator_data, skill_data};
+    use crate::engine::external_source::{fk_data, operator_combat, operator_data, skill_data};
 
     /// 実ネットワークで実際のFKスプレッドシート+ゲームデータを突き合わせ、
     /// スキルを1つしか持たないオペレーターがskill_num省略で解決できることを確認する。
@@ -91,9 +106,14 @@ mod tests {
         let view = FkDataView {
             fk_data: Arc::new(fk_sheet),
             operator_data: Arc::new(op_data),
+            operator_combat: Arc::new(
+                operator_combat::fetch()
+                    .await
+                    .expect("operator_combat fetch should succeed against real network"),
+            ),
             skill_data: Arc::new(sk_data),
         };
-        match view.search("アイリス", "") {
+        match view.lookup("アイリス", "").result {
             FkSearchResult::Found(v) => {
                 assert_eq!(v.fk_num, "1");
                 println!(
@@ -101,7 +121,9 @@ mod tests {
                     v.skill_name, v.fk_err
                 );
             }
-            FkSearchResult::OperatorNotFound => panic!("expected Found, got OperatorNotFound"),
+            FkSearchResult::OperatorNotFound | FkSearchResult::AmbiguousOperator { .. } => {
+                panic!("expected Found, got OperatorNotFound")
+            }
             FkSearchResult::NeedsSkillSelection { .. } => {
                 panic!("expected Found, got NeedsSkillSelection")
             }
@@ -127,16 +149,24 @@ mod tests {
         let view = FkDataView {
             fk_data: Arc::new(fk_sheet),
             operator_data: Arc::new(op_data),
+            operator_combat: Arc::new(
+                operator_combat::fetch()
+                    .await
+                    .expect("operator_combat fetch should succeed against real network"),
+            ),
             skill_data: Arc::new(sk_data),
         };
-        match view.search("Ela", "") {
+        match view.lookup("Ela", "").result {
             FkSearchResult::NeedsSkillSelection { choices } => {
-                println!("choices={:?}", choices.iter().collect::<Vec<_>>());
+                println!(
+                    "choices={:?}",
+                    choices.iter().map(|c| &c.skill_num).collect::<Vec<_>>()
+                );
                 assert_eq!(choices.len(), 2);
             }
             _ => panic!("expected NeedsSkillSelection"),
         }
-        match view.search("Ela", "2") {
+        match view.lookup("Ela", "2").result {
             FkSearchResult::Found(v) => println!("Ela skill2 fk_num={}", v.fk_num),
             _ => panic!("expected Found for skill_num=2"),
         }
