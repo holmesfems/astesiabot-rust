@@ -6,7 +6,7 @@
 **詳しいことは各フォルダの CLAUDE.md にある**（そのフォルダのファイルを触ると読み込まれる）:
 `src/bot/` / `src/api/` / `src/api/fk_kill_calculator/` /
 `src/engine/external_source/` / `src/engine/fk_kill_calc/` / `src/engine/recruit/` /
-`src/engine/operator_cost_calc/`。ここには全体に効くことだけを書く。
+`src/engine/operator_cost_calc/` / `skills/`。ここには全体に効くことだけを書く。
 
 CLAUDE.md には、守ること（不変条件）と、どこから読むかだけを書く。ファイルごとの役割や関数名の一覧は
 書かない（コードを検索すれば分かり、名前を変えると古くなる）。CLAUDE.md に書いたパスは
@@ -41,12 +41,13 @@ cargo run --release --bin fit_tag_templates  # 箱とタグの対応を決めて
 & "C:\Program Files\nodejs\node.exe" src/api/wl_battery_simulator/verify.mjs
 & "C:\Program Files\nodejs\node.exe" src/api/wl_battery_simulator/e2e.mjs
 & "$env:LOCALAPPDATA\biome-2.6.6\biome-win32-x64.exe" lint   # JS の lint（設定は biome.json。CI は biome ci --error-on-warnings）
+python skills/tests/test_arknights_base_shift.py   # 配布するスキルのスクリプトのテスト（CI でも回す）
 ```
 
 - 変更したら `cargo test`・`verify.mjs`（計算層。DOM 非依存のモジュールを import）・`e2e.mjs`
   （表現層。Playwright で実ブラウザ）を通し、必要なら実際に画面や Discord で触って確かめる。
 - PR と master への push で CI（`.github/workflows/ci.yml`。Ubuntu で `cargo fmt --check`・clippy `-D warnings`・`cargo test`・Biome・
-  verify.mjs）が回る。e2e.mjs は Windows 専用なので CI に無く、手元で回す。
+  verify.mjs・スキルのテスト）が回る。e2e.mjs は Windows 専用なので CI に無く、手元で回す。
 - JS の lint は Biome（単体の実行ファイル。node_modules は要らない）。版は CI（`setup-biome` の version）と
   `biome.json` の `$schema` に揃え、手元は GitHub の公式リリースの `biome-win32-x64.exe` を上の場所に置く。
   整形（formatter）はかけない。見た目だけのルールは切ってあり、使っていない変数・import などを拾う。
@@ -65,7 +66,7 @@ cargo run --release --bin fit_tag_templates  # 箱とタグの対応を決めて
   YouTube 関係など）。足りないと起動時に panic する（YouTube のお知らせだけは任意で、無ければ起動しない）。
 - 動作確認の URL: `/recruitment/`（POST）、`/WLBatterySimulator`、`/EFRecipeCalculator`、
   `/LodChestSolver`（`/en`）、`/FrameKillCalculator`（`/catalog.json`）、
-  `/api/risei`、`/api/operators/profile`、`/api/operators/base_skills`、`/api/recruitment/calc`、`/mcp`（POST。MCP）、`/ArknightsMCP`（MCP の案内）、`/robots.txt`、`/sitemap.xml`。
+  `/api/risei`、`/api/operators/profile`、`/api/operators/base_skills`、`/api/recruitment/calc`、`/mcp`（POST。MCP）、`/ArknightsMCP`（MCP の案内）、`/skills/arknights-base-shift.zip`（配布するスキル）、`/robots.txt`、`/sitemap.xml`。
 
 ## Windows での注意
 
@@ -98,6 +99,7 @@ src/
 │   └── fk_kill_calc/         … フレームキル計算機のカタログ組み立て
 ├── api/               … axum。/recruitment/、/api/risei/*、/api/operators/*、各 Web UI ツール
 └── bot/               … Discord bot。コマンドとチャンネルごとのサービス
+skills/                … 配布する Claude のスキル（MCP と一緒に使うものだけ。配布基準は skills/CLAUDE.md）
 data/                  … 実行時に読む静的データ（recruitment/ risei/ fk_kill_calc/ seed/ と名前の仮訳 YAML）
 assets/icon/           … サイトアイコンの元画像と generate.mjs
 ```

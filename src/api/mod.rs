@@ -13,6 +13,7 @@ mod recruitment;
 mod rest_common;
 pub mod risei;
 mod site_icons;
+mod skills;
 pub mod tool_catalog;
 mod wl_battery_simulator;
 
@@ -179,6 +180,7 @@ where
         .merge(home::router())
         .merge(site_icons::router())
         .merge(mcp::guide_router())
+        .merge(skills::router())
         .merge(recruitment::shortcut_router())
         .route("/health", get(|| async { "ok" }))
         .route("/robots.txt", get(robots))
