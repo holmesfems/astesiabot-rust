@@ -83,6 +83,7 @@ def estimate(args):
         "lmd_per_gold": round(lmd / gold, 1) if gold else None,
         "_lmd_per_hour": lmd / hours,
         "_gold_per_hour": gold / hours,
+        "_orders_per_hour": 1.0 / hours,
     }
     if args.gold_room_eff is not None:
         supply = args.gold_rooms * (1 + args.gold_room_eff + 0.01 * args.gold_room_ops) / GOLD_ITEM_HOURS
@@ -97,17 +98,27 @@ def estimate(args):
     return result
 
 
-def trade_rate(eff, ops=3, tailor="normal", shift_hours=None, proviso=None, tequila=None, closure_share=0.0, pepe_share=0.0):
-    """search.py のモデルから呼ぶ用。(龍門幣/時, 純金/時) を丸めずに返す（純金の頭打ちは掛けない）。"""
+def _estimate_for_model(eff, ops, tailor, shift_hours, proviso, tequila, closure_share, pepe_share):
     from types import SimpleNamespace
 
-    r = estimate(
+    return estimate(
         SimpleNamespace(
             eff=eff, ops=ops, tailor=tailor, shift_hours=shift_hours, proviso=proviso, tequila=tequila,
             closure_share=closure_share, pepe_share=pepe_share, gold_room_eff=None,
         )
     )
+
+
+def trade_rate(eff, ops=3, tailor="normal", shift_hours=None, proviso=None, tequila=None, closure_share=0.0, pepe_share=0.0):
+    """search.py のモデルから呼ぶ用。(龍門幣/時, 純金/時) を丸めずに返す（純金の頭打ちは掛けない）。"""
+    r = _estimate_for_model(eff, ops, tailor, shift_hours, proviso, tequila, closure_share, pepe_share)
     return r["_lmd_per_hour"], r["_gold_per_hour"]
+
+
+def order_rate(eff, ops=3, tailor="normal", shift_hours=None, proviso=None, tequila=None, closure_share=0.0, pepe_share=0.0):
+    """1時間あたりに来る注文の数（平均）。注文上限で止まるまでの時間を出すのに使う。"""
+    r = _estimate_for_model(eff, ops, tailor, shift_hours, proviso, tequila, closure_share, pepe_share)
+    return r["_orders_per_hour"]
 
 
 def main():

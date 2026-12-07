@@ -10,6 +10,7 @@
 
 import itertools
 import json
+import math
 import os
 import random
 import subprocess
@@ -156,6 +157,114 @@ def test_example_model_runs(tmp):
     assert all("warning" not in r for r in res), res
 
 
+class _RotModel:
+    """ローテーションのシミュレーションだけを確かめる最小のモデル（部屋1つ・枠1）。"""
+
+    def __init__(self, costs, dorm_slots, shifts=3):
+        self.ROOMS = [{"id": "r", "type": "manufacture", "slots": 1}]
+        self.OPERATORS = list(costs)
+        self.SHIFTS = shifts
+        self.DORM_SLOTS = dorm_slots
+        self.ROTATION = {"hours": 24, "dorm_recovery": 4.0}
+        self._costs = costs
+
+    def room_value(self, room, members, ctx):
+        return float(len(members))
+
+    def morale(self, room, members, ctx):
+        return {m: self._costs[m] for m in members}
+
+
+def simulate(costs, dorm_slots, by_shift, shifts=3, dorm=(), active=None):
+    sys.path.insert(0, SCRIPTS)
+    import search
+
+    model = _RotModel(costs, dorm_slots, shifts)
+    if active is not None:
+        model.active_hours = lambda room, members, ctx: active
+    ev = search.Evaluator(model, model.ROOMS, shifts)
+    plan = search.Plan(model.ROOMS, shifts, {"dorm": list(dorm)})
+    for s, who in enumerate(by_shift):
+        if who:
+            plan.assign[(s, "r")] = [who]
+    return ev.simulate(plan, detail=True)
+
+
+def test_rotation_simulation():
+    # 消費1で1日働くと0。翌日、宿舎の1枠に入って満タンに戻るので回る
+    short, days = simulate({"x": 1.0}, 1, ["x", None, None])
+    assert short == 0 and days[1]["dorm"] == ["x"], days
+    # 同じ人が2日続けて働くと、2日目は体力が足りない（1周で24足りない）
+    short, _ = simulate({"x": 1.0}, 1, ["x", "x", None])
+    assert abs(short - 24) < 1e-9, short
+    # 消費0.5なら2日続けて働けて（24→12→0）、3日目の宿舎で戻る
+    short, _ = simulate({"x": 0.5}, 1, ["x", "x", None])
+    assert short == 0, short
+    # 宿舎が空いていなければ戻らない（置きっぱなしの人が枠を埋めている）
+    short, _ = simulate({"x": 1.0}, 1, ["x", None, None], dorm=["d"])
+    assert short > 0, short
+    # 自動休憩は体力の少ない人から入れる: x と y が交互に空になり、宿舎1枠を譲り合って回る
+    short, days = simulate({"x": 1.0, "y": 1.0}, 1, ["x", "y", None])
+    assert short == 0, days
+    assert days[1]["dorm"] == ["x"] and days[2]["dorm"] == ["y"], [d["dorm"] for d in days]
+    # 部屋が12時間で満杯になって止まるなら、消費1でも1日12しか減らず、2日続けて働ける
+    short, _ = simulate({"x": 1.0}, 1, ["x", "x", None], active=12)
+    assert short == 0, short
+
+
+ROT_MODEL = textwrap.dedent(
+    """
+    import random
+    rng = random.Random({seed})
+    SHIFTS = 3
+    DORM_SLOTS = 1
+    ROTATION = {{"hours": 24, "dorm_recovery": 4.0}}
+    ROOMS = [{{"id": "a", "type": "manufacture", "slots": 1}}, {{"id": "b", "type": "trading", "slots": 1}}]
+    OPS = ["p", "q", "r", "s"]
+    OPERATORS = OPS
+    VAL = {{(o, k): rng.randint(1, 20) for o in OPS for k in ("a", "b")}}
+    COST = {{o: rng.choice([0.25, 0.5, 1.0]) for o in OPS}}
+
+    def room_value(room, members, ctx):
+        return float(sum(VAL[(m, room["id"])] for m in members))
+
+    def morale(room, members, ctx):
+        return {{m: COST[m] for m in members}}
+    """
+)
+
+
+def test_rotation_search_matches_brute_force(tmp):
+    sys.path.insert(0, SCRIPTS)
+    import search
+
+    for seed in range(4):
+        path = write(tmp, f"rot{seed}.py", ROT_MODEL.format(seed=seed))
+        model = search.load_model(path)
+        ev = search.Evaluator(model, model.ROOMS, 3)
+        choices = [None] + model.OPS
+        best = -math.inf
+        # 3シフト × 2部屋、各枠は空きか4人のだれか（同じシフトで2か所は不可、シフトをまたぐのは可）
+        for picks in itertools.product(choices, repeat=6):
+            plan = search.Plan(model.ROOMS, 3, {})
+            ok = True
+            for s in range(3):
+                a, b = picks[2 * s], picks[2 * s + 1]
+                if a is not None and a == b:
+                    ok = False
+                    break
+                if a:
+                    plan.assign[(s, "a")] = [a]
+                if b:
+                    plan.assign[(s, "b")] = [b]
+            if ok:
+                best = max(best, ev.total(plan))
+        proc, res = run_search(path, "--seconds", "2")
+        assert proc.returncode == 0, proc.stderr
+        assert abs(res[0]["score"] - best) < 1e-3, (seed, res[0]["score"], best, res[0])
+        assert "rotation" in res[0]
+
+
 def embedded_plan(html):
     head = '<script id="plan" type="application/json">'
     start = html.index(head) + len(head)
@@ -201,6 +310,29 @@ def test_unpromoted_page_escapes_script_end():
     best = unpromoted_page.pick([{"id": "a", "scenario": "A", "value": 1}, {"id": "b", "scenario": "B", "value": 2}])
     assert best["id"] == "b"
     assert unpromoted_page.pick([{"id": "a", "scenario": "A", "value": 1}, {"id": "b", "scenario": "B", "value": 2}], "A")["id"] == "a"
+
+
+def test_storage_caps():
+    sys.path.insert(0, SCRIPTS)
+    import storage
+    import trade
+
+    # 中級作戦記録は容量54のうち1個5なので10個まで。効率2なら1.5時間に1個で15時間で満杯
+    per_hour, active = storage.manufacture_output(2.0, "record", collect_hours=24)
+    assert abs(per_hour - 10 / 24) < 1e-9 and abs(active - 15 / 24) < 1e-9, (per_hour, active)
+    # 受け取りが満杯より早ければ頭打ちしない
+    per_hour, active = storage.manufacture_output(2.0, "record", collect_hours=12)
+    assert abs(per_hour - 2.0 / 3) < 1e-9 and active == 1.0, (per_hour, active)
+    # 保管上限+10で12個（64 // 5）。間隔を決めなければ頭打ちなし
+    per_hour, _ = storage.manufacture_output(2.0, "record", capacity_bonus=10, collect_hours=24)
+    assert abs(per_hour - 12 / 24) < 1e-9, per_hour
+    assert storage.manufacture_output(2.0, "gold")[0] == 2.0 / 1.2
+    # 貿易所は注文10件まで。注文上限のスキルで増える
+    rate = trade.order_rate(1.0)
+    per_hour, active = storage.trade_output(rate, collect_hours=24)
+    assert per_hour <= rate and abs(per_hour * 24 - min(10, rate * 24)) < 1e-9, (rate, per_hour)
+    per_hour, _ = storage.trade_output(rate, limit_bonus=5, collect_hours=24)
+    assert abs(per_hour * 24 - min(15, rate * 24)) < 1e-9, (rate, per_hour)
 
 
 def test_trade_examples():
