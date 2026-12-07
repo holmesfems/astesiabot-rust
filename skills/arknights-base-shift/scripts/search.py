@@ -86,7 +86,10 @@ class Ctx:
         return out
 
     def resting(self):
-        """ほかのシフトで働いている人（このシフトの間は休み）。"""
+        """ほかのシフトで働いている人（このシフトの間は休み）。
+
+        宿舎に入れる人だけでなく、休む全員を返す（宿舎の枠は見ない）。
+        """
         self._check("plan")
         out, here = set(), set()
         for (s, _), ms in self.plan.assign.items():
