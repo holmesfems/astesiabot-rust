@@ -585,7 +585,11 @@ def report(ev, scenario, plan, value, beam_value, rounds):
     for s in range(ev.shifts):
         rows = []
         for rid in ev.rooms:
-            rows.append({"room": rid, "members": list(plan.assign.get((s, rid), [])), "value": round(rv[(s, rid)], 4)})
+            room = ev.rooms[rid]
+            row = {"room": rid, "type": room.get("type"), "members": list(plan.assign.get((s, rid), [])), "value": round(rv[(s, rid)], 4)}
+            if room.get("product"):
+                row["product"] = room["product"]
+            rows.append(row)
         out["shifts"].append(rows)
     return out
 

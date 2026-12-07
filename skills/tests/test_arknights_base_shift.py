@@ -5,6 +5,7 @@
 - search.py: 総当たりで最適が分かる小さい問題を、乱数で何問か作って同じ値になるか。
   depends の書き忘れで止まるか。start・dorm・--compare が動くか。
 - trade.py: references/trading-orders.md の例の値が出るか。
+- unpromoted_page.py: search.py の --json から、その案の配置を埋め込んだページが作れるか。
 """
 
 import itertools
@@ -153,6 +154,53 @@ def test_example_model_runs(tmp):
     assert proc.returncode == 0, proc.stderr
     assert {r["id"] for r in res} == {"中枢に騎士長", "hand", "騎士長なし"}
     assert all("warning" not in r for r in res), res
+
+
+def embedded_plan(html):
+    head = '<script id="plan" type="application/json">'
+    start = html.index(head) + len(head)
+    return json.loads(html[start : html.index("</script>", start)])
+
+
+def test_unpromoted_page_from_search_json(tmp):
+    proc, res = run_search(os.path.join(SCRIPTS, "example_model.py"), "--seconds", "3")
+    assert proc.returncode == 0, proc.stderr
+    src = os.path.join(tmp, "res.json")
+    json.dump(res, open(src, "w", encoding="utf-8"), ensure_ascii=False)
+    page = os.path.join(tmp, "page.html")
+    proc = subprocess.run(
+        [sys.executable, os.path.join(SCRIPTS, "unpromoted_page.py"), src, "--id", "hand", "-o", page],
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+    )
+    assert proc.returncode == 0, proc.stderr
+    html = open(page, encoding="utf-8").read()
+    assert "__PLAN_JSON__" not in html
+    data = embedded_plan(html)
+    hand = next(r for r in res if r["id"] == "hand")
+    assert data["scenario"] == hand["scenario"]
+    assert data["dorm"] == hand["dorm"]
+    assert [[row["members"] for row in rows] for rows in data["shifts"]] == [
+        [row["members"] for row in rows] for rows in hand["shifts"]
+    ]
+    # 部屋の種類が渡っている（ページは「製造所（純金）」のように出す）
+    rows = data["shifts"][0]
+    assert {row["type"] for row in rows} >= {"manufacture", "trading", "control"}, rows
+    assert any(row.get("product") == "gold" for row in rows), rows
+
+
+def test_unpromoted_page_escapes_script_end():
+    sys.path.insert(0, SCRIPTS)
+    import unpromoted_page
+
+    odd = "a</script><b>"
+    result = {"scenario": "x", "value": 1.0, "dorm": [odd], "shifts": [[{"room": "r", "type": "power", "members": [odd]}]]}
+    data = embedded_plan(unpromoted_page.render(result))
+    assert data["dorm"] == [odd] and data["shifts"][0][0]["members"] == [odd], data
+    best = unpromoted_page.pick([{"id": "a", "scenario": "A", "value": 1}, {"id": "b", "scenario": "B", "value": 2}])
+    assert best["id"] == "b"
+    assert unpromoted_page.pick([{"id": "a", "scenario": "A", "value": 1}, {"id": "b", "scenario": "B", "value": 2}], "A")["id"] == "a"
 
 
 def test_trade_examples():

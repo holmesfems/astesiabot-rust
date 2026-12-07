@@ -44,6 +44,8 @@ pub const SKILLS: &[Skill] = &[Skill {
         skill_file!("arknights-base-shift", "scripts/search.py"),
         skill_file!("arknights-base-shift", "scripts/example_model.py"),
         skill_file!("arknights-base-shift", "scripts/trade.py"),
+        skill_file!("arknights-base-shift", "scripts/unpromoted_page.py"),
+        skill_file!("arknights-base-shift", "assets/unpromoted.html"),
     ],
 }];
 
