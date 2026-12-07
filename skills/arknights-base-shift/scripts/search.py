@@ -22,7 +22,8 @@ scripts/example_model.py を見る。
   （1つのシフトでは1か所だけ）。交代のたびに、そのシフトに入っていない人のうち体力の少ない順に宿舎の空きを埋める
   （ゲームの「自動休憩」）。体力の消費はモデルの morale(room, members, ctx) が返す1時間あたりの値で、
   宿舎では ROTATION["dorm_recovery"]（既定4.0）ずつ戻る。働いている途中で体力が尽きる人がいる配置は、
-  足りない体力1につき PENALTY だけ値を下げて、回る配置を探す。
+  足りない体力1につき罰を引いて、回る配置を探す。罰は前半を軽く（PENALTY_EXPLORE）して形を探し、
+  残りの時間で重く（PENALTY）して回る配置に詰める。
 """
 
 import argparse
@@ -37,6 +38,9 @@ import time
 MORALE_MAX = 24.0
 # 体力が足りない分の罰。部屋の値（理性/時で数〜十数）より十分大きくして、回る配置を必ず先に選ばせる
 PENALTY = 10.0
+# 探索の前半の罰。体力1の不足で実際に失う生産は0.01〜0.02ほどなので、最初から重いと人を外して逃げるだけになる
+PENALTY_EXPLORE = 0.3
+EXPLORE_SHARE = 0.6
 
 
 def load_model(path):
@@ -144,6 +148,7 @@ class Evaluator:
         self.reuse = bool(self.rotation) and self.rotation.get("reuse", True)
         self.dorm_slots = getattr(model, "DORM_SLOTS", 20)
         self.mcache = {}
+        self.penalty = PENALTY
 
     def used_map(self, plan):
         """部屋のキー (shift, room) → そのキーで「もう使っている人」の集合。
@@ -296,7 +301,7 @@ class Evaluator:
         if self.rotation:
             if not use_cache:
                 self.mcache = {}
-            v -= PENALTY * self.simulate(plan)
+            v -= self.penalty * self.simulate(plan)
         return v
 
 
@@ -631,19 +636,28 @@ def perturb(ev, plan, pools, pins, rng, n):
 
 
 def search_scenario(ev, model, scenario, args, rng, seconds):
-    deadline = time.time() + seconds
+    t0 = time.time()
+    deadline = t0 + seconds
+    # ローテーションでは、前半は罰を軽くして探す（後半で重くして回る配置に詰め直す）
+    switch_at = t0 + seconds * EXPLORE_SHARE if ev.rotation else t0
+    ev.penalty = PENALTY_EXPLORE if ev.rotation else PENALTY
     plans, pools, pins, _ = initial_plans(ev, model, scenario, args, rng)
     best, best_v = None, -math.inf
     beam_best = ev.total(plans[0]) if plans else -math.inf  # start があればその値
     for n, p in enumerate(plans):
         if n > 0 and time.time() > deadline:
             break
-        v = local_search(ev, p, pools, pins, deadline)
+        v = local_search(ev, p, pools, pins, min(deadline, max(switch_at, time.time() + 1)))
         if v > best_v:
             best, best_v = p.copy(), v
     rounds = 0
     cur, cur_v = best.copy(), best_v
     while pools and time.time() < deadline:
+        if ev.penalty != PENALTY and time.time() >= switch_at:
+            ev.penalty = PENALTY
+            cur = best.copy()
+            cur_v = local_search(ev, cur, pools, pins, deadline)
+            best, best_v = cur.copy(), cur_v
         rounds += 1
         cand = cur.copy()
         perturb(ev, cand, pools, pins, rng, rng.randint(2, 6))
@@ -652,6 +666,10 @@ def search_scenario(ev, model, scenario, args, rng, seconds):
             cur, cur_v = cand, v
         if v > best_v + 1e-9:
             best, best_v = cand.copy(), v
+    if ev.penalty != PENALTY:
+        # 時間が足りず重い罰に切り替える前に終わったときも、結果は重い罰で数え直す
+        ev.penalty = PENALTY
+        best_v = ev.total(best)
     return best, best_v, beam_best, rounds
 
 
