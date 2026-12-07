@@ -10,6 +10,7 @@
 
 import itertools
 import json
+import math
 import os
 import random
 import subprocess
@@ -154,6 +155,109 @@ def test_example_model_runs(tmp):
     assert proc.returncode == 0, proc.stderr
     assert {r["id"] for r in res} == {"中枢に騎士長", "hand", "騎士長なし"}
     assert all("warning" not in r for r in res), res
+
+
+class _RotModel:
+    """ローテーションのシミュレーションだけを確かめる最小のモデル（部屋1つ・枠1）。"""
+
+    def __init__(self, costs, dorm_slots, shifts=3):
+        self.ROOMS = [{"id": "r", "type": "manufacture", "slots": 1}]
+        self.OPERATORS = list(costs)
+        self.SHIFTS = shifts
+        self.DORM_SLOTS = dorm_slots
+        self.ROTATION = {"hours": 24, "dorm_recovery": 4.0}
+        self._costs = costs
+
+    def room_value(self, room, members, ctx):
+        return float(len(members))
+
+    def morale(self, room, members, ctx):
+        return {m: self._costs[m] for m in members}
+
+
+def simulate(costs, dorm_slots, by_shift, shifts=3, dorm=()):
+    sys.path.insert(0, SCRIPTS)
+    import search
+
+    model = _RotModel(costs, dorm_slots, shifts)
+    ev = search.Evaluator(model, model.ROOMS, shifts)
+    plan = search.Plan(model.ROOMS, shifts, {"dorm": list(dorm)})
+    for s, who in enumerate(by_shift):
+        if who:
+            plan.assign[(s, "r")] = [who]
+    return ev.simulate(plan, detail=True)
+
+
+def test_rotation_simulation():
+    # 消費1で1日働くと0。翌日、宿舎の1枠に入って満タンに戻るので回る
+    short, days = simulate({"x": 1.0}, 1, ["x", None, None])
+    assert short == 0 and days[1]["dorm"] == ["x"], days
+    # 同じ人が2日続けて働くと、2日目は体力が足りない（1周で24足りない）
+    short, _ = simulate({"x": 1.0}, 1, ["x", "x", None])
+    assert abs(short - 24) < 1e-9, short
+    # 消費0.5なら2日続けて働けて（24→12→0）、3日目の宿舎で戻る
+    short, _ = simulate({"x": 0.5}, 1, ["x", "x", None])
+    assert short == 0, short
+    # 宿舎が空いていなければ戻らない（置きっぱなしの人が枠を埋めている）
+    short, _ = simulate({"x": 1.0}, 1, ["x", None, None], dorm=["d"])
+    assert short > 0, short
+    # 自動休憩は体力の少ない人から入れる: x と y が交互に空になり、宿舎1枠を譲り合って回る
+    short, days = simulate({"x": 1.0, "y": 1.0}, 1, ["x", "y", None])
+    assert short == 0, days
+    assert days[1]["dorm"] == ["x"] and days[2]["dorm"] == ["y"], [d["dorm"] for d in days]
+
+
+ROT_MODEL = textwrap.dedent(
+    """
+    import random
+    rng = random.Random({seed})
+    SHIFTS = 3
+    DORM_SLOTS = 1
+    ROTATION = {{"hours": 24, "dorm_recovery": 4.0}}
+    ROOMS = [{{"id": "a", "type": "manufacture", "slots": 1}}, {{"id": "b", "type": "trading", "slots": 1}}]
+    OPS = ["p", "q", "r", "s"]
+    OPERATORS = OPS
+    VAL = {{(o, k): rng.randint(1, 20) for o in OPS for k in ("a", "b")}}
+    COST = {{o: rng.choice([0.25, 0.5, 1.0]) for o in OPS}}
+
+    def room_value(room, members, ctx):
+        return float(sum(VAL[(m, room["id"])] for m in members))
+
+    def morale(room, members, ctx):
+        return {{m: COST[m] for m in members}}
+    """
+)
+
+
+def test_rotation_search_matches_brute_force(tmp):
+    sys.path.insert(0, SCRIPTS)
+    import search
+
+    for seed in range(4):
+        path = write(tmp, f"rot{seed}.py", ROT_MODEL.format(seed=seed))
+        model = search.load_model(path)
+        ev = search.Evaluator(model, model.ROOMS, 3)
+        choices = [None] + model.OPS
+        best = -math.inf
+        # 3シフト × 2部屋、各枠は空きか4人のだれか（同じシフトで2か所は不可、シフトをまたぐのは可）
+        for picks in itertools.product(choices, repeat=6):
+            plan = search.Plan(model.ROOMS, 3, {})
+            ok = True
+            for s in range(3):
+                a, b = picks[2 * s], picks[2 * s + 1]
+                if a is not None and a == b:
+                    ok = False
+                    break
+                if a:
+                    plan.assign[(s, "a")] = [a]
+                if b:
+                    plan.assign[(s, "b")] = [b]
+            if ok:
+                best = max(best, ev.total(plan))
+        proc, res = run_search(path, "--seconds", "2")
+        assert proc.returncode == 0, proc.stderr
+        assert abs(res[0]["score"] - best) < 1e-3, (seed, res[0]["score"], best, res[0])
+        assert "rotation" in res[0]
 
 
 def embedded_plan(html):

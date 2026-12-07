@@ -16,6 +16,13 @@ scripts/example_model.py を見る。
   4. 1人の入れ替え・交換で詰め、崩して詰め直す（反復局所探索）を時間いっぱい続ける。
      ここでは total_value（無ければ部屋の値の合計 ÷ シフト数）を最大にする。
 全部の組み合わせを試すわけではない（NP 困難）。ただし部屋の中の組は上位の候補から全部試す。
+
+ローテーション（モデルに ROTATION を書いたとき）:
+  シフトを 1→2→…→1 と ROTATION["hours"]（既定24）時間ごとに回す。同じ人を複数のシフトに入れてよい
+  （1つのシフトでは1か所だけ）。交代のたびに、そのシフトに入っていない人のうち体力の少ない順に宿舎の空きを埋める
+  （ゲームの「自動休憩」）。体力の消費はモデルの morale(room, members, ctx) が返す1時間あたりの値で、
+  宿舎では ROTATION["dorm_recovery"]（既定4.0）ずつ戻る。働いている途中で体力が尽きる人がいる配置は、
+  足りない体力1につき PENALTY だけ値を下げて、回る配置を探す。
 """
 
 import argparse
@@ -27,6 +34,10 @@ import random
 import sys
 import time
 
+MORALE_MAX = 24.0
+# 体力が足りない分の罰。部屋の値（理性/時で数〜十数）より十分大きくして、回る配置を必ず先に選ばせる
+PENALTY = 10.0
+
 
 def load_model(path):
     spec = importlib.util.spec_from_file_location("base_shift_model", path)
@@ -35,6 +46,8 @@ def load_model(path):
     for name in ("ROOMS", "OPERATORS", "room_value"):
         if not hasattr(mod, name):
             sys.exit(f"model に {name} がありません")
+    if getattr(mod, "ROTATION", None) is not None and not hasattr(mod, "morale"):
+        sys.exit("ROTATION を書いたモデルには morale(room, members, ctx)（1時間あたりの体力の消費）が要ります")
     return mod
 
 
@@ -126,6 +139,107 @@ class Evaluator:
             for r in rooms
         }
         self.total_fn = getattr(model, "total_value", None)
+        self.rotation = getattr(model, "ROTATION", None)
+        # ローテーションでは同じ人が別のシフトにも出られる（1つのシフトの中では1か所だけ）
+        self.reuse = bool(self.rotation) and self.rotation.get("reuse", True)
+        self.dorm_slots = getattr(model, "DORM_SLOTS", 20)
+        self.mcache = {}
+
+    def used_map(self, plan):
+        """部屋のキー (shift, room) → そのキーで「もう使っている人」の集合。
+
+        ローテーションではシフトごと、それ以外は全シフトで1つの集合（1人は1か所だけ）。
+        同じ集合のオブジェクトを返すので、呼び出し側が足し引きすると次の呼び出しにも効く。
+        """
+        if self.reuse:
+            per = {s: set() for s in range(self.shifts)}
+            for (s, _), ms in plan.assign.items():
+                per[s].update(ms)
+            return lambda k: per[k[0]]
+        everyone = {op for ms in plan.assign.values() for op in ms}
+        return lambda k: everyone
+
+    def room_morale(self, plan, s, rid):
+        """その部屋の人ごとの、1時間あたりの体力の消費（model.morale）。"""
+        room = self.rooms[rid]
+        ms = tuple(plan.assign.get((s, rid), ()))
+        if not ms:
+            return {}
+        key = (self.klass[rid], s, tuple(sorted(ms)), self._dep_key(plan, s, room))
+        if key in self.mcache:
+            return self.mcache[key]
+        ctx = plan.ctxs[s]
+        ctx.reading = room
+        try:
+            got = self.model.morale(room, ms, ctx)
+        finally:
+            ctx.reading = None
+        missing = [m for m in ms if m not in got]
+        if missing:
+            sys.exit(f"morale({rid}) が {'・'.join(missing)} の消費を返していない（部屋の全員ぶん返す）")
+        out = {m: float(got[m]) for m in ms}
+        self.mcache[key] = out
+        return out
+
+    def simulate(self, plan, detail=False):
+        """ローテーションを何周か回して、働いている途中で足りなくなった体力の合計（1周あたり）を返す。
+
+        最初の数周は「全員満タンから」の立ち上がりなので数えず、後ろ半分の周だけで数える。
+        detail=True なら、最後の1周の日ごとの様子も返す。
+        """
+        rot = self.rotation
+        hours = rot.get("hours", 24)
+        recovery = rot.get("dorm_recovery", 4.0)
+        cycles = rot.get("cycles", 8)
+        free = self.dorm_slots - len(plan.scenario.get("dorm", ()))
+        cost = []
+        for s in range(self.shifts):
+            c = {}
+            for rid in self.rooms:
+                c.update(self.room_morale(plan, s, rid))
+            cost.append(c)
+        people = sorted(set().union(*cost)) if cost else []
+        m = {p: MORALE_MAX for p in people}
+        measure_from = cycles // 2
+        short = 0.0
+        days = []
+        for cyc in range(cycles):
+            for s in range(self.shifts):
+                work = cost[s]
+                # 自動休憩: そのシフトに入っていない人を体力の少ない順に宿舎へ（同じ体力は名前の順。ゲームの順は分からない）
+                off = sorted((p for p in people if p not in work), key=lambda p: (m[p], p))
+                dorm = off[: max(0, free)]
+                tie = (
+                    0 < free < len(off)
+                    and abs(m[off[free - 1]] - m[off[free]]) < 1e-9
+                    and m[off[free]] < MORALE_MAX - 1e-9
+                )
+                start = dict(m) if detail and cyc == cycles - 1 else None
+                day_short = {}
+                for p, c in work.items():
+                    need = c * hours
+                    if need > m[p] + 1e-9:
+                        day_short[p] = need - m[p]
+                        m[p] = 0.0
+                    else:
+                        m[p] = min(MORALE_MAX, m[p] - need)
+                for p in dorm:
+                    m[p] = min(MORALE_MAX, m[p] + recovery * hours)
+                if cyc >= measure_from:
+                    short += sum(day_short.values())
+                if start is not None:
+                    days.append(
+                        {
+                            "shift": s,
+                            "start": {p: round(start[p], 2) for p in people},
+                            "end": {p: round(m[p], 2) for p in people},
+                            "dorm": dorm,
+                            "short": {p: round(v, 2) for p, v in day_short.items()},
+                            "tie_at_cutoff": tie,
+                        }
+                    )
+        per_cycle = short / (cycles - measure_from)
+        return (per_cycle, days) if detail else per_cycle
 
     def _dep_key(self, plan, s, room):
         dep = room.get("depends", [])
@@ -170,11 +284,20 @@ class Evaluator:
             for rid in self.rooms
         }
 
-    def total(self, plan, use_cache=True):
+    def production(self, plan, use_cache=True):
         rv = self.room_values(plan, use_cache)
         if self.total_fn:
             return float(self.total_fn(plan, rv))
         return sum(rv.values()) / self.shifts
+
+    def total(self, plan, use_cache=True):
+        """探索で最大にする値。ローテーションでは、体力が足りない分を罰として引く。"""
+        v = self.production(plan, use_cache)
+        if self.rotation:
+            if not use_cache:
+                self.mcache = {}
+            v -= PENALTY * self.simulate(plan)
+        return v
 
 
 def pool_for(model, room):
@@ -295,24 +418,32 @@ def initial_plans(ev, model, scenario, args, rng):
         if not info["combos"]:
             info["combos"] = [(ev.room(base, *info["key"], info["pin"]), info["pin"])]
     slot_info.sort(key=lambda x: -x["combos"][0][0])
-    beam = [(0.0, frozenset(fixed_names), {})]
+
+    # 使った人の印。ローテーションでは (シフト, 人)、それ以外は人（全シフトで1か所だけ）
+    def toks(s, names):
+        return {(s, n) for n in names} if ev.reuse else set(names)
+
+    beam = [(0.0, frozenset(t for (s, _), names in pinned.items() for t in toks(s, names)), {})]
     for info in slot_info:
+        s_, rid_ = info["key"]
         nxt = []
         for score, used, choice in beam:
             taken = 0
             for v, c in info["combos"]:
-                if used.isdisjoint(set(c) - set(info["pin"])):
+                new = toks(s_, set(c) - set(info["pin"]))
+                if used.isdisjoint(new):
                     ch = dict(choice)
                     ch[info["key"]] = c
-                    nxt.append((score + v, used | set(c), ch))
+                    nxt.append((score + v, used | new, ch))
                     taken += 1
                     if taken >= args.branch:
                         break
             if taken == 0:
-                c = greedy_fill(ev, base, info["key"][0], info["key"][1], info["pin"], info["pool"], used)
+                used_ops = {t[1] for t in used if t[0] == s_} if ev.reuse else used
+                c = greedy_fill(ev, base, s_, rid_, info["pin"], info["pool"], used_ops)
                 ch = dict(choice)
                 ch[info["key"]] = c
-                nxt.append((score + ev.room(base, info["key"][0], info["key"][1], c), used | set(c), ch))
+                nxt.append((score + ev.room(base, s_, rid_, c), used | toks(s_, c), ch))
         nxt.sort(key=lambda x: -x[0])
         seen, beam = set(), []
         for st in nxt:
@@ -329,18 +460,19 @@ def initial_plans(ev, model, scenario, args, rng):
     if start:
         # 手の案などから詰め始める。固定ではないので入れ替わってよい
         p = base.copy()
-        seen = set()
+        seen = {}  # ローテーションではシフトごと、それ以外は全シフトで1つ
         for key, rmap in start.items():
             if not str(key).isdigit() or not 0 <= int(key) < shifts:
                 sys.exit(f"start のシフト {key} は 0〜{shifts - 1} の数で書く（全シフト共通の \"all\" は fixed で）")
+            seen_here = seen.setdefault(int(key) if ev.reuse else None, set())
             for rid, names in rmap.items():
                 if rid not in ev.rooms:
                     sys.exit(f"start の部屋 {rid} が ROOMS にありません")
-                bad = (set(names) & seen) | (set(names) & (exclude | fixed_names))
+                bad = (set(names) & seen_here) | (set(names) & (exclude | fixed_names))
                 bad |= {n for n in names if names.count(n) > 1}
                 if bad:
                     sys.exit(f"start の {rid} に、2か所目・fixed・exclude・dorm の人がいます: {bad}")
-                seen.update(names)
+                seen_here.update(names)
                 k = (int(key), rid)
                 p.assign[k] = list(pinned.get(k, ())) + list(names)
                 if len(p.assign[k]) > ev.rooms[rid]["slots"]:
@@ -366,15 +498,15 @@ def local_search(ev, plan, pools, pins, deadline):
         positions = [
             (k, i) for k in pools for i in range(len(plan.assign.get(k, []))) if plan.assign[k][i] not in pins[k]
         ]
-        used = {op for ms in plan.assign.values() for op in ms}
-        # 控えとの入れ替え
+        used = ev.used_map(plan)
+        # 控えとの入れ替え（ローテーションでは、ほかのシフトで働く人もここで入れられる）
         for k, i in positions:
             if time.time() > deadline:
                 break
             old = plan.assign[k][i]
             best_op, best_v = None, cur
             for op in pools[k]:
-                if op in used:
+                if op in used(k):
                     continue
                 plan.assign[k][i] = op
                 v = ev.total(plan)
@@ -383,8 +515,8 @@ def local_search(ev, plan, pools, pins, deadline):
             plan.assign[k][i] = old
             if best_op is not None:
                 plan.assign[k][i] = best_op
-                used.discard(old)
-                used.add(best_op)
+                used(k).discard(old)
+                used(k).add(best_op)
                 cur = best_v
                 improved = True
         # 1人外して枠を空ける（自分だけが働く型など、人を減らした方が良いとき）
@@ -398,7 +530,7 @@ def local_search(ev, plan, pools, pins, deadline):
                 del plan.assign[k][i]
                 v = ev.total(plan)
                 if v > cur + 1e-9:
-                    used.discard(op)
+                    used(k).discard(op)
                     cur = v
                     improved = True
                 else:
@@ -410,7 +542,7 @@ def local_search(ev, plan, pools, pins, deadline):
         for k in pools:
             room = ev.rooms[k[1]]
             while len(plan.assign.setdefault(k, [])) < room["slots"]:
-                free = [op for op in pools[k] if op not in used]
+                free = [op for op in pools[k] if op not in used(k)]
                 if not free:
                     break
                 best_op, best_v = None, cur
@@ -423,7 +555,7 @@ def local_search(ev, plan, pools, pins, deadline):
                 if best_op is None:
                     break
                 plan.assign[k].append(best_op)
-                used.add(best_op)
+                used(k).add(best_op)
                 cur = best_v
                 improved = True
         # 部屋どうしの交換（シフトをまたいでもよい）
@@ -433,22 +565,41 @@ def local_search(ev, plan, pools, pins, deadline):
             if ka == kb:
                 continue
             a, b = plan.assign[ka][ia], plan.assign[kb][ib]
-            if b not in pools[ka] or a not in pools[kb]:
-                continue
-            if b in plan.assign[ka] or a in plan.assign[kb]:
+            if not swappable(ev, plan, used, ka, kb, a, b, pools):
                 continue
             plan.assign[ka][ia], plan.assign[kb][ib] = b, a
             v = ev.total(plan)
             if v > cur + 1e-9:
                 cur = v
                 improved = True
+                moved(ev, used, ka, kb, a, b)
             else:
                 plan.assign[ka][ia], plan.assign[kb][ib] = a, b
     return cur
 
 
-def perturb(plan, pools, pins, rng, n):
-    used = {op for ms in plan.assign.values() for op in ms}
+def swappable(ev, plan, used, ka, kb, a, b, pools):
+    """部屋 ka の a と部屋 kb の b を入れ替えてよいか（候補に入っているか・同じシフトで2か所にならないか）。"""
+    if a == b or b not in pools[ka] or a not in pools[kb]:
+        return False
+    if b in plan.assign[ka] or a in plan.assign[kb]:
+        return False
+    if ev.reuse and ka[0] != kb[0] and (b in used(ka) or a in used(kb)):
+        return False
+    return True
+
+
+def moved(ev, used, ka, kb, a, b):
+    """入れ替えたあと、シフトごとの「使っている人」を直す（シフトが同じなら顔ぶれは変わらない）。"""
+    if ev.reuse and ka[0] != kb[0]:
+        used(ka).discard(a)
+        used(ka).add(b)
+        used(kb).discard(b)
+        used(kb).add(a)
+
+
+def perturb(ev, plan, pools, pins, rng, n):
+    used = ev.used_map(plan)
     keys = [k for k in pools if plan.assign.get(k)]
     if not keys:
         return
@@ -459,11 +610,11 @@ def perturb(plan, pools, pins, rng, n):
             continue
         i = rng.choice(free_idx)
         if rng.random() < 0.5:
-            free = [op for op in pools[k] if op not in used]
+            free = [op for op in pools[k] if op not in used(k)]
             if free:
                 op = rng.choice(free)
-                used.discard(plan.assign[k][i])
-                used.add(op)
+                used(k).discard(plan.assign[k][i])
+                used(k).add(op)
                 plan.assign[k][i] = op
         else:
             k2 = rng.choice(keys)
@@ -474,8 +625,9 @@ def perturb(plan, pools, pins, rng, n):
                 continue
             j = rng.choice(j_idx)
             a, b = plan.assign[k][i], plan.assign[k2][j]
-            if b in pools[k] and a in pools[k2] and b not in plan.assign[k] and a not in plan.assign[k2]:
+            if swappable(ev, plan, used, k, k2, a, b, pools):
                 plan.assign[k][i], plan.assign[k2][j] = b, a
+                moved(ev, used, k, k2, a, b)
 
 
 def search_scenario(ev, model, scenario, args, rng, seconds):
@@ -494,7 +646,7 @@ def search_scenario(ev, model, scenario, args, rng, seconds):
     while pools and time.time() < deadline:
         rounds += 1
         cand = cur.copy()
-        perturb(cand, pools, pins, rng, rng.randint(2, 6))
+        perturb(ev, cand, pools, pins, rng, rng.randint(2, 6))
         v = local_search(ev, cand, pools, pins, deadline)
         if v >= cur_v - 1e-9:
             cur, cur_v = cand, v
@@ -565,18 +717,55 @@ def compare(results, name, rooms):
             print(f"  {m}: {a} → {b}")
 
 
+def rotation_report(ev, plan):
+    """ローテーションの最後の1周: 人ごとの並び（働く部屋・宿舎・休み と体力）と、日ごとの宿舎。"""
+    short, days = ev.simulate(plan, detail=True)
+    where_ = {}
+    for (s, rid), ms in plan.assign.items():
+        for m in ms:
+            where_[(s, m)] = rid
+    people = sorted({m for (_, m) in where_})
+    rows = {}
+    for p in people:
+        row = []
+        for d in days:
+            s = d["shift"]
+            if (s, p) in where_:
+                state = where_[(s, p)]
+            elif p in d["dorm"]:
+                state = "宿舎"
+            else:
+                state = "休み"
+            row.append({"state": state, "start": d["start"][p], "end": d["end"][p], "short": d["short"].get(p, 0.0)})
+        rows[p] = row
+    return {
+        "shortfall_per_cycle": round(short, 4),
+        "people": rows,
+        "dorm_by_shift": [d["dorm"] for d in days],
+        "ties_at_cutoff": [d["shift"] for d in days if d["tie_at_cutoff"]],
+    }
+
+
 def report(ev, scenario, plan, value, beam_value, rounds):
     rv = ev.room_values(plan, use_cache=False)
     check = ev.total(plan, use_cache=False)
     out = {
         "scenario": scenario.get("name", "default"),
         "id": scenario.get("id", scenario.get("name", "default")),
-        "value": round(check, 4),
+        "value": round(ev.production(plan, use_cache=False), 4),
+        "score": round(check, 4),
         "value_after_beam": round(beam_value, 4),
         "dorm": list(scenario.get("dorm", [])),
         "rounds": rounds,
         "shifts": [],
     }
+    if ev.rotation:
+        out["rotation"] = rotation_report(ev, plan)
+        if out["rotation"]["shortfall_per_cycle"] > 1e-9:
+            out["warning"] = (
+                f"働いている途中で体力が尽きる人がいる（1周で体力 {out['rotation']['shortfall_per_cycle']:.1f} 足りない）。"
+                "この配置は回らない"
+            )
     if abs(check - value) > 1e-6 * max(1.0, abs(check)):
         out["warning"] = (
             f"キャッシュの値 {value:.4f} と計算し直した値 {check:.4f} が違う。"
@@ -592,6 +781,23 @@ def report(ev, scenario, plan, value, beam_value, rounds):
             rows.append(row)
         out["shifts"].append(rows)
     return out
+
+
+def print_rotation(rot, shifts):
+    head = " → ".join(f"シフト{s + 1}" for s in range(shifts))
+    print(f"\n[ローテーション（{head} → …）の人ごとの並び] 部屋・宿舎・休み（体力 交代時→次の交代時）")
+    for p, row in rot["people"].items():
+        cells = []
+        for c in row:
+            mark = f" 足りない{c['short']:.1f}" if c["short"] else ""
+            cells.append(f"{c['state']}({c['start']:.0f}→{c['end']:.0f}{mark})")
+        print(f"  {p}: {' / '.join(cells)}")
+    print("\n[自動休憩で宿舎に入る人（置きっぱなしの人を除く）]")
+    for s, names in enumerate(rot["dorm_by_shift"]):
+        print(f"  シフト{s + 1} の間: {'・'.join(names) or '-'}")
+    if rot["ties_at_cutoff"]:
+        ss = "・".join(f"シフト{s + 1}" for s in rot["ties_at_cutoff"])
+        print(f"  ※ {ss} は、宿舎に入るかどうかの境目に同じ体力の人が並ぶ（ゲームがどちらを選ぶかは分からない）")
 
 
 def main():
@@ -638,7 +844,7 @@ def main():
         res["room_value_calls"] = ev.calls
         res["has_start"] = bool(sc.get("start"))
         results.append(res)
-    results.sort(key=lambda r: -r["value"])
+    results.sort(key=lambda r: -r["score"])
 
     print("前提の案ごとの値（大きい順）")
     for r in results:
@@ -654,6 +860,8 @@ def main():
             print(f"  {row['room']:<12} {row['value']:>10.4f}  {'・'.join(row['members'])}")
     if best["dorm"]:
         print(f"\n[宿舎に置きっぱなし] {'・'.join(best['dorm'])}")
+    if "rotation" in best:
+        print_rotation(best["rotation"], shifts)
     if args.compare:
         compare(results, args.compare, rooms)
     if args.json:
