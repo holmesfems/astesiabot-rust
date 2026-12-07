@@ -21,7 +21,8 @@ scripts/example_model.py を見る。
   シフトを 1→2→…→1 と ROTATION["hours"]（既定24）時間ごとに回す。同じ人を複数のシフトに入れてよい
   （1つのシフトでは1か所だけ）。交代のたびに、そのシフトに入っていない人のうち体力の少ない順に宿舎の空きを埋める
   （ゲームの「自動休憩」）。体力の消費はモデルの morale(room, members, ctx) が返す1時間あたりの値で、
-  宿舎では ROTATION["dorm_recovery"]（既定4.0）ずつ戻る。働いている途中で体力が尽きる人がいる配置は、
+  宿舎では ROTATION["dorm_recovery"]（既定4.0）ずつ戻る。モデルに active_hours(room, members, ctx) があれば、
+  消費はその時間（受け取りまでに満杯で止まる部屋は、満杯になるまでの時間）だけにする。働いている途中で体力が尽きる人がいる配置は、
   足りない体力1につき罰を引いて、回る配置を探す。罰は前半を軽く（PENALTY_EXPLORE）して形を探し、
   残りの時間で重く（PENALTY）して回る配置に詰める。
 """
@@ -182,7 +183,12 @@ class Evaluator:
         missing = [m for m in ms if m not in got]
         if missing:
             sys.exit(f"morale({rid}) が {'・'.join(missing)} の消費を返していない（部屋の全員ぶん返す）")
-        out = {m: float(got[m]) for m in ms}
+        # 部屋が満杯で止まっている間は体力が減らない（実機で確認）。働く時間をモデルが返せば、そのぶんだけ減らす
+        scale = 1.0
+        if hasattr(self.model, "active_hours"):
+            hours = self.rotation.get("hours", 24)
+            scale = max(0.0, min(hours, float(self.model.active_hours(room, ms, ctx)))) / hours
+        out = {m: float(got[m]) * scale for m in ms}
         self.mcache[key] = out
         return out
 

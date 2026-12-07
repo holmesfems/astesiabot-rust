@@ -175,11 +175,13 @@ class _RotModel:
         return {m: self._costs[m] for m in members}
 
 
-def simulate(costs, dorm_slots, by_shift, shifts=3, dorm=()):
+def simulate(costs, dorm_slots, by_shift, shifts=3, dorm=(), active=None):
     sys.path.insert(0, SCRIPTS)
     import search
 
     model = _RotModel(costs, dorm_slots, shifts)
+    if active is not None:
+        model.active_hours = lambda room, members, ctx: active
     ev = search.Evaluator(model, model.ROOMS, shifts)
     plan = search.Plan(model.ROOMS, shifts, {"dorm": list(dorm)})
     for s, who in enumerate(by_shift):
@@ -205,6 +207,9 @@ def test_rotation_simulation():
     short, days = simulate({"x": 1.0, "y": 1.0}, 1, ["x", "y", None])
     assert short == 0, days
     assert days[1]["dorm"] == ["x"] and days[2]["dorm"] == ["y"], [d["dorm"] for d in days]
+    # 部屋が12時間で満杯になって止まるなら、消費1でも1日12しか減らず、2日続けて働ける
+    short, _ = simulate({"x": 1.0}, 1, ["x", "x", None], active=12)
+    assert short == 0, short
 
 
 ROT_MODEL = textwrap.dedent(
@@ -305,6 +310,29 @@ def test_unpromoted_page_escapes_script_end():
     best = unpromoted_page.pick([{"id": "a", "scenario": "A", "value": 1}, {"id": "b", "scenario": "B", "value": 2}])
     assert best["id"] == "b"
     assert unpromoted_page.pick([{"id": "a", "scenario": "A", "value": 1}, {"id": "b", "scenario": "B", "value": 2}], "A")["id"] == "a"
+
+
+def test_storage_caps():
+    sys.path.insert(0, SCRIPTS)
+    import storage
+    import trade
+
+    # 中級作戦記録は容量54のうち1個5なので10個まで。効率2なら1.5時間に1個で15時間で満杯
+    per_hour, active = storage.manufacture_output(2.0, "record", collect_hours=24)
+    assert abs(per_hour - 10 / 24) < 1e-9 and abs(active - 15 / 24) < 1e-9, (per_hour, active)
+    # 受け取りが満杯より早ければ頭打ちしない
+    per_hour, active = storage.manufacture_output(2.0, "record", collect_hours=12)
+    assert abs(per_hour - 2.0 / 3) < 1e-9 and active == 1.0, (per_hour, active)
+    # 保管上限+10で12個（64 // 5）。間隔を決めなければ頭打ちなし
+    per_hour, _ = storage.manufacture_output(2.0, "record", capacity_bonus=10, collect_hours=24)
+    assert abs(per_hour - 12 / 24) < 1e-9, per_hour
+    assert storage.manufacture_output(2.0, "gold")[0] == 2.0 / 1.2
+    # 貿易所は注文10件まで。注文上限のスキルで増える
+    rate = trade.order_rate(1.0)
+    per_hour, active = storage.trade_output(rate, collect_hours=24)
+    assert per_hour <= rate and abs(per_hour * 24 - min(10, rate * 24)) < 1e-9, (rate, per_hour)
+    per_hour, _ = storage.trade_output(rate, limit_bonus=5, collect_hours=24)
+    assert abs(per_hour * 24 - min(15, rate * 24)) < 1e-9, (rate, per_hour)
 
 
 def test_trade_examples():
