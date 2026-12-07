@@ -131,6 +131,16 @@
     <li>防御が高くて術耐性が低い敵を探して</li>
   </ul>
 
+  <h2>スキル: 基地シフト組み（MCP と一緒に使う）</h2>
+  <p>基地スキル（base_skills）を読んで、施設をまたぐ連携（制御中枢のバフ・知覚情報や俗世の憂などのトークン・所属の人数）まで計算し、
+    153 などの基地の交代シフトを組むスキルです。組み合わせの探索はスキルの中のスクリプトでします（コードの実行を使います）。
+    データは持っていないので、<strong>上の MCP のコネクタを先に追加してください</strong>。</p>
+  <ol class="steps">
+    <li><a href="{{ base_shift_skill_zip }}" download>スキルの zip（arknights-base-shift.zip）</a>をダウンロードする</li>
+    <li>claude.ai の「設定」→「機能」の「スキル」で zip をアップロードする。Claude Code なら、zip を展開して <code>~/.claude/skills/</code> に置く</li>
+    <li>「153 で基地のシフトを組んで」「この手持ちで製造所に誰を置く？」のように頼む</li>
+  </ol>
+
   <h2>使えるツール</h2>
   <table>
     <thead><tr><th>ツール</th><th>内容</th></tr></thead>

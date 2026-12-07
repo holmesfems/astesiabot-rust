@@ -73,10 +73,12 @@
   MCP・会話（占い館・メンション会話）・案内ページにも出る（JSON を返すものだけを EndpointSpec にする）。
   呼び出しとスキーマ（MCP 用・OpenAI strict 用）は `tool_catalog.rs`。
   `{kind}` などパスに入る値は `path_params` に書く（REST の usage には出ない）。`/mcp` は run_api だけに載る
-  （理性価値エンジンが要るため）。Claude 向けの配布は MCP だけで、スキル（skill.zip）は出さない
-  （スキルがあると MCP より先に呼ばれるため）。使い方の案内ページ `GET /ArknightsMCP`（`mcpg_index.html`。
+  （理性価値エンジンが要るため）。データを取るスキル（REST を叩くもの）は出さない
+  （スキルがあると MCP より先に呼ばれるため）。MCP と一緒に使う手順・計算のスキルだけを `skills/` から配る（配布基準は `skills/CLAUDE.md`）。使い方の案内ページ `GET /ArknightsMCP`（`mcpg_index.html`。
   ツールの一覧も EndpointSpec から作る）は状態不要なので web_ui_router に載せ、トップのカードから入る。手元で試すときに `cargo run -- --debug` を使うと本番の bot も
   つながるので、使い捨ての example で `mcp::router` だけを立てる。
+- `skills/` … `GET /skills/<名前>.zip`（配布するスキル。元はリポジトリ直下の `skills/`）。元のファイルをバイナリに埋め込み、
+  zip はメモリで作る（実行時にファイルを書かない）。状態不要なので web_ui_router に載せ、案内ページからリンクする。
 
 ## Web UI 共通
 

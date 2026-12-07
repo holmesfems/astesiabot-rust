@@ -243,6 +243,30 @@ async fn guide_page_shows_the_url_and_every_tool() {
 }
 
 #[tokio::test]
+async fn guide_page_links_to_a_skill_zip_that_downloads() {
+    let app = crate::api::web_ui_router::<()>();
+    let response = app
+        .clone()
+        .oneshot(Request::get(GUIDE_PATH).body(Body::empty()).unwrap())
+        .await
+        .unwrap();
+    let bytes = axum::body::to_bytes(response.into_body(), usize::MAX)
+        .await
+        .unwrap();
+    let html = String::from_utf8(bytes.to_vec()).unwrap();
+    let link = crate::api::skills::zip_path("arknights-base-shift");
+    assert!(
+        html.contains(&format!(r#"<a href="{link}" download>"#)),
+        "{html}"
+    );
+    let response = app
+        .oneshot(Request::get(&link).body(Body::empty()).unwrap())
+        .await
+        .unwrap();
+    assert_eq!(response.status(), StatusCode::OK);
+}
+
+#[tokio::test]
 async fn request_bodies_up_to_the_limit_are_accepted() {
     // ツールの引数に長い文（公開求人の画面の文字など）が来ても受ける。
     let long_text = "あ".repeat(3_000);

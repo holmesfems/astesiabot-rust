@@ -166,6 +166,8 @@ struct GuideTemplate {
     page_path: &'static str,
     mcp_path: &'static str,
     tools: Vec<GuideTool>,
+    /// MCP と一緒に使うスキルの zip の URL（パス）。
+    base_shift_skill_zip: String,
     /// ツール切り替えヘッダー(templates_shared/toolnav.html)用。このページのチップは無い。
     active_tool: &'static str,
     lang: &'static str,
@@ -183,6 +185,7 @@ async fn guide(headers: HeaderMap) -> Html<String> {
                 example: e.example,
             })
             .collect(),
+        base_shift_skill_zip: super::skills::zip_path("arknights-base-shift"),
         active_tool: "mcp",
         lang: "ja",
     }

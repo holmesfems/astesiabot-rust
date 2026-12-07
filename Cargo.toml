@@ -31,6 +31,7 @@ image = { version = "0.25", default-features = false, features = ["png", "jpeg",
 rmcp = { version = "3", features = ["server", "transport-streamable-http-server"] }
 percent-encoding = "2"
 tower = { version = "0.5", features = ["util"] }
+zip = { version = "9", default-features = false, features = ["deflate"] }
 
 [dev-dependencies]
 calamine = "0.39"

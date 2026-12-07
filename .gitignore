@@ -8,3 +8,6 @@ token.txt
 e2e_fail_*.png
 # 手元専用の出力（collect_recruit_samples の収集画像など）
 /local/
+
+# スキルのスクリプトを手元で動かしたときのキャッシュ
+__pycache__/

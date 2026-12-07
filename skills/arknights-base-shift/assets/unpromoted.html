@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>育成がまだの人を選ぶ</title>
+<style>
+  :root {
+    color-scheme: light dark;
+    --bg: #f6f7f9;
+    --card: #ffffff;
+    --text: #1d2330;
+    --muted: #677085;
+    --line: #dde1e8;
+    --chip: #eef1f5;
+    --accent: #c2410c;
+    --accent-bg: #fff1e8;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #14171d;
+      --card: #1d2129;
+      --text: #e6e9ef;
+      --muted: #9aa3b5;
+      --line: #2e3440;
+      --chip: #272c36;
+      --accent: #fb923c;
+      --accent-bg: #3a2416;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: system-ui, -apple-system, "Hiragino Sans", "Yu Gothic UI", sans-serif;
+    line-height: 1.5;
+  }
+  main { max-width: 760px; margin: 0 auto; padding: 20px 16px 200px; }
+  h1 { font-size: 1.3rem; margin: 0 0 4px; }
+  .lead { color: var(--muted); margin: 0 0 16px; font-size: 0.92rem; }
+  .plan-name { font-weight: 600; color: var(--text); }
+  section {
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    padding: 12px 14px;
+    margin-bottom: 12px;
+  }
+  h2 { font-size: 1rem; margin: 0 0 8px; }
+  .room {
+    display: grid;
+    grid-template-columns: 9.5em 1fr;
+    gap: 6px 10px;
+    align-items: start;
+    padding: 6px 0;
+    border-top: 1px solid var(--line);
+  }
+  .room:first-of-type { border-top: none; }
+  .room-label { font-size: 0.85rem; color: var(--muted); padding-top: 6px; }
+  .room-label small { opacity: 0.7; margin-left: 4px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  button.op {
+    font: inherit;
+    font-size: 0.95rem;
+    color: var(--text);
+    background: var(--chip);
+    border: 1.5px solid transparent;
+    border-radius: 999px;
+    padding: 5px 12px;
+    cursor: pointer;
+  }
+  button.op:hover { border-color: var(--line); }
+  button.op:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  button.op[aria-pressed="true"] {
+    background: var(--accent-bg);
+    border-color: var(--accent);
+    color: var(--accent);
+    font-weight: 600;
+  }
+  button.op[aria-pressed="true"]::before { content: "未 "; }
+  .empty { color: var(--muted); font-size: 0.85rem; padding-top: 6px; }
+  footer {
+    position: fixed;
+    left: 0; right: 0; bottom: 0;
+    background: var(--card);
+    border-top: 1px solid var(--line);
+    padding: 10px 16px 14px;
+  }
+  .bar { max-width: 760px; margin: 0 auto; }
+  .bar-head { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
+  .count { font-weight: 600; margin-right: auto; }
+  textarea {
+    width: 100%;
+    font: inherit;
+    font-size: 0.95rem;
+    color: var(--text);
+    background: var(--bg);
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    padding: 6px 8px;
+    resize: none;
+  }
+  .act {
+    font: inherit;
+    font-size: 0.9rem;
+    border-radius: 8px;
+    padding: 6px 14px;
+    cursor: pointer;
+    border: 1px solid var(--line);
+    background: var(--chip);
+    color: var(--text);
+  }
+  .act.primary { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+  .status { color: var(--muted); font-size: 0.85rem; min-height: 1.3em; margin-top: 4px; }
+  @media (max-width: 520px) {
+    .room { grid-template-columns: 1fr; }
+    .room-label { padding-top: 0; }
+  }
+</style>
+</head>
+<body>
+<main>
+  <h1>育成がまだの人を選ぶ</h1>
+  <p class="lead">
+    おすすめ案（<span class="plan-name" id="plan-name"></span>）に入った人です。
+    まだ昇進2（★3は昇進1）になっていない人をタップしてください。同じ人は全部の場所でまとめて選ばれます。
+  </p>
+  <div id="shifts"></div>
+</main>
+<footer>
+  <div class="bar">
+    <div class="bar-head">
+      <span class="count" id="count"></span>
+      <button type="button" class="act" id="clear">選び直す</button>
+      <button type="button" class="act primary" id="copy">コピー</button>
+    </div>
+    <textarea id="out" rows="2" readonly aria-label="チャットに貼る文"></textarea>
+    <div class="status" id="status" role="status">コピーして、チャットに貼ってください。</div>
+  </div>
+</footer>
+<script id="plan" type="application/json">__PLAN_JSON__</script>
+<script>
+  const ROOM_TYPE = {
+    trading: "貿易所",
+    manufacture: "製造所",
+    power: "発電所",
+    control: "制御中枢",
+    meeting: "応接室",
+    hire: "事務室",
+  };
+  const PRODUCT = { gold: "純金", record: "作戦記録" };
+
+  const data = JSON.parse(document.getElementById("plan").textContent);
+  const selected = new Set();
+  const order = [];
+
+  function roomLabel(row) {
+    const base = ROOM_TYPE[row.type] || row.room;
+    if (!row.product) return base;
+    return `${base}（${PRODUCT[row.product] || row.product}）`;
+  }
+
+  function chip(name) {
+    if (!order.includes(name)) order.push(name);
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "op";
+    b.dataset.name = name;
+    b.textContent = name;
+    b.setAttribute("aria-pressed", "false");
+    b.addEventListener("click", () => {
+      if (selected.has(name)) selected.delete(name);
+      else selected.add(name);
+      update();
+    });
+    return b;
+  }
+
+  function roomRow(label, idText, members) {
+    const row = document.createElement("div");
+    row.className = "room";
+    const l = document.createElement("div");
+    l.className = "room-label";
+    l.textContent = label;
+    if (idText) {
+      const s = document.createElement("small");
+      s.textContent = idText;
+      l.appendChild(s);
+    }
+    const chips = document.createElement("div");
+    chips.className = "chips";
+    if (members.length === 0) {
+      const e = document.createElement("span");
+      e.className = "empty";
+      e.textContent = "（空き）";
+      chips.appendChild(e);
+    }
+    for (const m of members) chips.appendChild(chip(m));
+    row.append(l, chips);
+    return row;
+  }
+
+  function section(title, rows) {
+    const sec = document.createElement("section");
+    const h = document.createElement("h2");
+    h.textContent = title;
+    sec.appendChild(h);
+    for (const r of rows) sec.appendChild(r);
+    return sec;
+  }
+
+  function render() {
+    document.getElementById("plan-name").textContent = data.scenario;
+    const root = document.getElementById("shifts");
+    data.shifts.forEach((rows, i) => {
+      const used = rows.filter((r) => r.members.length > 0 || r.type !== "power");
+      root.appendChild(section(`シフト${i + 1}`, used.map((r) => roomRow(roomLabel(r), r.room, r.members))));
+    });
+    if (data.dorm && data.dorm.length > 0) {
+      root.appendChild(section("宿舎に置きっぱなし", [roomRow("宿舎", "", data.dorm)]));
+    }
+  }
+
+  function outputText() {
+    const names = order.filter((n) => selected.has(n));
+    return names.length === 0 ? "育成がまだの人: いない" : `育成がまだの人: ${names.join("、")}`;
+  }
+
+  function update() {
+    for (const b of document.querySelectorAll("button.op")) {
+      b.setAttribute("aria-pressed", selected.has(b.dataset.name) ? "true" : "false");
+    }
+    document.getElementById("count").textContent = `${selected.size}人を選択中`;
+    document.getElementById("out").value = outputText();
+    document.getElementById("status").textContent = "コピーして、チャットに貼ってください。";
+  }
+
+  async function copy() {
+    const out = document.getElementById("out");
+    const status = document.getElementById("status");
+    try {
+      await navigator.clipboard.writeText(out.value);
+      status.textContent = "コピーしました。チャットに貼ってください。";
+      return;
+    } catch (_) {
+      // 埋め込みの枠の中では clipboard が使えないことがあるので、選択してコピーに切り替える
+    }
+    out.focus();
+    out.select();
+    let ok = false;
+    try {
+      ok = document.execCommand("copy");
+    } catch (_) {
+      ok = false;
+    }
+    status.textContent = ok
+      ? "コピーしました。チャットに貼ってください。"
+      : "自動でコピーできませんでした。上の欄を選んで、手でコピーしてください。";
+  }
+
+  document.getElementById("copy").addEventListener("click", copy);
+  document.getElementById("clear").addEventListener("click", () => {
+    selected.clear();
+    update();
+  });
+  document.getElementById("out").addEventListener("focus", (e) => e.target.select());
+
+  render();
+  update();
+</script>
+</body>
+</html>

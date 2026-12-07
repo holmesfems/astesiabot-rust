@@ -1,4 +1,4 @@
-# PR と master への push で、rustfmt・clippy・cargo test・Biome（JS の lint）・verify.mjs を回す。
+# PR と master への push で、rustfmt・clippy・cargo test・Biome（JS の lint）・verify.mjs・スキルのテストを回す。
 # 本番（Heroku）と同じ Linux で回す。e2e.mjs は Windows 専用（taskkill / LOCALAPPDATA）なので入れない。
 name: CI
 
@@ -47,3 +47,5 @@ jobs:
       - run: node src/api/fk_kill_calculator/verify.mjs
       - run: node src/api/ef_recipe_calculator/verify.mjs
       - run: node src/api/wl_battery_simulator/verify.mjs
+      # 配布するスキル（skills/）のスクリプト。標準ライブラリだけなので Ubuntu の python3 で回る
+      - run: python3 skills/tests/test_arknights_base_shift.py
