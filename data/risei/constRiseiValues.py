@@ -27,6 +27,7 @@ valueDict["中堅スカウト券"] = valueDict["スカウト券"]
 #69.2 = ★6が出るまでの期待値34.6連(天井込み) × ピックアップ率50%の逆数2
 valueDict["中堅★6招聘指名券"] = valueDict["スカウト券"]*69.2
 valueDict["感謝祭記念★6招聘指名券"] = valueDict["スカウト券"]*69.2
+valueDict["★4特訓装置"] = EXPVALUE_1000*333.8 + LMDVALUE_1000*275.762
 valueDict["★5特訓装置"] = EXPVALUE_1000*495 + LMDVALUE_1000*447.378
 valueDict["★6特訓装置"] = EXPVALUE_1000*750 + LMDVALUE_1000*744.955
 valueDict["テンニンカ指名契約"] = valueDict["スカウト券"]
