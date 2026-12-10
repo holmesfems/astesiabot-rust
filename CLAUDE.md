@@ -48,6 +48,10 @@ python skills/tests/test_arknights_base_shift.py   # 配布するスキルのス
   （表現層。Playwright で実ブラウザ）を通し、必要なら実際に画面や Discord で触って確かめる。
 - PR と master への push で CI（`.github/workflows/ci.yml`。Ubuntu で `cargo fmt --check`・clippy `-D warnings`・`cargo test`・Biome・
   verify.mjs・スキルのテスト）が回る。e2e.mjs は Windows 専用なので CI に無く、手元で回す。
+- PR は通常のマージ（merge commit）で取り込む。PR の中で分けた commit（整形・移動だけの変更、Seed とコード）を
+  master でも分けたまま残すため。PR ごとの流れは `git log --first-parent master` で見る。squash にするのは
+  1 commit で済む Seed の自動 PR と、履歴に残せない途中の版（参考サイトから写したコードなど）を含むブランチだけ。
+  途中の commit も master に残るので、PR を出す前に各 commit がビルドとテストを通る形に整える。
 - JS の lint は Biome（単体の実行ファイル。node_modules は要らない）。版は CI（`setup-biome` の version）と
   `biome.json` の `$schema` に揃え、手元は GitHub の公式リリースの `biome-win32-x64.exe` を上の場所に置く。
   整形（formatter）はかけない。見た目だけのルールは切ってあり、使っていない変数・import などを拾う。
