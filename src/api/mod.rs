@@ -112,7 +112,8 @@ fn is_plain_http_host(host: &str) -> bool {
 }
 
 /// Web UI のツール類（HTML のページ）だけをクローラに拾わせる。
-/// JSON API（/recruitment/）と Swagger UI は対象外。
+/// JSON API・MCP・Swagger UI は対象外。API と MCP は GET だと 400/405 を返すので、
+/// クローラに拾われると Search Console に「他の 4xx」として出る。
 async fn robots(headers: HeaderMap) -> impl IntoResponse {
     let base = base_url(&headers);
     let body = format!(
@@ -121,6 +122,9 @@ async fn robots(headers: HeaderMap) -> impl IntoResponse {
          Disallow: /docs\n\
          Disallow: /api-docs/\n\
          Disallow: /health\n\
+         Disallow: /api/\n\
+         Disallow: /mcp\n\
+         Disallow: /recruitment/\n\
          Sitemap: {base}/sitemap.xml\n"
     );
     ([(header::CONTENT_TYPE, "text/plain; charset=utf-8")], body)
@@ -472,6 +476,12 @@ mod tests {
             "Disallow: /api-docs/
 ",
             "Disallow: /health
+",
+            "Disallow: /api/
+",
+            "Disallow: /mcp
+",
+            "Disallow: /recruitment/
 ",
             "Sitemap: https://example.com/sitemap.xml
 ",
