@@ -109,7 +109,7 @@ bot にも api にも依存しない。画面側（engine.js / ui.js）は
 - `description`（短い説明文）は画面のⓘで表示する。
 - **モジュール依存の値は必ず実データで確かめる**: `battle_equip_table.json` の該当 uniEquipId の
   `addOrOverrideTalentDataBundle` を Lv ごとに読む。Lv1 は素質強化自体が付かず0のことが多い。
-  1つの定数を全 Lv に当てはめない（初期実装の「置き換え系」はこれで実態と合わず廃止した）。
+  1つの定数を全 Lv に当てはめない。
 
 ## 混合スキル（物理＋術を同時に出す。例: ホルン S2）
 

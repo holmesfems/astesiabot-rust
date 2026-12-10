@@ -18,7 +18,7 @@
 
 ## static の版つき URL と no-cache
 
-テンプレートは `/FrameKillCalculator/static/v2/…`（`mod.rs` の `STATIC_VERSION`）を読み、従来の `/static` も残す。
+テンプレートは `/FrameKillCalculator/static/v2/…`（`mod.rs` の `STATIC_VERSION`）を読み、版なしの `/static` も残す。
 モジュールは相対 import なので入口（`ui.js`）の URL が変われば配下も全部新しい URL になり、古いキャッシュの JS と
 新しい JS が混ざらない。**モジュール間で意味が変わる変更（例: 倍率の入力欄を % にした）をしたら `STATIC_VERSION` と
 `fkc_index.html` の参照を上げる**。加えて static 応答は `no-cache`（毎回サーバーに確かめ、変わっていなければ 304）。
@@ -73,7 +73,7 @@ final = ((atk + buffFlat) × (1 + pct) + inspireFlat) × multiplier × ...
 - **混合スキル**: 行のトップレベル（multiplier / dmgType / dmgMult）が常にパーツ0、2番目以降は
   `row.extraParts`（トップレベルへのミラーは作らない）。Hit 数は全パーツ共通（オーナー指示）。
   `expandRowParts(row)` が疑似行の配列を返し、`computeTotal` はパーツごとに `computeRowDamage` して
-  合算する（バフ・鼓舞・特殊強化は行で1回だけ計算）。結果は従来フィールド＋`parts`。
+  合算する（バフ・鼓舞・特殊強化は行で1回だけ計算）。結果はパーツの無い行と同じフィールド＋`parts`。
   `suggest` の Hit 数提案は行単位で1件。
 
 - **碁石盤（ウァン S3）**: `entry.stoneBoard` があるエントリは Hit 数欄の代わりに5x5の盤面を出す

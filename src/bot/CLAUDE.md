@@ -81,7 +81,7 @@
 - `LOCAL_OCR_MODE`: `off`（未設定・不明な値。不明ならログに警告）/ `shadow` / `on`。起動時に一度だけ読む。
   - `shadow`: ローカルも読むが返信は**常に Google の結果**。ローカルが読めたとき、Google のテキストから取れたタグ集合と
     比べて agree / disagree / Google がタグ無し / ローカル不確か（理由別）を数える。
-  - `on`: ローカルが読み切れた画像は Google を呼ばない。読めなければ Google（NoText・Unavailable の扱いは従来どおり）。
+  - `on`: ローカルが読み切れた画像は Google を呼ばない。読めなければ Google（NoText・Unavailable の扱いは off のときと同じ）。
   - 導入の順番: `shadow` で本番に出す → DM とログで不一致が無い（または説明がつく）ことを確かめる → `on`。
     戻すときは `off`（環境変数を変えて再起動するだけ）。
 - `LOCAL_OCR_REPORT_USER_ID`（任意。Discord のユーザー ID）: 設定すると、shadow で不一致が出たときにその人へ DM する
