@@ -34,6 +34,7 @@
     "アズリウス": "char_129_bluep",
     "アッシュロック": "char_431_ashlok",
     "アドナキエル": "char_211_adnach",
+    "アフリッサ": "char_4229_aphris",
     "アブサント": "char_405_absin",
     "アランナ": "char_4178_alanna",
     "アルケット": "char_332_archet",
@@ -331,7 +332,6 @@
     "ミヅキ": "char_437_mizuki",
     "ミトム": "char_4147_mitm",
     "ミニマリスト": "char_4054_malist",
-    "ミュイン": "char_4229_aphris",
     "ミュルジス": "char_249_mlyss",
     "ミルラ": "char_117_myrrh",
     "ミント": "char_388_mint",
@@ -174798,7 +174798,7 @@
           "unlock_phase": 2
         }
       ],
-      "name": "ミュイン",
+      "name": "アフリッサ",
       "nation_id": "columbia",
       "phases": [
         {
