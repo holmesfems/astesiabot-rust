@@ -1,0 +1,25 @@
+# Seed の取得先（上流のゲームデータのリポジトリ）がゲームの更新に追いついているかを毎日見る。
+# ゲームの更新から3日たっても上流が更新されていなければ失敗する（GitHub から失敗のメールが届く）。
+# 上流が止まると Seed の自動 PR は差分なしのまま静かに続くので、それに気づくためのもの。
+# 判定は .github/scripts/upstream_watch.mjs。
+name: 上流の見張り
+
+on:
+  schedule:
+    - cron: "17 0 * * *" # 毎日 09:17 JST
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  upstream-watch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node .github/scripts/upstream_watch.mjs
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
