@@ -6157,7 +6157,7 @@
             "range_id": ""
           }
         ],
-        "trait_description": "味方のHPを回復し、同時に対象に蓄積された<@ba.dt.element>元素損傷</>を自身の攻撃力の50%の値分治療する（HP最大の味方も<@ba.dt.element>元素損傷</>の治療対象となる）",
+        "trait_description": "味方のHPを回復し、同時に対象に蓄積された<$ba.dt.element>元素損傷</>を自身の攻撃力の50%の値分治療する（HP最大の味方も<$ba.dt.element>元素損傷</>の治療対象となる）",
         "trust_max": {
           "atk": 45.0,
           "attack_speed": 0.0,
@@ -7803,7 +7803,7 @@
                 "potential_rank": 5,
                 "range_id": "",
                 "talent_index": 1,
-                "upgrade_description": "自身以外の味方ユニットに与える治療量+3%、焔影リードも同時に治療量の60%<@ba.talpu>（+5）</>のHP回復効果を受ける"
+                "upgrade_description": "自身以外の味方ユニットに与える治療量+3%、焔影リードも同時に治療量の60%<@ba.talpu>（+5%）</>のHP回復効果を受ける"
               }
             ],
             [
@@ -7829,7 +7829,7 @@
                 "potential_rank": 5,
                 "range_id": "",
                 "talent_index": 1,
-                "upgrade_description": "自身以外の味方ユニットに対する治療量+5%、焔影リードも同時に治療量の65%<@ba.talpu>（+5）</>のHP回復効果を受ける"
+                "upgrade_description": "自身以外の味方ユニットに対する治療量+5%、焔影リードも同時に治療量の65%<@ba.talpu>（+5%）</>のHP回復効果を受ける"
               }
             ]
           ],
@@ -7844,7 +7844,7 @@
           ],
           "eq_id": "uniequip_003_reed2",
           "eq_type": "Y",
-          "name": "“独属自己的一隅”",
+          "name": "「自分だけの安らぎの空間」",
           "stages": [
             {
               "attributes": {
@@ -7853,7 +7853,7 @@
               },
               "traits": [
                 {
-                  "additional_description": "攻击范围内存在已受伤的友方干员时，自身造成的伤害提升至<@ba.kw>110%</>",
+                  "additional_description": "攻撃範囲内にダメージを受けている味方オペレーターがいる場合、自身の与ダメージが<@ba.kw>110%</>まで上昇",
                   "blackboard": {},
                   "override_description": "",
                   "potential_rank": 0
@@ -7867,7 +7867,7 @@
               },
               "traits": [
                 {
-                  "additional_description": "攻击范围内存在已受伤的友方干员时，自身造成的伤害提升至<@ba.kw>110%</>",
+                  "additional_description": "攻撃範囲内にダメージを受けている味方オペレーターがいる場合、自身の与ダメージが<@ba.kw>110%</>まで上昇",
                   "blackboard": {},
                   "override_description": "",
                   "potential_rank": 0
@@ -7881,7 +7881,7 @@
               },
               "traits": [
                 {
-                  "additional_description": "攻击范围内存在已受伤的友方干员时，自身造成的伤害提升至<@ba.kw>110%</>",
+                  "additional_description": "攻撃範囲内にダメージを受けている味方オペレーターがいる場合、自身の与ダメージが<@ba.kw>110%</>まで上昇",
                   "blackboard": {},
                   "override_description": "",
                   "potential_rank": 0
@@ -7902,11 +7902,11 @@
                   "talent@damage_scale": 1.34
                 },
                 "description": "",
-                "name": "灼痕",
+                "name": "灼けつく炎",
                 "potential_rank": 0,
                 "range_id": "",
                 "talent_index": 0,
-                "upgrade_description": "造成伤害时有30%概率对敌人施加灼痕效果：攻击力-20%、34%的<$ba.magicfragile>【法术脆弱】</>，不可叠加持续7秒"
+                "upgrade_description": "敵にダメージを与えた際、30%の確率で対象に7秒間攻撃力-20%、34%の<$ba.magicfragile>対術脆弱</>状態をもたらす灼けつく炎を付与（重複不可）"
               },
               {
                 "blackboard": {
@@ -7918,11 +7918,11 @@
                   "talent@damage_scale": 1.36
                 },
                 "description": "",
-                "name": "灼痕",
+                "name": "灼けつく炎",
                 "potential_rank": 2,
                 "range_id": "",
                 "talent_index": 0,
-                "upgrade_description": "造成伤害时有30%概率对敌人施加灼痕效果：攻击力-22%<@ba.talpu>（+2%）</>、36%<@ba.talpu>（+2%）</>的<$ba.magicfragile>【法术脆弱】</>，不可叠加持续7秒"
+                "upgrade_description": "敵にダメージを与えた際、30%の確率で対象に7秒間攻撃力-22%<@ba.talpu>（-2%）</>、36%<@ba.talpu>（+2%）</>の<$ba.magicfragile>対術脆弱</>状態をもたらす灼けつく炎を付与（重複不可）"
               }
             ],
             [
@@ -7936,11 +7936,11 @@
                   "talent@damage_scale": 1.38
                 },
                 "description": "",
-                "name": "灼痕",
+                "name": "灼けつく炎",
                 "potential_rank": 0,
                 "range_id": "",
                 "talent_index": 0,
-                "upgrade_description": "造成伤害时有30%概率对敌人施加灼痕效果：攻击力-20%、38%的<$ba.magicfragile>【法术脆弱】</>，不可叠加持续8秒"
+                "upgrade_description": "敵にダメージを与えた際、30%の確率で対象に8秒間攻撃力-20%、38%の<$ba.magicfragile>対術脆弱</>状態をもたらす灼けつく炎を付与（重複不可）"
               },
               {
                 "blackboard": {
@@ -7952,11 +7952,11 @@
                   "talent@damage_scale": 1.4
                 },
                 "description": "",
-                "name": "灼痕",
+                "name": "灼けつく炎",
                 "potential_rank": 2,
                 "range_id": "",
                 "talent_index": 0,
-                "upgrade_description": "造成伤害时有30%概率对敌人施加灼痕效果：攻击力-22%<@ba.talpu>（+2%）</>、40%<@ba.talpu>（+2%）</>的<$ba.magicfragile>【法术脆弱】</>，不可叠加持续8秒"
+                "upgrade_description": "敵にダメージを与えた際、30%の確率で対象に8秒間攻撃力-22%<@ba.talpu>（-2%）</>、40%<@ba.talpu>（+2%）</>の<$ba.magicfragile>対術脆弱</>状態をもたらす灼けつく炎を付与（重複不可）"
               }
             ]
           ],
@@ -8029,7 +8029,7 @@
                 "talent@atk": -0.12,
                 "talent@damage_scale": 1.17
               },
-              "description": "敵にダメージを与えた際、30%の確率で対象に6秒間攻撃力-12%<@ba.talpu>（-2%）</>、17%<@ba.talpu>（+2%）</>の<$ba.magicfragile>対術脆弱</>状態をもたらす灼痕を付与（重複不可）",
+              "description": "敵にダメージを与えた際、30%の確率で対象に6秒間攻撃力-12%<@ba.talpu>（-2%）</>、17%<@ba.talpu>（+2%）</>の<$ba.magicfragile>対術脆弱</>状態をもたらす灼けつく炎を付与（重複不可）",
               "is_hide": false,
               "level": 1,
               "name": "灼けつく炎",
@@ -8065,7 +8065,7 @@
                 "talent@atk": -0.22,
                 "talent@damage_scale": 1.32
               },
-              "description": "敵にダメージを与えた際、30%の確率で対象に6秒間攻撃力-22%<@ba.talpu>（-2%）</>、32%<@ba.talpu>（+2%）</>の<$ba.magicfragile>対術脆弱</>状態をもたらす灼痕を付与（重複不可）",
+              "description": "敵にダメージを与えた際、30%の確率で対象に6秒間攻撃力-22%<@ba.talpu>（-2%）</>、32%<@ba.talpu>（+2%）</>の<$ba.magicfragile>対術脆弱</>状態をもたらす灼けつく炎を付与（重複不可）",
               "is_hide": false,
               "level": 1,
               "name": "灼けつく炎",
@@ -9308,7 +9308,7 @@
                 "potential_rank": 0,
                 "range_id": "",
                 "talent_index": 0,
-                "upgrade_description": "<身替り>状態時、周囲の敵の移動速度-40%、1秒ごとに攻撃力の40%の術ダメージを与える\n<@ba.kw>統合戦略</>において、<身替り>状態時、周囲の敵に追加で1秒ごとに攻撃力の160%の術ダメージを与える。周囲8マスの地上にいる他のオペレーターが致命的なダメージを受けたとき、帰溟スペクターが<身替り>状態でなければ、1回限り対象のオペレーターに「8秒間HPが1以下にならず、その間周囲の敵に<身替り>の周囲にいる場合と同等の効果を与える」の効果を付与。その後、帰溟スペクターは<身替り>と入れ替わり、<身替り>から再び自身へと入れ替わると、上述の効果がリセットされる"
+                "upgrade_description": "<身替り>状態時、周囲の敵の移動速度-40%、1秒ごとに攻撃力の40%の術ダメージを与える\n<@ba.kw>統合戦略</>において、<身替り>状態時、周囲の敵に追加で1秒ごとに攻撃力の160%の術ダメージを与える。周囲8マスの地上にいる他のオペレーターが致命的なダメージを受けたとき、帰溟スペクターが<身替り>状態でなければ、1回限り対象のオペレーターに「8秒間HPが1未満にならず、その間周囲の敵に<身替り>の周囲にいる場合と同等の効果を与える」の効果を付与。その後、帰溟スペクターは<身替り>と入れ替わり、<身替り>から再び自身へと入れ替わると、上述の効果がリセットされる"
               },
               {
                 "blackboard": {
@@ -10857,7 +10857,7 @@
                 "def": 0.05,
                 "def_add": 0.03
               },
-              "description": "攻撃力と防御力+5%、ブロックしている敵1体につき、追加で+3%",
+              "description": "攻撃力・防御力+5%、ブロック中の敵1体につき、追加で+3%",
               "is_hide": false,
               "level": 1,
               "name": "戦場の豪斧",
@@ -10873,7 +10873,7 @@
                 "def": 0.07,
                 "def_add": 0.04
               },
-              "description": "攻撃力と防御力+7%<@ba.talpu>（+2%）</>、ブロックしている敵1体につき、追加で+4%<@ba.talpu>（+1%）</>",
+              "description": "攻撃力・防御力+7%<@ba.talpu>（+2%）</>、ブロック中の敵1体につき、追加で+4%<@ba.talpu>（+1%）</>",
               "is_hide": false,
               "level": 1,
               "name": "戦場の豪斧",
@@ -10889,7 +10889,7 @@
                 "def": 0.1,
                 "def_add": 0.04
               },
-              "description": "攻撃力と防御力+10%、ブロックしている敵1体につき、追加で+4%",
+              "description": "攻撃力・防御力+10%、ブロック中の敵1体につき、追加で+4%",
               "is_hide": false,
               "level": 1,
               "name": "戦場の豪斧",
@@ -10905,7 +10905,7 @@
                 "def": 0.12,
                 "def_add": 0.05
               },
-              "description": "攻撃力と防御力+12%<@ba.talpu>（+2%）</>、ブロックしている敵1体につき、追加で+5%<@ba.talpu>（+1%）</>",
+              "description": "攻撃力・防御力+12%<@ba.talpu>（+2%）</>、ブロック中の敵1体につき、追加で+5%<@ba.talpu>（+1%）</>",
               "is_hide": false,
               "level": 1,
               "name": "戦場の豪斧",
@@ -19247,7 +19247,7 @@
           ],
           "eq_id": "uniequip_003_blaze2",
           "eq_type": "Y",
-          "name": "沟通小助手",
+          "name": "コミュニケーションお助けメモ",
           "stages": [
             {
               "attributes": {
@@ -19256,7 +19256,7 @@
               },
               "traits": [
                 {
-                  "additional_description": "攻击范围内存在元素损伤爆发的敌人时，技力自然恢复速度+0.2/秒",
+                  "additional_description": "攻撃範囲内に元素損傷爆発中の敵がいるとき、自身のSP回復速度+0.2sp/秒",
                   "blackboard": {},
                   "override_description": "",
                   "potential_rank": 0
@@ -19270,7 +19270,7 @@
               },
               "traits": [
                 {
-                  "additional_description": "攻击范围内存在元素损伤爆发的敌人时，技力自然恢复速度+0.2/秒",
+                  "additional_description": "攻撃範囲内に元素損傷爆発中の敵がいるとき、自身のSP回復速度+0.2sp/秒",
                   "blackboard": {},
                   "override_description": "",
                   "potential_rank": 0
@@ -19284,7 +19284,7 @@
               },
               "traits": [
                 {
-                  "additional_description": "攻击范围内存在元素损伤爆发的敌人时，技力自然恢复速度+0.2/秒",
+                  "additional_description": "攻撃範囲内に元素損傷爆発中の敵がいるとき、自身のSP回復速度+0.2sp/秒",
                   "blackboard": {},
                   "override_description": "",
                   "potential_rank": 0
@@ -19302,11 +19302,11 @@
                   "stun": 5.0
                 },
                 "description": "",
-                "name": "绝处重燃",
+                "name": "窮地再燃",
                 "potential_rank": 0,
                 "range_id": "",
                 "talent_index": 1,
-                "upgrade_description": "被击倒时倒地并获得6000点<$ba.barrier>屏障</>，倒地期间不能攻击，无法被治疗，每秒回复4%生命，每次受到攻击时对目标造成烛煌攻击力100%的法术伤害和相当于法术伤害20%的<$ba.dt.burning2>灼燃损伤</>；生命回满后复活并使附近的敌人<$ba.stun>晕眩</>5秒，且自身回复4点技力"
+                "upgrade_description": "HPが0になっても退場せず、代わりにダウン状態（攻撃不可、味方の治療対象にならない）になり、6000までの被ダメージを吸収可能な<$ba.barrier>バリア</>を獲得し、HPが毎秒最大値の4%回復し、攻撃を受けるたび、攻撃者に熾炎ブレイズの攻撃力の100%の術ダメージと術ダメージの20%の<$ba.dt.burning2>灼熱損傷</>を与える。HPが最大値まで回復するとダウン状態が解除され、周囲にいる敵全員を5秒間<$ba.stun>スタン</>させ、自身のSPを4回復する"
               },
               {
                 "blackboard": {
@@ -19315,11 +19315,11 @@
                   "stun": 5.0
                 },
                 "description": "",
-                "name": "绝处重燃",
+                "name": "窮地再燃",
                 "potential_rank": 2,
                 "range_id": "",
                 "talent_index": 1,
-                "upgrade_description": "被击倒时倒地并获得6000点<$ba.barrier>屏障</>，倒地期间不能攻击，无法被治疗，每秒回复4.5%<@ba.talpu>（+0.5%）</>生命，每次受到攻击时对目标造成烛煌攻击力100%的法术伤害和相当于法术伤害20%的<$ba.dt.burning2>灼燃损伤</>；生命回满后复活并使附近的敌人<$ba.stun>晕眩</>5秒，且自身回复4点技力"
+                "upgrade_description": "HPが0になっても退場せず、代わりにダウン状態（攻撃不可、味方の治療対象にならない）になり、6000までの被ダメージを吸収可能な<$ba.barrier>バリア</>を獲得し、HPが毎秒最大値の4.5%<@ba.talpu>（+0.5%）</>回復し、攻撃を受けるたび、攻撃者に熾炎ブレイズの攻撃力の100%の術ダメージと術ダメージの20%の<$ba.dt.burning2>灼熱損傷</>を与える。HPが最大値まで回復するとダウン状態が解除され、周囲にいる敵全員を5秒間<$ba.stun>スタン</>させ、自身のSPを4回復"
               }
             ],
             [
@@ -19330,11 +19330,11 @@
                   "stun": 5.0
                 },
                 "description": "",
-                "name": "绝处重燃",
+                "name": "窮地再燃",
                 "potential_rank": 0,
                 "range_id": "",
                 "talent_index": 1,
-                "upgrade_description": "被击倒时倒地并获得6000点<$ba.barrier>屏障</>，倒地期间不能攻击，无法被治疗，每秒回复4%生命，每次受到攻击时对目标造成烛煌攻击力120%的法术伤害和相当于法术伤害30%的<$ba.dt.burning2>灼燃损伤</>；生命回满后复活并使附近的敌人<$ba.stun>晕眩</>5秒，且自身回复8点技力"
+                "upgrade_description": "HPが0になっても退場せず、代わりにダウン状態（攻撃不可、味方の治療対象にならない）になり、6000までの被ダメージを吸収可能な<$ba.barrier>バリア</>を獲得し、HPが毎秒最大値の4%回復し、攻撃を受けるたび、攻撃者に熾炎ブレイズの攻撃力の120%の術ダメージと術ダメージの30%の<$ba.dt.burning2>灼熱損傷</>を与える。HPが最大値まで回復するとダウン状態が解除され、周囲にいる敵全員を5秒間<$ba.stun>スタン</>させ、自身のSPを8回復"
               },
               {
                 "blackboard": {
@@ -19343,11 +19343,11 @@
                   "stun": 5.0
                 },
                 "description": "",
-                "name": "绝处重燃",
+                "name": "窮地再燃",
                 "potential_rank": 2,
                 "range_id": "",
                 "talent_index": 1,
-                "upgrade_description": "被击倒时倒地并获得6000点<$ba.barrier>屏障</>，倒地期间不能攻击，无法被治疗，每秒回复4.5%<@ba.talpu>（+0.5%）</>生命，每次受到攻击时对目标造成烛煌攻击力120%的法术伤害和相当于法术伤害30%的<$ba.dt.burning2>灼燃损伤</>；生命回满后复活并使附近的敌人<$ba.stun>晕眩</>5秒，且自身回复8点技力"
+                "upgrade_description": "HPが0になっても退場せず、代わりにダウン状態（攻撃不可、味方の治療対象にならない）になり、6000までの被ダメージを吸収可能な<$ba.barrier>バリア</>を獲得し、HPが毎秒最大値の4.5%<@ba.talpu>（+0.5%）</>回復し、攻撃を受けるたび、攻撃者に熾炎ブレイズの攻撃力の120%の術ダメージと術ダメージの30%の<$ba.dt.burning2>灼熱損傷</>を与える。HPが最大値まで回復するとダウン状態が解除され、周囲にいる敵全員を5秒間<$ba.stun>スタン</>させ、自身のSPを8回復"
               }
             ]
           ],
@@ -21389,7 +21389,7 @@
                 "potential_rank": 0,
                 "range_id": "",
                 "talent_index": 1,
-                "upgrade_description": "配置中、最大で術耐性+50と攻撃力の35%の<$ba.berserk>不屈</>状態を獲得（HPが最大値の60%減少時、効果最大）。効果が最大に達すると、追加で攻撃力+10％"
+                "upgrade_description": "配置中、最大で術耐性+50と攻撃力の35%の<$ba.berserk>不屈</>状態を獲得（HPが最大値の60%減少時、効果最大）。効果が最大に達すると、追加で攻撃力+10%"
               }
             ],
             [
@@ -21408,7 +21408,7 @@
                 "potential_rank": 0,
                 "range_id": "",
                 "talent_index": 1,
-                "upgrade_description": "配置中、最大で術耐性+50と攻撃力の35%の<$ba.berserk>不屈</>状態を獲得（HPが最大値の50%減少時、効果最大）。効果が最大に達すると、追加で攻撃力+15％"
+                "upgrade_description": "配置中、最大で術耐性+50と攻撃力の35%の<$ba.berserk>不屈</>状態を獲得（HPが最大値の50%減少時、効果最大）。効果が最大に達すると、追加で攻撃力+15%"
               }
             ]
           ],
@@ -57484,7 +57484,7 @@
                 "potential_rank": 4,
                 "range_id": "",
                 "talent_index": 0,
-                "upgrade_description": "味方を治療する際、対象の配置マスとその隣接4マスに種を撒き、「育種マス」にする。育種マスに配置された味方は以下の効果を受ける：12<@ba.talpu>（+2%）</>の<$ba.protect>加護</>状態を獲得し、1秒ごとにHPを85<@ba.talpu>（+5）</>回復する"
+                "upgrade_description": "味方を治療する際、対象の配置マスとその隣接4マスに種を撒き、「育種マス」にする。育種マスに配置された味方は以下の効果を受ける：12%<@ba.talpu>（+2%）</>の<$ba.protect>加護</>状態を獲得し、1秒ごとにHPを85<@ba.talpu>（+5）</>回復する"
               }
             ],
             [
@@ -57512,7 +57512,7 @@
                 "potential_rank": 4,
                 "range_id": "",
                 "talent_index": 0,
-                "upgrade_description": "味方を治療する際、対象の配置マスとその隣接4マスに種を撒き、「育種マス」にする。育種マスに配置された味方は以下の効果を受ける：17<@ba.talpu>（+2%）</>の<$ba.protect>加護</>状態を獲得し、1秒ごとにHPを85<@ba.talpu>（+5）</>回復する\n配置時、自身のいるマスを育種マスにする"
+                "upgrade_description": "味方を治療する際、対象の配置マスとその隣接4マスに種を撒き、「育種マス」にする。育種マスに配置された味方は以下の効果を受ける：17%<@ba.talpu>（+2%）</>の<$ba.protect>加護</>状態を獲得し、1秒ごとにHPを85<@ba.talpu>（+5）</>回復する\n配置時、自身のいるマスを育種マスにする"
               }
             ]
           ],
@@ -57728,7 +57728,7 @@
                 "max_hp": 0.12,
                 "sp": 1.0
               },
-              "description": "編成中に【歳】が4名以上いる場合、全ての味方オペレーターの攻撃力+12%、SPを4秒ごとに1回復\n 配置中、戦場にいる味方オペレーターの職業が3種類以上となる場合、全ての味方オペレーターの最大HP+12%。同じ職業が3名以上となる場合、全ての味方オペレーターの攻撃速度+12",
+              "description": "編成中に【歳】が4名以上いる場合、全ての味方オペレーターの攻撃力+12%、SPを4秒ごとに1回復\n配置中、戦場にいる味方オペレーターの職業が3種類以上となる場合、全ての味方オペレーターの最大HP+12%。同じ職業が3名以上となる場合、全ての味方オペレーターの攻撃速度+12",
               "is_hide": false,
               "level": 1,
               "name": "天に四時あり",
@@ -71872,7 +71872,7 @@
                 "potential_rank": 0,
                 "range_id": "",
                 "talent_index": 0,
-                "upgrade_description": "敵を倒す度攻撃速度+6かつ攻撃力+1%（最大6回まで）"
+                "upgrade_description": "敵を倒す度攻撃速度+6かつ攻撃力+1%（最大6回まで重複可能）"
               },
               {
                 "blackboard": {
@@ -71884,7 +71884,7 @@
                 "potential_rank": 4,
                 "range_id": "",
                 "talent_index": 0,
-                "upgrade_description": "敵を倒す度攻撃速度+6かつ攻撃力+1%（最大7<@ba.talpu>（+1）</>回まで）"
+                "upgrade_description": "敵を倒す度攻撃速度+6かつ攻撃力+1%（最大7<@ba.talpu>（+1）</>回まで重複可能）"
               },
               {
                 "blackboard": {
@@ -71922,7 +71922,7 @@
                 "potential_rank": 0,
                 "range_id": "",
                 "talent_index": 0,
-                "upgrade_description": "敵を倒す度攻撃速度+6かつ攻撃力+2%（最大6回まで）"
+                "upgrade_description": "敵を倒す度攻撃速度+6かつ攻撃力+2%（最大6回まで重複可能）"
               },
               {
                 "blackboard": {
@@ -71934,7 +71934,7 @@
                 "potential_rank": 4,
                 "range_id": "",
                 "talent_index": 0,
-                "upgrade_description": "敵を倒す度攻撃速度+6かつ攻撃力+2%（最大7<@ba.talpu>（+1）</>回まで）"
+                "upgrade_description": "敵を倒す度攻撃速度+6かつ攻撃力+2%（最大7<@ba.talpu>（+1）</>回まで重複可能）"
               },
               {
                 "blackboard": {
@@ -72005,7 +72005,7 @@
                 "attack_speed": 4.0,
                 "max_stack_cnt": 5.0
               },
-              "description": "敵を倒す度攻撃速度+4（最大5回まで）",
+              "description": "敵を倒す度攻撃速度+4（最大5回まで重複可能）",
               "is_hide": false,
               "level": 1,
               "name": "吸魂",
@@ -72019,7 +72019,7 @@
                 "attack_speed": 4.0,
                 "max_stack_cnt": 6.0
               },
-              "description": "敵を倒す度攻撃速度+4（最大6<@ba.talpu>（+1）</>回まで）",
+              "description": "敵を倒す度攻撃速度+4（最大6<@ba.talpu>（+1）</>回まで重複可能）",
               "is_hide": false,
               "level": 1,
               "name": "吸魂",
@@ -72033,7 +72033,7 @@
                 "attack_speed": 6.0,
                 "max_stack_cnt": 5.0
               },
-              "description": "敵を倒す度攻撃速度+6（最大5回まで）",
+              "description": "敵を倒す度攻撃速度+6（最大5回まで重複可能）",
               "is_hide": false,
               "level": 1,
               "name": "吸魂",
@@ -72047,7 +72047,7 @@
                 "attack_speed": 6.0,
                 "max_stack_cnt": 6.0
               },
-              "description": "敵を倒す度攻撃速度+6（最大6<@ba.talpu>（+1）</>回まで）",
+              "description": "敵を倒す度攻撃速度+6（最大6<@ba.talpu>（+1）</>回まで重複可能）",
               "is_hide": false,
               "level": 1,
               "name": "吸魂",
@@ -81904,7 +81904,7 @@
                 "damage[ranged]": 160.0,
                 "duration": 3.0
               },
-              "description": "攻撃時、攻撃対象に毒で3秒間毎秒80<@ba.talpu>（+15）</>の術ダメージを与える（（遠距離攻撃を行える敵に対する効果倍増）",
+              "description": "攻撃時、攻撃対象に毒で3秒間毎秒80<@ba.talpu>（+15）</>の術ダメージを与える（遠距離攻撃を行える敵に対する効果倍増）",
               "is_hide": false,
               "level": 1,
               "name": "神経猛毒",
@@ -99804,7 +99804,7 @@
                 "potential_rank": 0,
                 "range_id": "",
                 "talent_index": 0,
-                "upgrade_description": "攻撃範囲内の敵の数と同じ回数、自身の攻撃力+5%（最大6回まで）"
+                "upgrade_description": "攻撃範囲内の敵の数と同じ回数、自身の攻撃力+5%（最大6回まで重複可能）"
               },
               {
                 "blackboard": {
@@ -99816,7 +99816,7 @@
                 "potential_rank": 4,
                 "range_id": "",
                 "talent_index": 0,
-                "upgrade_description": "攻撃範囲内の敵の数と同じ回数、自身の攻撃力+5%（最大7<@ba.talpu>（+1）</>回まで）"
+                "upgrade_description": "攻撃範囲内の敵の数と同じ回数、自身の攻撃力+5%（最大7<@ba.talpu>（+1）</>回まで重複可能）"
               }
             ],
             [
@@ -99830,7 +99830,7 @@
                 "potential_rank": 0,
                 "range_id": "",
                 "talent_index": 0,
-                "upgrade_description": "攻撃範囲内の敵の数と同じ回数、自身の攻撃力+5%（最大7回まで）"
+                "upgrade_description": "攻撃範囲内の敵の数と同じ回数、自身の攻撃力+5%（最大7回まで重複可能）"
               },
               {
                 "blackboard": {
@@ -99842,7 +99842,7 @@
                 "potential_rank": 4,
                 "range_id": "",
                 "talent_index": 0,
-                "upgrade_description": "攻撃範囲内の敵の数と同じ回数、自身の攻撃力+5%（最大8<@ba.talpu>（+1）</>回まで）"
+                "upgrade_description": "攻撃範囲内の敵の数と同じ回数、自身の攻撃力+5%（最大8<@ba.talpu>（+1）</>回まで重複可能）"
               }
             ]
           ],
@@ -99889,7 +99889,7 @@
                 "atk": 0.03,
                 "max_valid_stack_cnt": 5.0
               },
-              "description": "攻撃範囲内の敵の数と同じ回数、自身の攻撃力+3%（最大5回まで）",
+              "description": "攻撃範囲内の敵の数と同じ回数、自身の攻撃力+3%（最大5回まで重複可能）",
               "is_hide": false,
               "level": 1,
               "name": "破片爆散",
@@ -99917,7 +99917,7 @@
                 "atk": 0.04,
                 "max_valid_stack_cnt": 5.0
               },
-              "description": "攻撃範囲内の敵の数と同じ回数、自身の攻撃力+4%（最大5回まで）",
+              "description": "攻撃範囲内の敵の数と同じ回数、自身の攻撃力+4%（最大5回まで重複可能）",
               "is_hide": false,
               "level": 1,
               "name": "破片爆散",
@@ -107078,7 +107078,7 @@
                 "potential_rank": 2,
                 "range_id": "",
                 "talent_index": 1,
-                "upgrade_description": "HPが25%を下回った際、1度だけHPを最大値の75%<@ba.talpu>（+5%）回復し、以降物理の被ダメージ-20%<@ba.talpu>（-5%）</>"
+                "upgrade_description": "HPが25%を下回った際、1度だけHPを最大値の75%<@ba.talpu>（+5%）</>回復し、以降物理の被ダメージ-20%<@ba.talpu>（-5%）</>"
               }
             ],
             [
@@ -107106,7 +107106,7 @@
                 "potential_rank": 2,
                 "range_id": "",
                 "talent_index": 1,
-                "upgrade_description": "HPが25%を下回った際、1度だけHPを最大値の90%<@ba.talpu>（+5%）回復し、以降物理の被ダメージ-25%<@ba.talpu>（-5%）</>"
+                "upgrade_description": "HPが25%を下回った際、1度だけHPを最大値の90%<@ba.talpu>（+5%）</>回復し、以降物理の被ダメージ-25%<@ba.talpu>（-5%）</>"
               }
             ]
           ],
@@ -112079,7 +112079,7 @@
                 "potential_rank": 0,
                 "range_id": "",
                 "talent_index": 0,
-                "upgrade_description": "敵にダメージを与えた際、敵ごとに一度だけ、10秒間自身が対象にダメージを与えた際に追加で攻撃力の35%の術ダメージを与える効果を付与する"
+                "upgrade_description": "敵にダメージを与えた際、敵ごとに一度だけ、10秒間自身が対象にダメージを与えた際に追加で攻撃力の35%の術ダメージを与える効果を付与"
               }
             ],
             [
@@ -112093,7 +112093,7 @@
                 "potential_rank": 0,
                 "range_id": "",
                 "talent_index": 0,
-                "upgrade_description": "敵にダメージを与えた際、敵ごとに一度だけ、10秒間自身が対象にダメージを与えた際に追加で攻撃力の40%の術ダメージを与える効果を付与する"
+                "upgrade_description": "敵にダメージを与えた際、敵ごとに一度だけ、10秒間自身が対象にダメージを与えた際に追加で攻撃力の40%の術ダメージを与える効果を付与"
               }
             ]
           ],
@@ -116607,7 +116607,7 @@
             "range_id": ""
           }
         ],
-        "trait_description": "味方のHPを回復し、同時に対象に蓄積された<@ba.dt.element>元素損傷</>を自身の攻撃力の50%の値分治療する（HP最大の味方も<@ba.dt.element>元素損傷</>の治療対象となる）",
+        "trait_description": "味方のHPを回復し、同時に対象に蓄積された<$ba.dt.element>元素損傷</>を自身の攻撃力の50%の値分治療する（HP最大の味方も<$ba.dt.element>元素損傷</>の治療対象となる）",
         "trust_max": {
           "atk": 35.0,
           "attack_speed": 0.0,
@@ -136259,7 +136259,7 @@
             "range_id": ""
           }
         ],
-        "trait_description": "味方のHPを回復し、同時に対象に蓄積された<@ba.dt.element>元素損傷</>を自身の攻撃力の50%の値分治療する（HP最大の味方も<@ba.dt.element>元素損傷</>の治療対象となる）",
+        "trait_description": "味方のHPを回復し、同時に対象に蓄積された<$ba.dt.element>元素損傷</>を自身の攻撃力の50%の値分治療する（HP最大の味方も<$ba.dt.element>元素損傷</>の治療対象となる）",
         "trust_max": {
           "atk": 35.0,
           "attack_speed": 0.0,
@@ -142884,7 +142884,7 @@
                 "potential_rank": 0,
                 "range_id": "",
                 "talent_index": 0,
-                "upgrade_description": "通常攻撃が敵に以下の効果を付与：25秒間、移動速度-18%、1秒ごとにアスカロンの現在の攻撃力の10%に相当する術ダメージを受ける（最大3回まで）。この効果を付与された敵が倒された際に、アスカロンのHPが最大値の5%回復"
+                "upgrade_description": "通常攻撃が敵に以下の効果を付与：25秒間、移動速度-18%、1秒ごとにアスカロンの現在の攻撃力の10%に相当する術ダメージを受ける（最大3回まで重複可能）。この効果を付与された敵が倒された際に、アスカロンのHPが最大値の5%回復"
               }
             ],
             [
@@ -142902,7 +142902,7 @@
                 "potential_rank": 0,
                 "range_id": "",
                 "talent_index": 0,
-                "upgrade_description": "通常攻撃が敵に以下の効果を付与：25秒間、移動速度-18%、1秒ごとにアスカロンの現在の攻撃力の10%に相当する術ダメージを受ける（最大3回まで）。この効果を付与された敵が倒された際に、アスカロンのHPが最大値の10%回復"
+                "upgrade_description": "通常攻撃が敵に以下の効果を付与：25秒間、移動速度-18%、1秒ごとにアスカロンの現在の攻撃力の10%に相当する術ダメージを受ける（最大3回まで重複可能）。この効果を付与された敵が倒された際に、アスカロンのHPが最大値の10%回復"
               }
             ]
           ],
@@ -163017,7 +163017,7 @@
                 "potential_rank": 0,
                 "range_id": "",
                 "talent_index": 0,
-                "upgrade_description": "召喚物を使用可能（配置時に5体獲得、最大3体まで同時配置可能）、装着中のスキルによって召喚物が変化。【歳の界園志異】において、隣接4マスに配置された自身の召喚物を回収し、HPを最大値の20%回復。攻撃時、回収された召喚物1体につき、敵に攻撃力の20%の術ダメージを追加で1回与える（最大4回まで）"
+                "upgrade_description": "召喚物を使用可能（配置時に5体獲得、最大3体まで同時配置可能）、装着中のスキルによって召喚物が変化。【歳の界園志異】において、隣接4マスに配置された自身の召喚物を回収し、HPを最大値の20%回復。攻撃時、回収された召喚物1体につき、敵に攻撃力の20%の術ダメージを追加で1回与える（最大4回まで重複可能）"
               }
             ],
             [
@@ -163031,7 +163031,7 @@
                 "potential_rank": 0,
                 "range_id": "",
                 "talent_index": 0,
-                "upgrade_description": "召喚物を使用可能（配置時に5体獲得、最大3体まで同時配置可能）、装着中のスキルによって召喚物が変化。【歳の界園志異】において、隣接4マスに配置された自身の召喚物を回収し、HPを最大値の25%回復。攻撃時、回収された召喚物1体につき、敵に攻撃力の30%の術ダメージを追加で1回与える（最大4回まで）"
+                "upgrade_description": "召喚物を使用可能（配置時に5体獲得、最大3体まで同時配置可能）、装着中のスキルによって召喚物が変化。【歳の界園志異】において、隣接4マスに配置された自身の召喚物を回収し、HPを最大値の25%回復。攻撃時、回収された召喚物1体につき、敵に攻撃力の30%の術ダメージを追加で1回与える（最大4回まで重複可能）"
               }
             ]
           ],
@@ -167028,7 +167028,7 @@
                 "potential_rank": 0,
                 "range_id": "",
                 "talent_index": 1,
-                "upgrade_description": "配置中、味方【カジミエーシュ】の物理回避+30%。他の味方【カジミエーシュ】を配置時、所持コスト+2"
+                "upgrade_description": "配置中、味方【カジミエーシュ】の物理回避+30%。他の味方【カジミエーシュ】を配置時、所持コスト+3"
               },
               {
                 "blackboard": {
@@ -170312,7 +170312,7 @@
       "detail": {
         "alter_of": "",
         "appellation": "Yukari Takeba",
-        "branch_name": "游击手",
+        "branch_name": "遊撃者",
         "cn_only": true,
         "damage_type": "PHYSICAL",
         "phases": [
@@ -170992,7 +170992,7 @@
                 "potential_rank": 0,
                 "range_id": "",
                 "talent_index": 0,
-                "upgrade_description": "敵を倒すたびに攻撃速度+3（最大12回まで）。上昇値が最大になると、攻撃力+5%"
+                "upgrade_description": "敵を倒すたびに攻撃速度+3（最大12回まで重複可能）。上昇値が最大になると、攻撃力+5%"
               }
             ],
             [
@@ -171007,7 +171007,7 @@
                 "potential_rank": 0,
                 "range_id": "",
                 "talent_index": 0,
-                "upgrade_description": "敵を倒すたびに攻撃速度+3（最大12回まで）。上昇値が最大になると、攻撃力+8%"
+                "upgrade_description": "敵を倒すたびに攻撃速度+3（最大12回まで重複可能）。上昇値が最大になると、攻撃力+8%"
               }
             ]
           ],
@@ -171054,7 +171054,7 @@
                 "attack_speed": 2.0,
                 "max_stack_cnt": 8.0
               },
-              "description": "敵を倒すたびに攻撃速度+2（最大8回まで）",
+              "description": "敵を倒すたびに攻撃速度+2（最大8回まで重複可能）",
               "is_hide": false,
               "level": 1,
               "name": "せーのっ",
@@ -171068,7 +171068,7 @@
                 "attack_speed": 3.0,
                 "max_stack_cnt": 8.0
               },
-              "description": "敵を倒すたびに攻撃速度+3（最大8回まで）",
+              "description": "敵を倒すたびに攻撃速度+3（最大8回まで重複可能）",
               "is_hide": false,
               "level": 1,
               "name": "せーのっ",
@@ -171082,7 +171082,7 @@
                 "attack_speed": 3.0,
                 "max_stack_cnt": 12.0
               },
-              "description": "敵を倒すたびに攻撃速度+3（最大12回まで）",
+              "description": "敵を倒すたびに攻撃速度+3（最大12回まで重複可能）",
               "is_hide": false,
               "level": 1,
               "name": "せーのっ",
@@ -173958,7 +173958,7 @@
               "description": "配置後20秒間、攻撃時、10秒間対象の術耐性-15%、この効果中でない敵を優先して攻撃",
               "is_hide": false,
               "level": 1,
-              "name": "「捕まえてみな」",
+              "name": "「捕まえてみな」・I",
               "phase": 0,
               "potential_rank": 0,
               "range_id": "",
@@ -173973,7 +173973,7 @@
               "description": "配置後20秒間、攻撃時、10秒間対象の術耐性-17%、この効果中でない敵を優先して攻撃",
               "is_hide": false,
               "level": 1,
-              "name": "「捕まえてみな」",
+              "name": "「捕まえてみな」・II",
               "phase": 0,
               "potential_rank": 1,
               "range_id": "",
@@ -173988,7 +173988,7 @@
               "description": "配置後20秒間、攻撃時、10秒間対象の術耐性-19%、この効果中でない敵を優先して攻撃",
               "is_hide": false,
               "level": 1,
-              "name": "「捕まえてみな」",
+              "name": "「捕まえてみな」・III",
               "phase": 0,
               "potential_rank": 2,
               "range_id": "",
@@ -174003,7 +174003,7 @@
               "description": "配置後20秒間、攻撃時、10秒間対象の術耐性-21%、この効果中でない敵を優先して攻撃",
               "is_hide": false,
               "level": 1,
-              "name": "「捕まえてみな」",
+              "name": "「捕まえてみな」・IV",
               "phase": 0,
               "potential_rank": 3,
               "range_id": "",
@@ -174018,7 +174018,7 @@
               "description": "配置後20秒間、攻撃時、10秒間対象の術耐性-23%、この効果中でない敵を優先して攻撃",
               "is_hide": false,
               "level": 1,
-              "name": "「捕まえてみな」",
+              "name": "「捕まえてみな」・V",
               "phase": 0,
               "potential_rank": 4,
               "range_id": "",
@@ -174033,7 +174033,7 @@
               "description": "配置後20秒間、攻撃時、10秒間対象の術耐性-25%、この効果中でない敵を優先して攻撃",
               "is_hide": false,
               "level": 1,
-              "name": "「捕まえてみな」",
+              "name": "「捕まえてみな」・VI",
               "phase": 0,
               "potential_rank": 5,
               "range_id": "",
@@ -174499,7 +174499,7 @@
         "alter_of": "",
         "appellation": "Aphrissa",
         "branch_name": "爆撃術師",
-        "cn_only": true,
+        "cn_only": false,
         "damage_type": "MAGICAL",
         "phases": [
           {
@@ -174613,7 +174613,7 @@
         ],
         "potentials": [
           {
-            "description": "部署费用-1",
+            "description": "配置コスト-1",
             "modifiers": [
               {
                 "attribute": "COST",
@@ -174623,7 +174623,7 @@
             ]
           },
           {
-            "description": "再部署时间-4秒",
+            "description": "再配置時間-4秒",
             "modifiers": [
               {
                 "attribute": "RESPAWN_TIME",
@@ -174633,7 +174633,7 @@
             ]
           },
           {
-            "description": "攻击力+35",
+            "description": "攻撃力+35",
             "modifiers": [
               {
                 "attribute": "ATK",
@@ -174643,7 +174643,7 @@
             ]
           },
           {
-            "description": "部署费用-1",
+            "description": "配置コスト-1",
             "modifiers": [
               {
                 "attribute": "COST",
@@ -174653,7 +174653,7 @@
             ]
           },
           {
-            "description": "第二天赋效果增强",
+            "description": "第二素質強化",
             "modifiers": []
           }
         ],
@@ -174680,14 +174680,14 @@
         ],
         "sub_profession_id": "blastcaster",
         "tags": [
-          "群攻",
-          "输出"
+          "範囲攻撃",
+          "火力"
         ],
         "token_ids": [
           "token_10070_aphris_pc"
         ],
         "trait_candidates": [],
-        "trait_description": "攻击造成<@ba.kw>超远距离的群体法术伤害</>",
+        "trait_description": "<@ba.kw>直線上</>の敵に<@ba.kw>範囲術ダメージ</>を与える",
         "trust_max": {
           "atk": 110.0,
           "attack_speed": 0.0,
@@ -174715,7 +174715,7 @@
           ],
           "eq_id": "uniequip_002_aphris",
           "eq_type": "Y",
-          "name": "第三相态",
+          "name": "第三相態",
           "stages": [
             {
               "attributes": {
@@ -174725,7 +174725,7 @@
               },
               "traits": [
                 {
-                  "additional_description": "部署费用<@ba.kw>减少</>",
+                  "additional_description": "配置コスト<@ba.kw>減少</>",
                   "blackboard": {},
                   "override_description": "",
                   "potential_rank": 0
@@ -174740,7 +174740,7 @@
               },
               "traits": [
                 {
-                  "additional_description": "部署费用<@ba.kw>减少</>",
+                  "additional_description": "配置コスト<@ba.kw>減少</>",
                   "blackboard": {},
                   "override_description": "",
                   "potential_rank": 0
@@ -174755,7 +174755,7 @@
               },
               "traits": [
                 {
-                  "additional_description": "部署费用<@ba.kw>减少</>",
+                  "additional_description": "配置コスト<@ba.kw>減少</>",
                   "blackboard": {},
                   "override_description": "",
                   "potential_rank": 0
@@ -174772,11 +174772,11 @@
                   "cnt": 1.0
                 },
                 "description": "",
-                "name": "链路协议",
+                "name": "リンクプロトコル",
                 "potential_rank": 0,
                 "range_id": "",
                 "talent_index": 0,
-                "upgrade_description": "可以使用一个持续时间35秒的“中继器”，能改变自身的攻击方向，且使该次攻击距离+2；“中继器”在场时，自身攻击力+30%"
+                "upgrade_description": "「中継器」を配置可能（配置から35秒後強制退場）。自身の攻撃が「中継器」を経由する際、配置方向に方向転換し、攻撃距離+2。「中継器」配置中、自身の攻撃力+30%"
               }
             ],
             [
@@ -174786,11 +174786,11 @@
                   "cnt": 1.0
                 },
                 "description": "",
-                "name": "链路协议",
+                "name": "リンクプロトコル",
                 "potential_rank": 0,
                 "range_id": "",
                 "talent_index": 0,
-                "upgrade_description": "可以使用一个持续时间35秒的“中继器”，“中继器”再部署时间变短，能改变自身的攻击方向，且使该次攻击距离+2；“中继器”在场时，自身攻击力+35%"
+                "upgrade_description": "「中継器」を配置可能（配置から35秒後強制退場）、「中継器」の再配置時間短縮。自身の攻撃が「中継器」を経由する際、配置方向に方向転換し、攻撃距離+2。「中継器」配置中、自身の攻撃力+35%"
               }
             ]
           ],
@@ -174840,10 +174840,10 @@
               "blackboard": {
                 "cnt": 1.0
               },
-              "description": "可以使用一个持续时间15秒的“中继器”，能改变自身的攻击方向，且使该次攻击距离+2",
+              "description": "「中継器」を配置可能（配置から15秒後強制退場）。自身の攻撃が「中継器」を経由する際、配置方向に方向転換し、攻撃距離+2",
               "is_hide": false,
               "level": 1,
-              "name": "链路协议",
+              "name": "リンクプロトコル",
               "phase": 0,
               "potential_rank": 0,
               "range_id": "",
@@ -174854,10 +174854,10 @@
                 "atk": 0.15,
                 "cnt": 1.0
               },
-              "description": "可以使用一个持续时间20秒的“中继器”，能改变自身的攻击方向，且使该次攻击距离+2；“中继器”在场时，自身攻击力+15%",
+              "description": "「中継器」を配置可能（配置から20秒後強制退場）。自身の攻撃が「中継器」を経由する際、配置方向に方向転換し、攻撃距離+2。「中継器」配置中、自身の攻撃力+15%",
               "is_hide": false,
               "level": 1,
-              "name": "链路协议",
+              "name": "リンクプロトコル",
               "phase": 1,
               "potential_rank": 0,
               "range_id": "",
@@ -174868,10 +174868,10 @@
                 "atk": 0.25,
                 "cnt": 1.0
               },
-              "description": "可以使用一个持续时间25秒的“中继器”，能改变自身的攻击方向，且使该次攻击距离+2；“中继器”在场时，自身攻击力+25%",
+              "description": "「中継器」を配置可能（配置から25秒後強制退場）。自身の攻撃が「中継器」を経由する際、配置方向に方向転換し、攻撃距離+2。「中継器」配置中、自身の攻撃力+25%",
               "is_hide": false,
               "level": 1,
-              "name": "链路协议",
+              "name": "リンクプロトコル",
               "phase": 2,
               "potential_rank": 0,
               "range_id": "",
@@ -174885,10 +174885,10 @@
               "blackboard": {
                 "magic_resist_penetrate_fixed": 10.0
               },
-              "description": "攻击范围内的友方干员攻击时无视敌方10点法术抗性",
+              "description": "攻撃範囲内にいる味方オペレーターの攻撃時、敵の術耐性を10無視",
               "is_hide": false,
               "level": 1,
-              "name": "取样优化",
+              "name": "サンプリング最適化",
               "phase": 2,
               "potential_rank": 0,
               "range_id": "",
@@ -174898,10 +174898,10 @@
               "blackboard": {
                 "magic_resist_penetrate_fixed": 13.0
               },
-              "description": "攻击范围内的友方干员攻击时无视敌方13<@ba.talpu>（+3）</>点法术抗性",
+              "description": "攻撃範囲内にいる味方オペレーターの攻撃時、敵の術耐性を13<@ba.talpu>（+3）</>無視",
               "is_hide": false,
               "level": 1,
-              "name": "取样优化",
+              "name": "サンプリング最適化",
               "phase": 2,
               "potential_rank": 5,
               "range_id": "",
@@ -176564,8 +176564,8 @@
       "detail": {
         "alter_of": "",
         "appellation": "Pedro",
-        "branch_name": "游击手",
-        "cn_only": true,
+        "branch_name": "遊撃者",
+        "cn_only": false,
         "damage_type": "PHYSICAL",
         "phases": [
           {
@@ -176679,7 +176679,7 @@
         ],
         "potentials": [
           {
-            "description": "部署费用-1",
+            "description": "配置コスト-1",
             "modifiers": [
               {
                 "attribute": "COST",
@@ -176689,7 +176689,7 @@
             ]
           },
           {
-            "description": "再部署时间-4秒",
+            "description": "再配置時間-4秒",
             "modifiers": [
               {
                 "attribute": "RESPAWN_TIME",
@@ -176699,7 +176699,7 @@
             ]
           },
           {
-            "description": "攻击力+30",
+            "description": "攻撃力+30",
             "modifiers": [
               {
                 "attribute": "ATK",
@@ -176709,11 +176709,11 @@
             ]
           },
           {
-            "description": "天赋效果增强",
+            "description": "素質強化",
             "modifiers": []
           },
           {
-            "description": "部署费用-1",
+            "description": "配置コスト-1",
             "modifiers": [
               {
                 "attribute": "COST",
@@ -176740,12 +176740,12 @@
         ],
         "sub_profession_id": "supportiveranger",
         "tags": [
-          "输出",
+          "火力",
           "支援"
         ],
         "token_ids": [],
         "trait_candidates": [],
-        "trait_description": "可以使用<$ba.triggereffect>触发型效果</>协助作战",
+        "trait_description": "<$ba.triggereffect>連動効果</>による戦闘支援が行える",
         "trust_max": {
           "atk": 45.0,
           "attack_speed": 0.0,
@@ -176804,10 +176804,10 @@
                 "atk": 0.05,
                 "cnt": 2.0
               },
-              "description": "攻击范围内至少有2名其他干员时，自身攻击力+5%",
+              "description": "攻撃範囲内に自身以外のオペレーターが2名以上配置されている場合、自身の攻撃力+5%",
               "is_hide": false,
               "level": 1,
-              "name": "掩护战术",
+              "name": "チームタクティクス",
               "phase": 1,
               "potential_rank": 0,
               "range_id": "",
@@ -176818,10 +176818,10 @@
                 "atk": 0.07,
                 "cnt": 2.0
               },
-              "description": "攻击范围内至少有2名其他干员时，自身攻击力+7%<@ba.talpu>（+2%）</>",
+              "description": "攻撃範囲内に自身以外のオペレーターが2名以上配置されている場合、自身の攻撃力+7%<@ba.talpu>（+2%）</>",
               "is_hide": false,
               "level": 1,
-              "name": "掩护战术",
+              "name": "チームタクティクス",
               "phase": 1,
               "potential_rank": 4,
               "range_id": "",
@@ -176832,10 +176832,10 @@
                 "atk": 0.1,
                 "cnt": 2.0
               },
-              "description": "攻击范围内至少有2名其他干员时，自身攻击力+10%",
+              "description": "攻撃範囲内に自身以外のオペレーターが2名以上配置されている場合、自身の攻撃力+10%",
               "is_hide": false,
               "level": 1,
-              "name": "掩护战术",
+              "name": "チームタクティクス",
               "phase": 2,
               "potential_rank": 0,
               "range_id": "",
@@ -176846,10 +176846,10 @@
                 "atk": 0.12,
                 "cnt": 2.0
               },
-              "description": "攻击范围内至少有2名其他干员时，自身攻击力+12%<@ba.talpu>（+2%）</>",
+              "description": "攻撃範囲内に自身以外のオペレーターが2名以上配置されている場合、自身の攻撃力+12%<@ba.talpu>（+2%）</>",
               "is_hide": false,
               "level": 1,
-              "name": "掩护战术",
+              "name": "チームタクティクス",
               "phase": 2,
               "potential_rank": 4,
               "range_id": "",
@@ -179603,7 +179603,7 @@
       "detail": {
         "alter_of": "",
         "appellation": "Тоска",
-        "branch_name": "游击手",
+        "branch_name": "遊撃者",
         "cn_only": true,
         "damage_type": "PHYSICAL",
         "phases": [
@@ -186624,7 +186624,7 @@
             "range_id": ""
           }
         ],
-        "trait_description": "味方のHPを回復し、同時に対象に蓄積された<@ba.dt.element>元素損傷</>を自身の攻撃力の50%の値分治療する（HP最大の味方も<@ba.dt.element>元素損傷</>の治療対象となる）",
+        "trait_description": "味方のHPを回復し、同時に対象に蓄積された<$ba.dt.element>元素損傷</>を自身の攻撃力の50%の値分治療する（HP最大の味方も<$ba.dt.element>元素損傷</>の治療対象となる）",
         "trust_max": {
           "atk": 35.0,
           "attack_speed": 0.0,
@@ -192138,7 +192138,7 @@
                 "potential_rank": 5,
                 "range_id": "",
                 "talent_index": 0,
-                "upgrade_description": "HPが最大値の80%以上の敵を攻撃時、3秒間対象への与ダメージ+25%<@ba.talpu>（+5%）</>。<@ba.kw>生息演算</>において、12秒ごとに戦場中のユニット最大4体に雷撃を行い（密集したユニットを優先的に選択）、範囲内の敵全員にパッセンジャーの攻撃力の400%の術ダメージを与え、さらに12秒間雷撃した範囲の視野を獲得"
+                "upgrade_description": "HPが最大値の80%以上の敵を攻撃時、3秒間対象への与ダメージ+25%<@ba.talpu>（+5%）</>。<@ba.kw>生息演算</>において、12秒ごとに戦場中のユニット最大4体に雷撃を行い（密集したユニットを優先的に選択）、範囲内の敵全員にパッセンジャーの攻撃力の400%の術ダメージを与え、さらに12秒間雷撃した範囲の視界を獲得"
               },
               {
                 "blackboard": {},
@@ -192156,7 +192156,7 @@
                 "potential_rank": 5,
                 "range_id": "",
                 "talent_index": 0,
-                "upgrade_description": "HPが最大値の80%以上の敵を攻撃時、3秒間対象への与ダメージ+25%<@ba.talpu>（+5%）</>。<@ba.kw>生息演算</>において、12秒ごとに戦場中のユニット最大4体に雷撃を行い（密集したユニットを優先的に選択）、範囲内の敵全員にパッセンジャーの攻撃力の400%の術ダメージを与え、さらに12秒間雷撃した範囲の視野を獲得"
+                "upgrade_description": "HPが最大値の80%以上の敵を攻撃時、3秒間対象への与ダメージ+25%<@ba.talpu>（+5%）</>。<@ba.kw>生息演算</>において、12秒ごとに戦場中のユニット最大4体に雷撃を行い（密集したユニットを優先的に選択）、範囲内の敵全員にパッセンジャーの攻撃力の400%の術ダメージを与え、さらに12秒間雷撃した範囲の視界を獲得"
               }
             ],
             [
@@ -192184,7 +192184,7 @@
                 "potential_rank": 5,
                 "range_id": "",
                 "talent_index": 0,
-                "upgrade_description": "HPが最大値の80%以上の敵を攻撃時、3秒間対象への与ダメージ+25%<@ba.talpu>（+5%）</>。<@ba.kw>生息演算</>において、10秒ごとに戦場中のユニット最大5体に雷撃を行い（密集したユニットを優先的に選択）、範囲内の敵全員にパッセンジャーの攻撃力の500%の術ダメージを与え、さらに12秒間雷撃した範囲の視野を獲得。命中した味方ユニットはSPを2回復"
+                "upgrade_description": "HPが最大値の80%以上の敵を攻撃時、3秒間対象への与ダメージ+25%<@ba.talpu>（+5%）</>。<@ba.kw>生息演算</>において、10秒ごとに戦場中のユニット最大5体に雷撃を行い（密集したユニットを優先的に選択）、範囲内の敵全員にパッセンジャーの攻撃力の500%の術ダメージを与え、さらに12秒間雷撃した範囲の視界を獲得。命中した味方ユニットはSPを2回復"
               },
               {
                 "blackboard": {},
@@ -192202,7 +192202,7 @@
                 "potential_rank": 5,
                 "range_id": "",
                 "talent_index": 0,
-                "upgrade_description": "HPが最大値の80%以上の敵を攻撃時、3秒間対象への与ダメージ+25%<@ba.talpu>（+5%）</>。<@ba.kw>生息演算</>において、10秒ごとに戦場中のユニット最大5体に雷撃を行い（密集したユニットを優先的に選択）、範囲内の敵全員にパッセンジャーの攻撃力の500%の術ダメージを与え、さらに12秒間雷撃した範囲の視野を獲得。命中した味方ユニットはSPを2回復"
+                "upgrade_description": "HPが最大値の80%以上の敵を攻撃時、3秒間対象への与ダメージ+25%<@ba.talpu>（+5%）</>。<@ba.kw>生息演算</>において、10秒ごとに戦場中のユニット最大5体に雷撃を行い（密集したユニットを優先的に選択）、範囲内の敵全員にパッセンジャーの攻撃力の500%の術ダメージを与え、さらに12秒間雷撃した範囲の視界を獲得。命中した味方ユニットはSPを2回復"
               }
             ]
           ],
@@ -192814,7 +192814,7 @@
             "range_id": ""
           }
         ],
-        "trait_description": "味方のHPを回復し、同時に対象に蓄積された<@ba.dt.element>元素損傷</>を自身の攻撃力の50%の値分治療する（HP最大の味方も<@ba.dt.element>元素損傷</>の治療対象となる）",
+        "trait_description": "味方のHPを回復し、同時に対象に蓄積された<$ba.dt.element>元素損傷</>を自身の攻撃力の50%の値分治療する（HP最大の味方も<$ba.dt.element>元素損傷</>の治療対象となる）",
         "trust_max": {
           "atk": 35.0,
           "attack_speed": 0.0,
@@ -217497,9 +217497,9 @@
       ]
     },
     "token_10070_aphris_pc": {
-      "description": "不会受到攻击，可部署在地面或高台位",
+      "description": "攻撃を受けない。地面マスと高台マスに配置可能",
       "id": "token_10070_aphris_pc",
-      "name": "中继器",
+      "name": "中継器",
       "phases": [
         {
           "max": {
@@ -217620,10 +217620,10 @@
               "blackboard": {
                 "duration": 15.0
               },
-              "description": "能将谬因的攻击转向，且使该次攻击距离+2",
+              "description": "アフリッサの攻撃を配置方向に方向転換し、その攻撃の攻撃距離+2",
               "is_hide": false,
               "level": 1,
-              "name": "转向",
+              "name": "方向転換",
               "phase": 0,
               "potential_rank": 0,
               "range_id": "",
@@ -217633,10 +217633,10 @@
               "blackboard": {
                 "duration": 20.0
               },
-              "description": "能将谬因的攻击转向，且使该次攻击距离+2",
+              "description": "アフリッサの攻撃を配置方向に方向転換し、その攻撃の攻撃距離+2",
               "is_hide": false,
               "level": 1,
-              "name": "转向",
+              "name": "方向転換",
               "phase": 1,
               "potential_rank": 0,
               "range_id": "",
@@ -217646,10 +217646,10 @@
               "blackboard": {
                 "duration": 25.0
               },
-              "description": "能将谬因的攻击转向，且使该次攻击距离+2",
+              "description": "アフリッサの攻撃を配置方向に方向転換し、その攻撃の攻撃距離+2",
               "is_hide": false,
               "level": 1,
-              "name": "转向",
+              "name": "方向転換",
               "phase": 2,
               "potential_rank": 0,
               "range_id": "",
