@@ -5292,7 +5292,7 @@
           ]
         },
         {
-          "cn_only": true,
+          "cn_only": false,
           "eq_type": "Y",
           "phase_costs": [
             [
@@ -12029,7 +12029,7 @@
           ]
         },
         {
-          "cn_only": true,
+          "cn_only": false,
           "eq_type": "Y",
           "phase_costs": [
             [
@@ -102643,12 +102643,12 @@
         ]
       ],
       "cn_name": "谬因",
-      "cn_only": true,
+      "cn_only": false,
       "id": "char_4229_aphris",
       "is_patch": false,
       "modules": [
         {
-          "cn_only": true,
+          "cn_only": false,
           "eq_type": "Y",
           "phase_costs": [
             [
@@ -103966,7 +103966,7 @@
         ]
       ],
       "cn_name": "佩德洛",
-      "cn_only": true,
+      "cn_only": false,
       "id": "char_4234_pedro",
       "is_patch": false,
       "modules": [],

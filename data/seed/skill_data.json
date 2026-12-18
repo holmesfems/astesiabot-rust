@@ -1746,7 +1746,7 @@
           "max_atk_stack_cnt": 8.0
         }
       ],
-      "description": "自然回復/手動発動 ⌚20.0秒\n▶30 ⚡40\n攻撃力+60%、攻撃するたびに攻撃力+21%の効果を獲得（最大8回まで）。攻撃対象が切り替わると効果はリセットされる。スキル発動中は致命的なダメージを受けてもHPが1残る",
+      "description": "自然回復/手動発動 ⌚20.0秒\n▶30 ⚡40\n攻撃力+60%、攻撃するたびに攻撃力+21%の効果を獲得（最大8回まで重複可能）。攻撃対象が切り替わると効果はリセットされる。スキル発動中は致命的なダメージを受けてもHPが1残る",
       "duration_type": "NONE",
       "is_ammo_skill": false,
       "levels": [
@@ -1825,7 +1825,7 @@
       "skill_type": "MANUAL",
       "sp_type": "INCREASE_WITH_TIME",
       "templates": [
-        "攻撃力<@ba.vup>+{atk:0%}</>、攻撃するたびに攻撃力<@ba.vup>+{atk_each_stack:0%}</>の効果を獲得（最大8回まで）。攻撃対象が切り替わると効果はリセットされる。スキル発動中は致命的なダメージを受けてもHPが1残る"
+        "攻撃力<@ba.vup>+{atk:0%}</>、攻撃するたびに攻撃力<@ba.vup>+{atk_each_stack:0%}</>の効果を獲得（最大8回まで重複可能）。攻撃対象が切り替わると効果はリセットされる。スキル発動中は致命的なダメージを受けてもHPが1残る"
       ]
     },
     "skchr_acmedc_1": {
@@ -4238,7 +4238,7 @@
           "template": 0
         }
       ],
-      "name": "秘杖・急収束　",
+      "name": "秘杖・急収束",
       "skill_type": "AUTO",
       "sp_type": "INCREASE_WHEN_ATTACK",
       "templates": [
@@ -8024,7 +8024,7 @@
           "times": 10.0
         }
       ],
-      "description": "自然回復/手動発動 ⌚35.0秒\n▶0 ⚡20\n一定範囲内のHPが最も低い敵に攻撃力の220%の術ダメージを10回与える（最後の一撃はダメージ計算係数が倍増し、確定ダメージになる）。連撃中で撃破した敵１体につき、攻撃力+40%、術耐性+20（上限3回まで）。連撃終了後、スキル発動中の通常攻撃が確定ダメージを与えるようになる\n1回の作戦につき発動上限1回",
+      "description": "自然回復/手動発動 ⌚35.0秒\n▶0 ⚡20\n一定範囲内のHPが最も低い敵に攻撃力の220%の術ダメージを10回与える（最後の一撃はダメージ計算係数が倍増し、確定ダメージになる）。連撃中で撃破した敵１体につき、攻撃力+40%、術耐性+20（最大3回まで重複可能）。連撃終了後、スキル発動中の通常攻撃が確定ダメージを与えるようになる\n1回の作戦につき発動上限1回",
       "duration_type": "NONE",
       "is_ammo_skill": false,
       "levels": [
@@ -8103,7 +8103,7 @@
       "skill_type": "MANUAL",
       "sp_type": "INCREASE_WITH_TIME",
       "templates": [
-        "一定範囲内のHPが最も低い敵に攻撃力の<@ba.vup>{atk_scale:0%}</>の術ダメージを<@ba.vup>{times}</>回与える（最後の一撃はダメージ計算係数が倍増し、<@ba.vup>確定</>ダメージになる）。連撃中で撃破した敵１体につき、攻撃力<@ba.vup>+{amiya2_s_2[kill].atk:0%}</>、術耐性<@ba.vup>+{amiya2_s_2[kill].magic_resistance}</>（上限<@ba.vup>{amiya2_s_2[kill].max_stack_cnt}</>回まで）。連撃終了後、スキル発動中の通常攻撃が<@ba.vup>確定</>ダメージを与えるようになる\n<@ba.rem>1回の作戦につき発動上限1回</>"
+        "一定範囲内のHPが最も低い敵に攻撃力の<@ba.vup>{atk_scale:0%}</>の術ダメージを<@ba.vup>{times}</>回与える（最後の一撃はダメージ計算係数が倍増し、<@ba.vup>確定</>ダメージになる）。連撃中で撃破した敵１体につき、攻撃力<@ba.vup>+{amiya2_s_2[kill].atk:0%}</>、術耐性<@ba.vup>+{amiya2_s_2[kill].magic_resistance}</>（最大<@ba.vup>{amiya2_s_2[kill].max_stack_cnt}</>回まで重複可能）。連撃終了後、スキル発動中の通常攻撃が<@ba.vup>確定</>ダメージを与えるようになる\n<@ba.rem>1回の作戦につき発動上限1回</>"
       ]
     },
     "skchr_amiya3_1": {
@@ -8337,7 +8337,7 @@
           "skill_max_trigger_time": 1.0
         }
       ],
-      "description": "自然回復/手動発動 ⌚32.0秒\n▶10 ⚡20\n攻撃範囲内の敵全員に攻撃力の200%で一度攻撃を行い、10秒間、対象の攻撃速度-60、移動速度-60%。命中した敵1体につき、攻撃力+30%（上限5回まで）、その後の通常攻撃は確定ダメージを与えるようになり、敵2体を同時に攻撃可能。1回の作戦につき発動上限1回",
+      "description": "自然回復/手動発動 ⌚32.0秒\n▶10 ⚡20\n攻撃範囲内の敵全員に攻撃力の200%で一度攻撃を行い、10秒間、対象の攻撃速度-60、移動速度-60%。命中した敵1体につき、攻撃力+30%（最大5回まで重複可能）、その後の通常攻撃は確定ダメージを与えるようになり、敵2体を同時に攻撃可能。1回の作戦につき発動上限1回",
       "duration_type": "NONE",
       "is_ammo_skill": false,
       "levels": [
@@ -8416,7 +8416,7 @@
       "skill_type": "MANUAL",
       "sp_type": "INCREASE_WITH_TIME",
       "templates": [
-        "攻撃範囲内の敵全員に攻撃力の<@ba.vup>{atk_scale:0%}</>で一度攻撃を行い、<@ba.vup>{amiya3_s_2[debuff].duration}</>秒間、対象の攻撃速度<@ba.vup>{amiya3_s_2[debuff].attack_speed}</>、移動速度<@ba.vup>{amiya3_s_2[debuff].move_speed:0%}</>。命中した敵1体につき、攻撃力<@ba.vup>+{atk:0%}</>（上限<@ba.vup>{max_stack_cnt}</>回まで）、その後の通常攻撃は<@ba.vup>確定</>ダメージを与えるようになり、敵<@ba.vup>2</>体を同時に攻撃可能。<@ba.rem>1回の作戦につき発動上限1回</>"
+        "攻撃範囲内の敵全員に攻撃力の<@ba.vup>{atk_scale:0%}</>で一度攻撃を行い、<@ba.vup>{amiya3_s_2[debuff].duration}</>秒間、対象の攻撃速度<@ba.vup>{amiya3_s_2[debuff].attack_speed}</>、移動速度<@ba.vup>{amiya3_s_2[debuff].move_speed:0%}</>。命中した敵1体につき、攻撃力<@ba.vup>+{atk:0%}</>（最大<@ba.vup>{max_stack_cnt}</>回まで重複可能）、その後の通常攻撃は<@ba.vup>確定</>ダメージを与えるようになり、敵<@ba.vup>2</>体を同時に攻撃可能。<@ba.rem>1回の作戦につき発動上限1回</>"
       ]
     },
     "skchr_amiya_2": {
@@ -10065,7 +10065,7 @@
           "atk": 1.65
         }
       ],
-      "description": "自然回復/自動発動\n▶0 ⚡35\n攻击力+165%，“中继器”持续时间变为无限\n持续时间无限",
+      "description": "自然回復/自動発動\n▶0 ⚡35\n攻撃力+165%、「中継器」の継続時間が無限になる\n退場まで効果継続",
       "duration_type": "NONE",
       "is_ammo_skill": false,
       "levels": [
@@ -10140,11 +10140,11 @@
           "template": 0
         }
       ],
-      "name": "连续映射",
+      "name": "連続写像",
       "skill_type": "AUTO",
       "sp_type": "INCREASE_WITH_TIME",
       "templates": [
-        "攻击力<@ba.vup>+{atk:0%}</>，“中继器”持续时间变为无限\\n<@ba.rem>持续时间无限</>"
+        "攻撃力<@ba.vup>+{atk:0%}</>、「中継器」の継続時間が無限になる\n<@ba.rem>退場まで効果継続</>"
       ]
     },
     "skchr_aphris_2": {
@@ -10194,7 +10194,7 @@
           "interval": 0.5
         }
       ],
-      "description": "自然回復/手動発動 ⌚8.0秒\n▶16 ⚡18\n向前发射一道无限长直线的光束，每0.5秒造成攻击力150%的法术伤害，光束可被我方干员改变方向",
+      "description": "自然回復/手動発動 ⌚8.0秒\n▶16 ⚡18\n前方に距離無限の直線の光線を放ち、0.5秒ごとに攻撃力の150%の術ダメージを与える。光線が味方オペレーターを経由する際、対象の配置方向に方向転換する",
       "duration_type": "NONE",
       "is_ammo_skill": false,
       "levels": [
@@ -10269,11 +10269,11 @@
           "template": 0
         }
       ],
-      "name": "临界瞬爆",
+      "name": "臨界放射",
       "skill_type": "MANUAL",
       "sp_type": "INCREASE_WITH_TIME",
       "templates": [
-        "向前发射一道无限长直线的光束，每<@ba.vup>{interval}</>秒造成攻击力<@ba.vup>{atk_scale:0%}</>的法术伤害，光束可被我方干员改变方向"
+        "前方に距離無限の直線の光線を放ち、<@ba.vup>{interval}</>秒ごとに攻撃力の<@ba.vup>{atk_scale:0%}</>の術ダメージを与える。光線が味方オペレーターを経由する際、対象の配置方向に方向転換する"
       ]
     },
     "skchr_aphris_3": {
@@ -10433,7 +10433,7 @@
           "token_recharge_cnt": 2.0
         }
       ],
-      "description": "自然回復/手動発動\n▶33 ⚡40\n技能开启后停止攻击3秒，撤回已部署的“中继器”并重置再部署；攻击间隔较大幅度缩短，攻击力+145%，攻击造成200%的法术伤害，并使目标停顿0.4秒；攻击经过“中继器”后，额外造成一次攻击力30%的法术伤害，且停顿时间延长0.4秒\n技能期间可额外部署2个“中继器”，“中继器”不会撤退，技能结束时自动撤退\n攻击装有20发弹药，打完后结束（可随时停止技能）",
+      "description": "自然回復/手動発動\n▶33 ⚡40\nスキル発動後、3秒間攻撃を停止し、配置済みの「中継器」を回収して再配置時間をリセットする。通常攻撃の間隔をかなり短縮し、攻撃力+145%、通常攻撃が200%の術ダメージを与え、攻撃対象を0.4秒足止めする。「中継器」を経由した攻撃は、追加で攻撃力の30%の術ダメージを与え、足止めの時間を0.4秒延長する\nスキル発動中、「中継器」の配置可能数+2、「中継器」が撤退しなくなり、スキル終了時に自動で撤退する\n合計20発の弾薬を撃ち切るとスキルが終了（手動でスキルを停止可能）",
       "duration_type": "AMMO",
       "is_ammo_skill": true,
       "levels": [
@@ -10508,11 +10508,11 @@
           "template": 0
         }
       ],
-      "name": "混沌的本质",
+      "name": "混沌の本質",
       "skill_type": "MANUAL",
       "sp_type": "INCREASE_WITH_TIME",
       "templates": [
-        "技能开启后停止攻击3秒，撤回已部署的“中继器”并重置再部署；攻击间隔<@ba.vup>较大幅度缩短</>，攻击力<@ba.vup>+{atk:0%}</>，攻击造成<@ba.vup>{attack@atk_scale:0%}</>的法术伤害，并使目标<$ba.sluggish>停顿</><@ba.vup>{attack@origin_sluggish}</>秒；攻击经过“中继器”后，额外造成一次攻击力<@ba.vup>{attack@extra_atk_scale:0%}</>的法术伤害，且<$ba.sluggish>停顿</>时间延长<@ba.vup>{attack@extra_sluggish}</>秒\\n<@ba.rem>技能期间可额外部署<@ba.vup>{token_recharge_cnt}</>个“中继器”，“中继器”不会撤退，技能结束时自动撤退</>\\n<@ba.rem>攻击装有{attack@trigger_time}发弹药，打完后结束（可随时停止技能）</>"
+        "スキル発動後、3秒間攻撃を停止し、配置済みの「中継器」を回収して再配置時間をリセットする。通常攻撃の間隔を<@ba.vup>かなり短縮</>し、攻撃力<@ba.vup>+{atk:0%}</>、通常攻撃が<@ba.vup>{attack@atk_scale:0%}</>の術ダメージを与え、攻撃対象を<@ba.vup>{attack@origin_sluggish}</>秒<$ba.sluggish>足止め</>する。「中継器」を経由した攻撃は、追加で攻撃力の<@ba.vup>{attack@extra_atk_scale:0%}</>の術ダメージを与え、<$ba.sluggish>足止め</>の時間を<@ba.vup>{attack@extra_sluggish}</>秒延長する\n<@ba.rem>スキル発動中、「中継器」の配置可能数<@ba.vup>+{token_recharge_cnt}</>、「中継器」が撤退しなくなり、スキル終了時に自動で撤退する</>\n<@ba.rem>合計{attack@trigger_time}発の弾薬を撃ち切るとスキルが終了（手動でスキルを停止可能）</>"
       ]
     },
     "skchr_apionr_1": {
@@ -27883,7 +27883,7 @@
       "skill_type": "MANUAL",
       "sp_type": "INCREASE_WITH_TIME",
       "templates": [
-        "所持コスト+<@ba.vup>{cost}</>\n周囲にいる敵全員に攻撃力の<@ba.vup>{atk_scale:0%}</>の術ダメージを与え、<@ba.vup>{duration}</>秒間術耐性<@ba.vup>-{-magic_resistance:0%}</>"
+        "所持コスト<@ba.vup>+{cost}</>\n周囲にいる敵全員に攻撃力の<@ba.vup>{atk_scale:0%}</>の術ダメージを与え、<@ba.vup>{duration}</>秒間術耐性<@ba.vup>-{-magic_resistance:0%}</>"
       ]
     },
     "skchr_chilc_1": {
@@ -30247,7 +30247,7 @@
       "skill_type": "MANUAL",
       "sp_type": "INCREASE_WITH_TIME",
       "templates": [
-        "所持コスト+<@ba.vup>{cost}</>、スキル発動中所持コストが徐々に増加（合計<@ba.vup>{cost_period}</>）。自身の援軍の防御力<@ba.vup>+{def:0%}</>、ブロック数<@ba.vup>+{block_cnt}</>。自身の攻撃力<@ba.vup>+{atk:0%}</>、<@ba.vup>{attack@max_target}</>体を同時に攻撃し、自身の援軍がブロックしている敵を攻撃可能になる\n戦術召集点の効果範囲内にオペレーターを配置すると、配置コストの<@ba.vup>{cost_return:0%}</>を即座に返還"
+        "所持コスト<@ba.vup>+{cost}</>、スキル発動中所持コストが徐々に増加（合計<@ba.vup>{cost_period}</>）。自身の援軍の防御力<@ba.vup>+{def:0%}</>、ブロック数<@ba.vup>+{block_cnt}</>。自身の攻撃力<@ba.vup>+{atk:0%}</>、<@ba.vup>{attack@max_target}</>体を同時に攻撃し、自身の援軍がブロックしている敵を攻撃可能になる\n戦術召集点の効果範囲内にオペレーターを配置すると、配置コストの<@ba.vup>{cost_return:0%}</>を即座に返還"
       ]
     },
     "skchr_closur_3": {
@@ -60905,7 +60905,7 @@
           "prob": 0.75
         }
       ],
-      "description": "自然回復/手動発動 ⌚15.0秒\n▶25 ⚡30\n攻撃範囲拡大、攻撃力+75%、攻撃間隔を大幅に短縮し、物理回避と術回避+75%",
+      "description": "自然回復/手動発動 ⌚15.0秒\n▶25 ⚡30\n攻撃範囲拡大、攻撃力+75%、攻撃間隔を大幅に短縮し、物理・術回避+75%",
       "duration_type": "NONE",
       "is_ammo_skill": false,
       "levels": [
@@ -60984,7 +60984,7 @@
       "skill_type": "MANUAL",
       "sp_type": "INCREASE_WITH_TIME",
       "templates": [
-        "攻撃範囲<@ba.vup>拡大</>、攻撃力<@ba.vup>+{atk:0%}</>、攻撃間隔を<@ba.vup>大幅に短縮</>し、物理回避と術回避+<@ba.vup>75%</>"
+        "攻撃範囲<@ba.vup>拡大</>、攻撃力<@ba.vup>+{atk:0%}</>、攻撃間隔を<@ba.vup>大幅に短縮</>し、物理・術回避<@ba.vup>+75%</>"
       ]
     },
     "skchr_jesca2_3": {
@@ -62664,7 +62664,7 @@
       "skill_type": "MANUAL",
       "sp_type": "INCREASE_WITH_TIME",
       "templates": [
-        "攻撃速度<@ba.vup>+{attack_speed}</>、攻撃対象数+<@ba.vup>1</>。攻撃対象が<$ba.dt.apoptosis2>壊死損傷</>の爆発効果中の場合、追加で攻撃力の<@ba.vup>{attack@extra_ep_damage_scale:0%}</>の元素ダメージを与える"
+        "攻撃速度<@ba.vup>+{attack_speed}</>、攻撃対象数<@ba.vup>+1</>。攻撃対象が<$ba.dt.apoptosis2>壊死損傷</>の爆発効果中の場合、追加で攻撃力の<@ba.vup>{attack@extra_ep_damage_scale:0%}</>の元素ダメージを与える"
       ]
     },
     "skchr_kalts2_1": {
@@ -63823,7 +63823,7 @@
           "max_stack_cnt": 4.0
         }
       ],
-      "description": "自然回復/手動発動 ⌚42.0秒\n▶30 ⚡45\n通常攻撃の間隔をわずかに延長し、攻撃するたびに攻撃力+25%（最大4回まで）",
+      "description": "自然回復/手動発動 ⌚42.0秒\n▶30 ⚡45\n通常攻撃の間隔をわずかに延長し、攻撃するたびに攻撃力+25%（最大4回まで重複可能）",
       "duration_type": "NONE",
       "is_ammo_skill": false,
       "levels": [
@@ -63902,7 +63902,7 @@
       "skill_type": "MANUAL",
       "sp_type": "INCREASE_WITH_TIME",
       "templates": [
-        "通常攻撃の間隔を<@ba.vdown>わずかに延長</>し、攻撃するたびに攻撃力<@ba.vup>+{atk:0%}</>（最大<@ba.vup>{max_stack_cnt}</>回まで）"
+        "通常攻撃の間隔を<@ba.vdown>わずかに延長</>し、攻撃するたびに攻撃力<@ba.vup>+{atk:0%}</>（最大<@ba.vup>{max_stack_cnt}</>回まで重複可能）"
       ]
     },
     "skchr_kichi_2": {
@@ -65794,7 +65794,7 @@
           "thunder_max_stack_cnt": 25.0
         }
       ],
-      "description": "自然回復/手動発動 ⌚36.0秒\n▶22 ⚡43\n攻撃範囲が地面マスに沿って最大3マス先まで拡大し、攻撃時、敵最大4体に攻撃力の150%の物理ダメージを与える。スキル発動中に落雷が発生するたびに攻撃力+10%（最大25回まで）",
+      "description": "自然回復/手動発動 ⌚36.0秒\n▶22 ⚡43\n攻撃範囲が地面マスに沿って最大3マス先まで拡大し、攻撃時、敵最大4体に攻撃力の150%の物理ダメージを与える。スキル発動中に落雷が発生するたびに攻撃力+10%（最大25回まで重複可能）",
       "duration_type": "NONE",
       "is_ammo_skill": false,
       "levels": [
@@ -65873,7 +65873,7 @@
       "skill_type": "MANUAL",
       "sp_type": "INCREASE_WITH_TIME",
       "templates": [
-        "攻撃範囲が<@ba.vup>地面マスに沿って最大3マス先まで拡大</>し、攻撃時、敵最大<@ba.vup>{attack@max_target_s2}</>体に攻撃力の<@ba.vup>{attack@atk_scale_s2:0%}</>の物理ダメージを与える。スキル発動中に落雷が発生するたびに攻撃力<@ba.vup>+{thunder_atk:0%}</>（最大25回まで）"
+        "攻撃範囲が<@ba.vup>地面マスに沿って最大3マス先まで拡大</>し、攻撃時、敵最大<@ba.vup>{attack@max_target_s2}</>体に攻撃力の<@ba.vup>{attack@atk_scale_s2:0%}</>の物理ダメージを与える。スキル発動中に落雷が発生するたびに攻撃力<@ba.vup>+{thunder_atk:0%}</>（最大25回まで重複可能）"
       ]
     },
     "skchr_leizi2_3": {
@@ -81358,7 +81358,7 @@
       "skill_type": "MANUAL",
       "sp_type": "INCREASE_WITH_TIME",
       "templates": [
-        "パッシブ：装置の前方にいるオペレーターの防御力が上昇\nアクティブ：攻撃力<@ba.vup>+{atk:0%}</>、防御力<@ba.vup>+{def:0%}</>、ブロック中の敵全員を同時に攻撃。さらに装置の効果が「前方にいるオペレーターのブロック数<@ba.vup>+1</>、防御力<@ba.vup>+{talent@def:0%}」になるが、1秒ごとに装置のHPが最大値の2%減少\n<@ba.rem>スキル発動時、装置を1個獲得</>"
+        "パッシブ：装置の前方にいるオペレーターの防御力が上昇\nアクティブ：攻撃力<@ba.vup>+{atk:0%}</>、防御力<@ba.vup>+{def:0%}</>、ブロック中の敵全員を同時に攻撃。さらに装置の効果が「前方にいるオペレーターのブロック数<@ba.vup>+1</>、防御力<@ba.vup>+{talent@def:0%}</>」になるが、1秒ごとに装置のHPが最大値の2%減少\n<@ba.rem>スキル発動時、装置を1個獲得</>"
       ]
     },
     "skchr_nasti_2": {
@@ -84161,7 +84161,7 @@
       "skill_type": "MANUAL",
       "sp_type": "INCREASE_WHEN_ATTACK",
       "templates": [
-        "納刀後攻撃を<@ba.vdown>停止</>し、次に攻撃を受けた際、そのダメージを<@ba.vup>無効化</>して範囲内の敵1体に攻撃力の<@ba.vup>{multi_atk_scale:0%}</>の物理ダメージを<@ba.vup>{multi_times}</>回与え、第二素質を即座に<@ba.vup>1回発動</>する。\n<@ba.rem>スキル発動中に敵を倒すと、再び納刀してスキルを発動する"
+        "納刀後攻撃を<@ba.vdown>停止</>し、次に攻撃を受けた際、そのダメージを<@ba.vup>無効化</>して範囲内の敵1体に攻撃力の<@ba.vup>{multi_atk_scale:0%}</>の物理ダメージを<@ba.vup>{multi_times}</>回与え、第二素質を即座に<@ba.vup>1回発動</>する。\n<@ba.rem>スキル発動中に敵を倒すと、再び納刀してスキルを発動する</>"
       ]
     },
     "skchr_noirc2_2": {
@@ -85799,7 +85799,7 @@
           "attack@attack_speed": 0.0
         }
       ],
-      "description": "攻撃回復/手動発動 ⌚25.0秒\n▶34 ⚡42\n攻撃範囲拡大、同時に「ピアノ」と「オルガン」の音色で演奏し、攻撃力の220%の物理、術ダメージを与える音符をそれぞれ2つ生成する。物理ダメージを与える音符は術耐性が最も高い敵を、術ダメージを与える音符は防御力が最も高い敵を追尾する\nFever状態中、味方Ave Mujicaが致命的なダメージを受けてもHPは1以下にならず、Fever状態終了後に強制退場",
+      "description": "攻撃回復/手動発動 ⌚25.0秒\n▶34 ⚡42\n攻撃範囲拡大、同時に「ピアノ」と「オルガン」の音色で演奏し、攻撃力の220%の物理、術ダメージを与える音符をそれぞれ2つ生成する。物理ダメージを与える音符は術耐性が最も高い敵を、術ダメージを与える音符は防御力が最も高い敵を追尾する\nFever状態中、味方Ave Mujicaが致命的なダメージを受けてもHPは1未満にならず、Fever状態終了後に強制退場",
       "duration_type": "NONE",
       "is_ammo_skill": false,
       "levels": [
@@ -85878,7 +85878,7 @@
       "skill_type": "MANUAL",
       "sp_type": "INCREASE_WHEN_ATTACK",
       "templates": [
-        "攻撃範囲拡大、同時に<@ba.vup>「ピアノ」</>と<@ba.vup>「オルガン」</>の音色で演奏し、攻撃力の<@ba.vup>{attack@atk_scale:0%}</>の物理、術ダメージを与える音符をそれぞれ<@ba.vup>2</>つ生成する。物理ダメージを与える音符は術耐性が最も高い敵を、術ダメージを与える音符は防御力が最も高い敵を追尾する\n<@ba.rem><$ba.fever>Fever</>状態中、味方<$ba.mujica>Ave Mujica</>が致命的なダメージを受けてもHPは1以下にならず、<$ba.fever>Fever</>状態終了後に強制退場</>"
+        "攻撃範囲拡大、同時に<@ba.vup>「ピアノ」</>と<@ba.vup>「オルガン」</>の音色で演奏し、攻撃力の<@ba.vup>{attack@atk_scale:0%}</>の物理、術ダメージを与える音符をそれぞれ<@ba.vup>2</>つ生成する。物理ダメージを与える音符は術耐性が最も高い敵を、術ダメージを与える音符は防御力が最も高い敵を追尾する\n<@ba.rem><$ba.fever>Fever</>状態中、味方<$ba.mujica>Ave Mujica</>が致命的なダメージを受けてもHPは1未満にならず、<$ba.fever>Fever</>状態終了後に強制退場</>"
       ]
     },
     "skchr_odda_1": {
@@ -89365,7 +89365,7 @@
           "max_target": 2.0
         }
       ],
-      "description": "攻撃回復/自動発動\n▶0 ⚡4\n下次攻击的攻击力提升至135%，同时攻击2个目标并对目标施加触发型效果（不叠加，优先选择未持有该效果的目标）：受到法术伤害时，额外受到相当于佩德洛220%攻击力的法术伤害",
+      "description": "攻撃回復/自動発動\n▶0 ⚡4\n次の通常攻撃時、敵2体に攻撃力の135%のダメージを与え、対象に次の連動効果を付与（重複不可、効果未付与の対象を優先）：術ダメージを受けた時、ペドロの攻撃力の220%の術ダメージを受ける",
       "duration_type": "NONE",
       "is_ammo_skill": false,
       "levels": [
@@ -89440,11 +89440,11 @@
           "template": 0
         }
       ],
-      "name": "标记射击",
+      "name": "マーキングショット",
       "skill_type": "AUTO",
       "sp_type": "INCREASE_WHEN_ATTACK",
       "templates": [
-        "下次攻击的攻击力提升至<@ba.vup>{atk_scale:0%}</>，同时攻击2个目标并对目标施加<$ba.triggereffect>触发型效果</>（不叠加，优先选择未持有该效果的目标）：受到法术伤害时，额外受到相当于佩德洛<@ba.vup>{debuff_atk_scale:0%}</>攻击力的法术伤害"
+        "次の通常攻撃時、敵2体に攻撃力の<@ba.vup>{atk_scale:0%}</>のダメージを与え、対象に次の<$ba.triggereffect>連動効果</>を付与（重複不可、効果未付与の対象を優先）：術ダメージを受けた時、ペドロの攻撃力の<@ba.vup>{debuff_atk_scale:0%}</>の術ダメージを受ける"
       ]
     },
     "skchr_pedro_2": {
@@ -89527,7 +89527,7 @@
           "taunt_level": -1.0
         }
       ],
-      "description": "自然回復/手動発動\n▶19 ⚡22\n对范围内的3名干员施加触发型效果（不叠加，优先选择未持有该效果的目标）：生命值低于50%时，立刻治疗相当于佩德洛210%攻击力的生命值且在8秒内不容易受到攻击\n可充能2次",
+      "description": "自然回復/手動発動\n▶19 ⚡22\n範囲内のオペレーター3名に次の連動効果を付与（重複不可、効果未付与の対象を優先）：HPが50%未満になった際、即座に自身のHPをペドロの攻撃力の210%治療し、8秒間敵に狙われにくくなる\n2回チャージ可能",
       "duration_type": "NONE",
       "is_ammo_skill": false,
       "levels": [
@@ -89602,11 +89602,11 @@
           "template": 0
         }
       ],
-      "name": "交替撤离",
+      "name": "カバーリング・リトリート",
       "skill_type": "MANUAL",
       "sp_type": "INCREASE_WITH_TIME",
       "templates": [
-        "对范围内的<@ba.vup>{max_target}</>名干员施加<$ba.triggereffect>触发型效果</>（不叠加，优先选择未持有该效果的目标）：生命值低于<@ba.vup>{hp_ratio:0%}</>时，立刻治疗相当于佩德洛<@ba.vup>{atk_scale:0%}</>攻击力的生命值且在<@ba.vup>{duration}</>秒内不容易受到攻击\\n<@ba.rem>可充能2次</>"
+        "範囲内のオペレーター<@ba.vup>{max_target}</>名に次の<$ba.triggereffect>連動効果</>を付与（重複不可、効果未付与の対象を優先）：HPが<@ba.vup>{hp_ratio:0%}</>未満になった際、即座に自身のHPをペドロの攻撃力の<@ba.vup>{atk_scale:0%}</>治療し、<@ba.vup>{duration}</>秒間敵に狙われにくくなる\n<@ba.rem>2回チャージ可能</>"
       ]
     },
     "skchr_pepe_1": {
@@ -94192,7 +94192,7 @@
       "skill_type": "AUTO",
       "sp_type": "INCREASE_WHEN_ATTACK",
       "templates": [
-        "次の通常攻撃時、所持コスト+<@ba.vup>{cost}</>、対象に攻撃力の<@ba.vup>{atk_scale:0%}</>の物理ダメージを与える"
+        "次の通常攻撃時、所持コスト<@ba.vup>+{cost}</>、対象に攻撃力の<@ba.vup>{atk_scale:0%}</>の物理ダメージを与える"
       ]
     },
     "skchr_puzzle_2": {
@@ -94365,7 +94365,7 @@
       "skill_type": "MANUAL",
       "sp_type": "INCREASE_WHEN_ATTACK",
       "templates": [
-        "攻撃速度<@ba.vup>+{attack_speed}</>。攻撃が命中した対象は16秒間、1秒ごとにパズルの攻撃力の<@ba.vup>{attack@atk_scale_2:0%}</>の術ダメージを受ける（最大<@ba.vup>10</>回まで重複可能）。攻撃するたびに所持コスト+<@ba.vup>{cost}</>"
+        "攻撃速度<@ba.vup>+{attack_speed}</>。攻撃が命中した対象は16秒間、1秒ごとにパズルの攻撃力の<@ba.vup>{attack@atk_scale_2:0%}</>の術ダメージを受ける（最大<@ba.vup>10</>回まで重複可能）。攻撃するたびに所持コスト<@ba.vup>+{cost}</>"
       ]
     },
     "skchr_qanik_1": {
@@ -95001,7 +95001,7 @@
           "talent_scale": 2.0
         }
       ],
-      "description": "自然回復/手動発動 ⌚30.0秒\n▶45 ⚡55\n攻撃範囲が拡大し、攻撃力+55%。通常攻撃が術攻撃になり、攻撃対象数+2、第一素質の与ダメージが2倍まで上昇。特性による遠距離攻撃時の攻撃力低下が無効化され、攻撃するたびに自身の攻撃速度+13（最大8回まで）",
+      "description": "自然回復/手動発動 ⌚30.0秒\n▶45 ⚡55\n攻撃範囲が拡大し、攻撃力+55%。通常攻撃が術攻撃になり、攻撃対象数+2、第一素質の与ダメージが2倍まで上昇。特性による遠距離攻撃時の攻撃力低下が無効化され、攻撃するたびに自身の攻撃速度+13（最大8回まで重複可能）",
       "duration_type": "NONE",
       "is_ammo_skill": false,
       "levels": [
@@ -95080,8 +95080,8 @@
       "skill_type": "MANUAL",
       "sp_type": "INCREASE_WITH_TIME",
       "templates": [
-        "攻撃範囲が<@ba.vup>拡大</>し、攻撃力<@ba.vup>+{atk:0%}</>。通常攻撃が術攻撃になり、攻撃対象数+2。特性による遠距離攻撃時の攻撃力低下が無効化され、攻撃するたびに自身の攻撃速度<@ba.vup>+{attack_speed}</>（最大<@ba.vup>{max_stack_cnt}</>回まで）",
-        "攻撃範囲が<@ba.vup>拡大</>し、攻撃力<@ba.vup>+{atk:0%}</>。通常攻撃が術攻撃になり、攻撃対象数+2、第一素質の与ダメージが<@ba.vup>{talent_scale}</>倍まで上昇。特性による遠距離攻撃時の攻撃力低下が無効化され、攻撃するたびに自身の攻撃速度<@ba.vup>+{attack_speed}</>（最大<@ba.vup>{max_stack_cnt}</>回まで）"
+        "攻撃範囲が<@ba.vup>拡大</>し、攻撃力<@ba.vup>+{atk:0%}</>。通常攻撃が術攻撃になり、攻撃対象数+2。特性による遠距離攻撃時の攻撃力低下が無効化され、攻撃するたびに自身の攻撃速度<@ba.vup>+{attack_speed}</>（最大<@ba.vup>{max_stack_cnt}</>回まで重複可能）",
+        "攻撃範囲が<@ba.vup>拡大</>し、攻撃力<@ba.vup>+{atk:0%}</>。通常攻撃が術攻撃になり、攻撃対象数+2、第一素質の与ダメージが<@ba.vup>{talent_scale}</>倍まで上昇。特性による遠距離攻撃時の攻撃力低下が無効化され、攻撃するたびに自身の攻撃速度<@ba.vup>+{attack_speed}</>（最大<@ba.vup>{max_stack_cnt}</>回まで重複可能）"
       ]
     },
     "skchr_quartz_2": {
@@ -101965,7 +101965,7 @@
       "skill_type": "MANUAL",
       "sp_type": "INCREASE_WITH_TIME",
       "templates": [
-        "所持コスト+<@ba.vup>{cost}</>\n攻撃力<@ba.vup>+{atk:0%}</>"
+        "所持コスト<@ba.vup>+{cost}</>\n攻撃力<@ba.vup>+{atk:0%}</>"
       ]
     },
     "skchr_sddrag_2": {
@@ -115936,7 +115936,7 @@
       "skill_type": "MANUAL",
       "sp_type": "INCREASE_WITH_TIME",
       "templates": [
-        "所持コスト+<@ba.vup>{cost}</>\n周囲一定範囲内の敵全員に<@ba.vup>2回連続</>で攻撃力の<@ba.vup>{atk_scale:0%}</>の術ダメージを与え、<@ba.vup>{stun}</>秒間<$ba.stun>スタン</>させる"
+        "所持コスト<@ba.vup>+{cost}</>\n周囲一定範囲内の敵全員に<@ba.vup>2回連続</>で攻撃力の<@ba.vup>{atk_scale:0%}</>の術ダメージを与え、<@ba.vup>{stun}</>秒間<$ba.stun>スタン</>させる"
       ]
     },
     "skchr_thorn2_1": {
@@ -129495,7 +129495,7 @@
       "skill_type": "AUTO",
       "sp_type": "INCREASE_WHEN_ATTACK",
       "templates": [
-        "次の通常攻撃時、所持コスト+<@ba.vup>{cost}</>、対象に攻撃力の<@ba.vup>{atk_scale:0%}</>の物理ダメージを与える"
+        "次の通常攻撃時、所持コスト<@ba.vup>+{cost}</>、対象に攻撃力の<@ba.vup>{atk_scale:0%}</>の物理ダメージを与える"
       ]
     },
     "skchr_wintim_2": {
@@ -132755,7 +132755,7 @@
           "hp_recovery_per_sec": 70.0
         }
       ],
-      "description": "自然回復/自動発動 ⌚4.0秒\n▶0 ⚡4\n次の通常攻撃が周囲一定範囲内にいるのHPが最大値の50%以下の味方1人に4秒間迷彩と1秒ごとにHPが70回復の状態を付与する行動になる（すでに該当状態中の味方をスキル対象外にする）\n2回チャージ可能",
+      "description": "自然回復/自動発動 ⌚4.0秒\n▶0 ⚡4\n次の通常攻撃が周囲一定範囲内にいるHPが最大値の50%以下の味方1人に4秒間迷彩と1秒ごとにHPが70回復の状態を付与する行動になる（すでに該当状態中の味方をスキル対象外にする）\n2回チャージ可能",
       "duration_type": "NONE",
       "is_ammo_skill": false,
       "levels": [
@@ -132834,7 +132834,7 @@
       "skill_type": "AUTO",
       "sp_type": "INCREASE_WITH_TIME",
       "templates": [
-        "次の通常攻撃が周囲一定範囲内にいるのHPが最大値の50%以下の味方1人に<@ba.vup>{duration}</>秒間<$ba.camou>迷彩</>と1秒ごとにHPが<@ba.vup>{HP_RECOVERY_PER_SEC}</>回復の状態を付与する行動になる（すでに該当状態中の味方をスキル対象外にする）\n<@ba.rem>{cnt}回チャージ可能</>"
+        "次の通常攻撃が周囲一定範囲内にいるHPが最大値の50%以下の味方1人に<@ba.vup>{duration}</>秒間<$ba.camou>迷彩</>と1秒ごとにHPが<@ba.vup>{HP_RECOVERY_PER_SEC}</>回復の状態を付与する行動になる（すでに該当状態中の味方をスキル対象外にする）\n<@ba.rem>{cnt}回チャージ可能</>"
       ]
     },
     "skchr_zebra_2": {
@@ -147771,7 +147771,7 @@
           "duration": 10.0
         }
       ],
-      "description": "自然回復/自動発動\n▶0 ⚡10\n競技装置整備士によって整備されると、敵の進攻ルートを遮る競技用防壁を展開する",
+      "description": "自然回復/自動発動\n▶0 ⚡10\n競技装置整備士によって整備されると、敵の進行ルートを遮る競技用防壁を展開する",
       "duration_type": "NONE",
       "is_ammo_skill": false,
       "levels": [
@@ -147787,7 +147787,7 @@
       "skill_type": "AUTO",
       "sp_type": "INCREASE_WITH_TIME",
       "templates": [
-        "<@ba.vup>競技装置整備士</>によって整備されると、敵の進攻ルートを遮る<@ba.vup>競技用防壁</>を展開する"
+        "<@ba.vup>競技装置整備士</>によって整備されると、敵の進行ルートを遮る<@ba.vup>競技用防壁</>を展開する"
       ]
     },
     "sktok_muruinw": {
@@ -147799,7 +147799,7 @@
           "duration": 10.0
         }
       ],
-      "description": "自然回復/自動発動\n▶0 ⚡30\n競技装置整備士によって整備されると、遠距離ユニットを配置可能な高台マスになり、敵の進攻ルートを遮る",
+      "description": "自然回復/自動発動\n▶0 ⚡30\n競技装置整備士によって整備されると、遠距離ユニットを配置可能な高台マスになり、敵の進行ルートを遮る",
       "duration_type": "NONE",
       "is_ammo_skill": false,
       "levels": [
@@ -147815,7 +147815,7 @@
       "skill_type": "AUTO",
       "sp_type": "INCREASE_WITH_TIME",
       "templates": [
-        "<@ba.vup>競技装置整備士</>によって整備されると、遠距離ユニットを配置可能な高台マスになり、敵の進攻ルートを遮る"
+        "<@ba.vup>競技装置整備士</>によって整備されると、遠距離ユニットを配置可能な高台マスになり、敵の進行ルートを遮る"
       ]
     },
     "sktok_muulas_1": {
@@ -148549,7 +148549,7 @@
       "skill_type": "PASSIVE",
       "sp_type": "8",
       "templates": [
-        "ナスティのスキル発動中、装置の素質による効果が「前方1マス内のオペレーターのブロック数<@ba.vup>+1</>、防御力<@ba.vup>+{talent@def:0%}」になるが、1秒ごとに装置のHPが最大値の2%減少"
+        "ナスティのスキル発動中、装置の素質による効果が「前方1マス内のオペレーターのブロック数<@ba.vup>+1</>、防御力<@ba.vup>+{talent@def:0%}</>」になるが、1秒ごとに装置のHPが最大値の2%減少"
       ]
     },
     "sktok_nearl2_3": {
@@ -150676,7 +150676,7 @@
           "template": 0
         }
       ],
-      "name": "彫鬼",
+      "name": "彫像器鬼",
       "skill_type": "MANUAL",
       "sp_type": "8",
       "templates": [
@@ -153906,7 +153906,7 @@
       "skill_type": "PASSIVE",
       "sp_type": "8",
       "templates": [
-        "配置すると爆発し、隣接4マス内の敵全員に<@ba.vup>{attack@damage}</>の術ダメージを与え、範囲内の敵1体につき調査熟練度+<@ba.vup>{attack@exp}</>"
+        "配置すると爆発し、隣接4マス内の敵全員に<@ba.vup>{attack@damage}</>の術ダメージを与え、範囲内の敵1体につき調査熟練度<@ba.vup>+{attack@exp}</>"
       ]
     },
     "sktok_toolore": {
@@ -153934,7 +153934,7 @@
       "skill_type": "AUTO",
       "sp_type": "INCREASE_WITH_TIME",
       "templates": [
-        "周囲にいる敵1体につき、調査熟練度+<@ba.vup>{exp}</>（各敵ごとに1回まで発動）"
+        "周囲にいる敵1体につき、調査熟練度<@ba.vup>+{exp}</>（各敵ごとに1回まで発動）"
       ]
     },
     "sktok_tower": {
@@ -154294,7 +154294,7 @@
       "skill_type": "AUTO",
       "sp_type": "INCREASE_WITH_TIME",
       "templates": [
-        "配置後、前方の地面マスにいるオペレーターのブロック数+<@ba.vup>{attack@block_cnt}</>（この効果は「ビッグスイートスマイル」の突撃を受けると無効化される）"
+        "配置後、前方の地面マスにいるオペレーターのブロック数<@ba.vup>+{attack@block_cnt}</>（この効果は「ビッグスイートスマイル」の突撃を受けると無効化される）"
       ]
     },
     "sktok_vgctrl": {
@@ -156374,7 +156374,7 @@
       "skill_type": "AUTO",
       "sp_type": "INCREASE_WITH_TIME",
       "templates": [
-        "攻撃範囲内にいるHPが一定割合以下の通常の獲物を1匹捕獲する",
+        "攻撃範囲内にいるHPが50%未満の通常の獲物を1匹捕獲する",
         "攻撃範囲内の通常の獲物を1匹捕獲"
       ]
     },
@@ -158371,7 +158371,7 @@
       "skill_type": "PASSIVE",
       "sp_type": "8",
       "templates": [
-        "<生産>系建築物\n<鉄鉱石エネルギー変換装置>、<石鉄エネルギー変換装置>、<高出力エネルギー変換装置>の起動に使用可能\n<@ba.dgrey>配置後、建造スコア<@ba.delc>+{score}</>"
+        "<生産>系建築物\n<鉄鉱石エネルギー変換装置>、<石鉄エネルギー変換装置>、<高出力エネルギー変換装置>の起動に使用可能\n<@ba.dgrey>配置後、建造スコア<@ba.delc>+{score}</></>"
       ]
     },
     "sktok_xb2oltr": {
@@ -159277,7 +159277,7 @@
       "skill_type": "PASSIVE",
       "sp_type": "8",
       "templates": [
-        "<生産>系建築物\n<石材エネルギー変換装置>、<木石エネルギー変換装置>、<高出力エネルギー変換装置>の起動に使用可能\n<@ba.dgrey>配置後、建造スコア<@ba.delc>+{score}</>"
+        "<生産>系建築物\n<石材エネルギー変換装置>、<木石エネルギー変換装置>、<高出力エネルギー変換装置>の起動に使用可能\n<@ba.dgrey>配置後、建造スコア<@ba.delc>+{score}</></>"
       ]
     },
     "sktok_xb2ostr": {
@@ -159535,7 +159535,7 @@
       "skill_type": "PASSIVE",
       "sp_type": "8",
       "templates": [
-        "<生産>系建築物\n<木材エネルギー変換装置>、<木石エネルギー変換装置>、<高出力エネルギー変換装置>の起動に使用可能\n<@ba.dgrey>配置後、建造スコア<@ba.delc>+{score}</>"
+        "<生産>系建築物\n<木材エネルギー変換装置>、<木石エネルギー変換装置>、<高出力エネルギー変換装置>の起動に使用可能\n<@ba.dgrey>配置後、建造スコア<@ba.delc>+{score}</></>"
       ]
     },
     "sktok_xb2ppt_1": {
@@ -161425,7 +161425,7 @@
           "respawn_time": 0.5
         }
       ],
-      "description": "自然回復/自動発動 ⌚20.0秒\n▶0 ⚡0\n20秒間、前方1マス内の味方ユニットのHPは1以下にならない、その後強制的に退場させ、再配置時間-50%",
+      "description": "自然回復/自動発動 ⌚20.0秒\n▶0 ⚡0\n20秒間、前方1マス内の味方ユニットのHPは1未満にならない、その後強制的に退場させ、再配置時間-50%",
       "duration_type": "NONE",
       "is_ammo_skill": false,
       "levels": [
@@ -161455,9 +161455,9 @@
       "skill_type": "AUTO",
       "sp_type": "INCREASE_WITH_TIME",
       "templates": [
-        "10秒間、前方1マス内の味方ユニットのHPは1以下にならない、その後強制的に退場させ、再配置時間+100%",
-        "15秒間、前方1マス内の味方ユニットのHPは1以下にならない、その後強制的に退場させる",
-        "20秒間、前方1マス内の味方ユニットのHPは1以下にならない、その後強制的に退場させ、再配置時間-50%"
+        "10秒間、前方1マス内の味方ユニットのHPは1未満にならない、その後強制的に退場させ、再配置時間+100%",
+        "15秒間、前方1マス内の味方ユニットのHPは1未満にならない、その後強制的に退場させる",
+        "20秒間、前方1マス内の味方ユニットのHPは1未満にならない、その後強制的に退場させ、再配置時間-50%"
       ]
     },
     "sktok_xbf1g": {
