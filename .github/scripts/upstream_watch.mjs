@@ -1,6 +1,9 @@
 // Seed の取得先（上流のゲームデータのリポジトリ）が、ゲームの更新に追いついているかを見る。
 // ゲーム側の resVersion（リソースの版。先頭が更新の日時）から STALE_DAYS 日たっても、
-// 上流の gamedata/excel に それより新しい commit が無ければ、メンテが止まった恐れとして失敗する。
+// 上流のその版（jp/、zh_CN/）に それより新しい commit が無ければ、メンテが止まった恐れとして失敗する。
+// 見るのは版のフォルダ全体で、gamedata/excel だけではない。excel が変わらない更新（lua や
+// battle だけの更新）もあり、上流がその版に追いついても excel には commit が付かないため
+// （2026-12-16 の大陸版の更新がそうで、excel だけを見ていて誤って失敗した）。
 // 上流の data_version.txt には resVersion が載らないので、版の番号ではなく日時で比べる。
 // 前回の値を残さずに判定できるので、状態のファイルも commit も要らない。
 //
@@ -17,13 +20,13 @@ const TARGETS = [
     name: "日本版",
     versionUrl: "https://ark-jp-static-online.yo-star.com/assetbundle/official/Android/version",
     repo: "ArknightsAssets/ArknightsGamedata",
-    path: "jp/gamedata/excel",
+    path: "jp",
   },
   {
     name: "大陸版",
     versionUrl: "https://ak-conf.hypergryph.com/config/prod/official/Android/version",
     repo: "Kengxxiao/ArknightsGameData",
-    path: "zh_CN/gamedata/excel",
+    path: "zh_CN",
   },
 ];
 
