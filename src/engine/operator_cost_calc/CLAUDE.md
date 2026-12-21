@@ -13,5 +13,3 @@
 - **直近実装の判定**（`AllOperatorsInfo::is_recent`）: CN 限定、または JP に初めて現れてから
   `RECENT_DAYS`（180日）以内。期限は参照のたびに JST の今日で決まるので、手で外す作業は無い。
   初登場日の記録は `src/engine/external_source/CLAUDE.md` の「JP 初登場日」。
-- スキルの説明文（`SkillData::get_description`）は用意済みだが、特化コストの embed にはまだ出していない。
-  出すなら `bot/commands/operator_cost_calc/operatormastercost.rs` から呼ぶ。
