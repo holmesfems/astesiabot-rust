@@ -20,7 +20,7 @@ bot にも api にも依存しない。fetch 失敗の扱いと Seed の運用�
 一覧は `mod.rs` の `SEED_JOBS`。情報源ごとに1ファイル（または1フォルダ）で、Seed は `data/seed/` の同じ名前の `.json`。
 
 - penguin-stats の matrix は CN 固定で取る。ステージごとの集計は risei_calculator_engine 側でする。
-- `jp_first_seen`・`enemy_data`・`mainland_only` は Source ではない（下記）。
+- `jp_first_seen`・`enemy_data`・`stage_enemies`・`mainland_only` は Source ではない（下記）。
 
 `data/seed/operator_names.json` は統合前の古い Seed。regen_seeds では更新しないが、
 名前解決が壊れていないかのゴールデン参照として意図的に残している。
@@ -100,6 +100,19 @@ bot にも api にも依存しない。fetch 失敗の扱いと Seed の運用�
 - JP は id → レベルの配列、CN は `{"enemies": [{"Key", "Value"}]}` と形が違う。JP に無い敵だけ CN から取る（名前は中国語のまま）。
 - JP の図鑑は、中身が無い `abilityList` / `linkEnemies` が `[]` でなく `{}` になる。
 - 図鑑の評価（SS〜E）の範囲は図鑑の `levelInfoList`（min 以上 max 未満、max=-1 は上限なし）。攻撃速度の範囲は攻撃間隔（秒）。
+
+## ステージに出る敵（stage_enemies.rs）
+
+- **Seed だけで持つ**。元はステージごとの JSON で JP/CN 合わせて数千個・数百MB あるので、HTTP で1つずつ取らず、
+  `git` の部分取得（`--filter=blob:none` ＋ sparse-checkout）で相手のリポジトリのステージのフォルダだけ取る。regen_seeds を回す所には `git` が要る。
+- 対象は stage_table に載るステージ全部（統合戦略は stage_table に無いので入らない）。JP のステージで JP にファイルが無ければ
+  CN のファイルで補い、`StageLevel.server` に残す。日本版に未実装のステージは CN だけを見る。
+- 強襲・六つ星は通常と同じファイルを使い、rune の `difficultyMask` で分かれる。低難度（easy_）も専用のファイルが無ければ
+  通常のファイルの EASY の rune を使う。
+- 値の形が揃っていない: 空の配列が `{}`、blackboard が `{名前: 値}`、CN の列挙値（`difficultyMask`・`actionType`・`levelType`）が数。
+  どれも受ける。知らない難度・マスクは黙って落とさず fetch 失敗にする。
+- 補正の計算は `engine/enemy_search/stages.rs`。`ebuff_weight` は名前と違って重量への加算、`enemy_attribute_mul` と
+  `ebuff_attribute` は重なれば全部掛け合わせる（5-10 強襲のメフィストの HP で実測済み。テストが値を固定している）。
 
 ## 大陸版にだけあるもの（mainland_only.rs）
 

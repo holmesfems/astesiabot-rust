@@ -37,7 +37,7 @@ pub(crate) const TOOL_GUIDE: &str = "- アークナイツの効率・素材・�
 - 間違った引数には {error, did_you_mean?, usage?} が返る。did_you_mean の候補で呼び直す。
 - 効率・ドロップ率などの比率は 1.0 = 100%。理性価値は penguin-stats のドロップデータから120分ごとに再計算され、updated_at（UTC）が計算時刻。数値を引用するときはこの日時も添える。
 - server=global は日本版（グローバル版）基準、mainland は大陸版基準（新ステージ・新素材込み）。
-- 敵の数値は基本値で、ステージごとのレベル・上書き・強襲や契約の倍率は入らない（応答の note）。";
+- enemy_find / enemy_search / enemy_detail の数値は敵の基本値で、ステージごとの補正は入らない。ステージでの値（強襲の倍率込み）と数は enemy_stage、敵が出るステージの逆引きは enemy_stages で調べる（入らないものは応答の note）。";
 
 /// MCP の instructions。
 pub(crate) fn mcp_instructions() -> String {

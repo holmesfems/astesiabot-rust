@@ -66,7 +66,7 @@ fn band(grade: &str, min: f64, max: Option<f64>) -> GradeBand {
 }
 
 /// a: HP1000/防御100（Lv1 は HP3000・精鋭）、b: HP2000/防御500・スタン無効、c: 図鑑に載らない。
-fn search() -> EnemySearch {
+pub(super) fn search() -> EnemySearch {
     let data = Box::leak(Box::new(EnemyData {
         grade_bands: vec![band("A", 1000.0, None), band("B", 0.0, Some(1000.0))],
         enemies: vec![

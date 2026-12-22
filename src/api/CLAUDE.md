@@ -49,7 +49,9 @@
 - `enemies/` … `GET /api/enemies/*`（敵のステータスの検索・逆引き。認証なし公開）。データは埋め込みの Seed で
   状態を持たないが、ツールにする API 群なので `GROUPS` から run_api に載る（serve_web には無い）。
   エラーの形・未知の引数を400にするのは risei と同じで、共通部品は `rest_common.rs`。
-  数値は基本値でステージの補正は入らないので、応答には毎回 `note` でそう書く。
+  敵だけを引くもの（find・search・詳細）の数値は基本値でステージの補正は入らないので、応答には毎回 `note` でそう書く。
+  `/stage`（ステージ → 出る敵）と `/stages`（敵・値の範囲 → ステージ）は補正を入れた値を返し、計算に入れない補正は
+  `other_effects` に生の値で出す。1件が大きいので既定の件数を小さくし、素質と図鑑の評価は `detail=true` のときだけ付ける。
 - `operators/` … `GET /api/operators/profile`（オペレーターの性能まとめ。認証なし公開）。名前は
   `engine/operator_name` で照合し、候補が複数なら400で `candidates`、無ければ404で `did_you_mean`。
   応答が大きくなりやすいので `include`・`skill`・`skill_levels`・`module`・`module_levels` で絞れる。

@@ -32,10 +32,13 @@ fn every_stat_has_min_and_max_params() {
     for stat in Stat::ALL {
         for suffix in ["_min", "_max"] {
             let name = format!("{}{suffix}", stat.key());
-            assert!(
-                SEARCH.params.iter().any(|p| p.name == name),
-                "{name} が SEARCH の引数に無い"
-            );
+            for endpoint in [&SEARCH, &STAGES] {
+                assert!(
+                    endpoint.params.iter().any(|p| p.name == name),
+                    "{name} が {} の引数に無い",
+                    endpoint.path
+                );
+            }
         }
     }
 }
@@ -132,6 +135,105 @@ async fn search_rejects_bad_input_with_hints() {
         assert_eq!(status, StatusCode::BAD_REQUEST, "{query}: {body}");
         assert!(body.get(hint).is_some(), "{query}: {body}");
     }
+}
+
+#[tokio::test]
+async fn stage_returns_values_in_each_difficulty() {
+    let (status, body) = get("/api/enemies/stage?stage=5-10").await;
+    assert_eq!(status, StatusCode::OK, "{body}");
+    let hp: Vec<(&str, i64)> = body["stages"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|s| {
+            let mephisto = s["enemies"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .find(|e| e["id"] == "enemy_1507_mephi")
+                .unwrap();
+            (
+                s["difficulty"].as_str().unwrap(),
+                mephisto["stats"]["max_hp"].as_i64().unwrap(),
+            )
+        })
+        .collect();
+    assert_eq!(hp, vec![("normal", 28_000), ("challenge", 126_000)]);
+}
+
+#[tokio::test]
+async fn stage_detail_adds_talents_and_grades() {
+    let first = |body: &Value| body["stages"][0]["enemies"][0].clone();
+    let (_, body) = get("/api/enemies/stage?stage=5-10").await;
+    assert!(first(&body).get("talents").is_none() && first(&body).get("grades").is_none());
+    let (_, body) = get("/api/enemies/stage?stage=5-10&detail=true").await;
+    assert!(first(&body)["talents"].is_array() && first(&body)["grades"].is_object());
+}
+
+#[tokio::test]
+async fn stage_not_found_tells_why() {
+    let (status, body) = get("/api/enemies/stage?stage=5-1O").await;
+    assert_eq!(status, StatusCode::NOT_FOUND);
+    assert!(
+        !body["did_you_mean"].as_array().unwrap().is_empty(),
+        "{body}"
+    );
+    let (status, body) = get("/api/enemies/stage?stage=5-10&difficulty=six_star").await;
+    assert_eq!(status, StatusCode::NOT_FOUND);
+    assert!(body["hint"].is_string(), "{body}");
+}
+
+#[tokio::test]
+async fn stages_finds_where_an_enemy_appears() {
+    let (status, body) = get(&format!(
+        "/api/enemies/stages?{}",
+        encode("name=enemy_1507_mephi&hp_min=100000&stage_type=main")
+    ))
+    .await;
+    assert_eq!(status, StatusCode::OK, "{body}");
+    let hits = body["hits"].as_array().unwrap();
+    assert!(hits.iter().any(|h| h["stage"]["id"] == "main_05-10#f#"));
+    for h in hits {
+        assert_eq!(h["enemy"]["id"], "enemy_1507_mephi");
+        assert_eq!(h["stage"]["stage_type"], "MAIN");
+        assert!(h["enemy"]["stats"]["max_hp"].as_i64().unwrap() >= 100_000);
+    }
+}
+
+#[tokio::test]
+async fn stage_queries_reject_bad_input_with_the_right_usage() {
+    for (query, path, hint) in [
+        ("stage", "/api/enemies/stage", "usage"),
+        ("stage?stage=5-10&limit=21", "/api/enemies/stage", "usage"),
+        (
+            "stage?stage=5-10&difficulty=chalenge",
+            "/api/enemies/stage",
+            "did_you_mean",
+        ),
+        ("stages", "/api/enemies/stages", "usage"),
+        (
+            "stages?difficulty=normal&sort=hp",
+            "/api/enemies/stages",
+            "usage",
+        ),
+        ("stages?hp_min=x", "/api/enemies/stages", "usage"),
+        (
+            "stages?hp_min=1&stage_type=mian",
+            "/api/enemies/stages",
+            "did_you_mean",
+        ),
+    ] {
+        let (status, body) = get(&format!("/api/enemies/{query}")).await;
+        assert_eq!(status, StatusCode::BAD_REQUEST, "{query}: {body}");
+        assert!(body.get(hint).is_some(), "{query}: {body}");
+        assert_eq!(body["usage"]["path"], path, "{query}: {body}");
+    }
+    let (status, _) = get(&format!(
+        "/api/enemies/stages?{}",
+        encode("name=存在しない敵xyz")
+    ))
+    .await;
+    assert_eq!(status, StatusCode::NOT_FOUND);
 }
 
 #[tokio::test]

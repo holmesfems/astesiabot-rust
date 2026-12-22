@@ -1,9 +1,12 @@
 //! 敵のステータスの検索（名前・数値の範囲・条件）。計算だけで、整形は呼び出し側に置く。
 //!
-//! 数値はどれも敵の基本値（ゲームデータの enemy_database）で、ステージごとの補正
-//! （ステージ側の上書き・強襲・契約）は入っていない。
+//! ここの数値は敵の基本値（ゲームデータの enemy_database）。ステージごとの補正
+//! （ステージ側の上書き・強襲）を入れた値は [`stages`]。
 
 pub mod dto;
+pub mod stages;
+#[cfg(test)]
+mod stages_tests;
 #[cfg(test)]
 mod tests;
 
@@ -136,6 +139,19 @@ pub struct EnemyFilter {
     pub limit: Option<usize>,
 }
 
+impl EnemyFilter {
+    /// 敵を絞る条件が1つでもあるか（並べ替え・件数・サーバー・図鑑に載らない敵を含めるかは数えない）。
+    pub fn has_condition(&self) -> bool {
+        !self.ranges.is_empty()
+            || self.level_type.is_some()
+            || self.apply_way.is_some()
+            || self.motion.is_some()
+            || !self.affected_by.is_empty()
+            || !self.immune_to.is_empty()
+            || self.text.is_some()
+    }
+}
+
 pub struct EnemySearch {
     data: &'static EnemyData,
     by_id: HashMap<&'static str, &'static Enemy>,
@@ -176,6 +192,13 @@ impl EnemySearch {
     /// 名前・id・図鑑番号で探す。完全一致があればそれだけ、無ければ部分一致（図鑑に載る敵が先、
     /// 次に名前の短い順）。ひらがな/カタカナ・全角/半角・大文字/小文字・空白の違いは無視する。
     pub fn find_by_name(&self, query: &str) -> Vec<EnemyView> {
+        self.matching(query)
+            .into_iter()
+            .map(|e| self.view(e))
+            .collect()
+    }
+
+    fn matching(&self, query: &str) -> Vec<&'static Enemy> {
         let q = normalize(query);
         if q.is_empty() {
             return Vec::new();
@@ -187,7 +210,7 @@ impl EnemySearch {
                 .map(|s| normalize(s))
                 .collect::<Vec<_>>()
         };
-        let exact: Vec<&Enemy> = self
+        let exact: Vec<&'static Enemy> = self
             .data
             .enemies
             .iter()
@@ -203,7 +226,7 @@ impl EnemySearch {
             exact
         };
         found.sort_by_key(|e| (!e.in_handbook, e.name.chars().count(), e.id.as_str()));
-        found.into_iter().map(|e| self.view(e)).collect()
+        found
     }
 
     pub fn search(&self, filter: &EnemyFilter) -> SearchResult {
@@ -214,14 +237,7 @@ impl EnemySearch {
             .iter()
             .filter(|e| filter.include_hidden || e.in_handbook)
             .filter(|e| filter.server.is_none_or(|s| e.server == s))
-            .filter(|e| {
-                text.as_ref().is_none_or(|t| {
-                    std::iter::once(&e.name)
-                        .chain(&e.abilities)
-                        .chain(std::iter::once(&e.description))
-                        .any(|s| normalize(s).contains(t))
-                })
-            })
+            .filter(|e| text_matches(e, text.as_deref()))
             .flat_map(|e| e.levels.iter().map(move |l| (e, l)))
             .filter(|(_, l)| level_matches(l, filter))
             .collect();
@@ -288,6 +304,16 @@ impl EnemySearch {
             talents: l.talents.clone(),
         }
     }
+}
+
+/// 名前・図鑑の「ステータス」欄・説明のどれかに語（正規化済み）を含むか。
+fn text_matches(e: &Enemy, text: Option<&str>) -> bool {
+    text.is_none_or(|t| {
+        std::iter::once(&e.name)
+            .chain(&e.abilities)
+            .chain(std::iter::once(&e.description))
+            .any(|s| normalize(s).contains(t))
+    })
 }
 
 fn level_matches(l: &EnemyLevel, f: &EnemyFilter) -> bool {
