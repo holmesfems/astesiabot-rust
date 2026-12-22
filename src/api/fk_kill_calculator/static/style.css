@@ -64,6 +64,23 @@ input:focus,select:focus{outline:2px solid var(--accent);outline-offset:1px}
 details{margin-top:10px}
 summary{cursor:pointer;color:var(--faint);font-size:12px}
 
+/* ---- ステージから敵を選ぶ ---- */
+#stage-picker{margin-bottom:10px}
+.pick-list{list-style:none;margin:6px 0 0;padding:0;border:1px solid var(--card-border);border-radius:6px;overflow:hidden}
+.pick-list li+li{border-top:1px solid var(--card-border)}
+.pick-item{
+  display:flex;justify-content:space-between;align-items:baseline;gap:8px;width:100%;padding:7px 8px;
+  border:0;background:transparent;color:var(--text);font:inherit;font-size:12.5px;text-align:left;cursor:pointer;
+}
+.pick-item:hover{background:rgba(79,124,255,.14)}
+.pick-item:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+.pick-item span{min-width:0;overflow-wrap:anywhere}
+.pick-sub{font-size:11px;color:var(--faint)}
+.pick-item .pick-sub:last-child{flex-shrink:0;max-width:55%;text-align:right}
+.pick-tag{color:var(--gold)}
+.stage-name{margin:8px 0 0;font-size:12.5px}
+.stage-picked-name{margin:8px 0 0;font-size:12.5px}
+
 /* ---- オペレーター行 ---- */
 .row-card{
   border:1px solid var(--card-border);border-radius:8px;

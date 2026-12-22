@@ -2021,6 +2021,94 @@ async function runMixedSkillPartsScenario(browser, baseUrl) {
  * main
  * ========================================================================= */
 let serverProc = null;
+async function runStagePickerScenario(browser, baseUrl) {
+  const context = await browser.newContext({ permissions: ['clipboard-read', 'clipboard-write'] });
+  const page = await context.newPage();
+  const pageErrors = [];
+  const requests = [];
+  page.on('pageerror', (err) => pageErrors.push(String(err)));
+  page.on('request', (r) => requests.push(r.url()));
+  const enemyValues = async () => [await page.inputValue('#enemy-hp'), await page.inputValue('#enemy-def'), await page.inputValue('#enemy-res')].join('/');
+  const candidates = page.locator('[data-action="pick-stage"]');
+  const enemies = page.locator('[data-action="pick-enemy"]');
+  const picked = page.locator('#stage-picked');
+
+  try {
+    await page.setViewportSize({ width: 420, height: 900 });
+    await page.goto(baseUrl + '/FrameKillCalculator', { waitUntil: 'networkidle' });
+    ok('stage: list is not fetched before the field is touched', !requests.some((u) => u.includes('stages.json')));
+
+    // --- 検索 → Enter で先頭の候補 ---
+    await page.locator('#stage-query').pressSequentially('5-10');
+    await candidates.first().waitFor();
+    const first = await candidates.first().innerText();
+    ok('stage: exact code comes first with its difficulties', first.includes('5-10 長夜の黎明') && first.includes('通常 / 強襲'), first);
+    ok('stage: typing keeps the text', (await page.inputValue('#stage-query')) === '5-10');
+    await page.locator('#stage-query').press('Enter');
+    await enemies.first().waitFor();
+    ok('stage: picking a stage alone does not change the enemy', (await enemyValues()) === '0/0/0', await enemyValues());
+    ok('stage: bosses are listed first', (await enemies.first().innerText()).includes('ボス'));
+
+    // --- 敵を選ぶ → 難度を変える ---
+    await page.fill('#enemy-hp', '1');
+    await page.locator('#enemy-debuffs summary').click();
+    await page.fill('[data-role="enemy"][data-field="defFlat"]', '100');
+    await enemies.filter({ hasText: 'メフィスト' }).click();
+    ok('stage: picked enemy fills hp/def/res', (await enemyValues()) === '28000/200/60', await enemyValues());
+    ok('stage: debuffs are kept', (await page.inputValue('[data-role="enemy"][data-field="defFlat"]')) === '100');
+    ok('stage: list closes after picking', (await enemies.count()) === 0);
+    await page.locator('[data-action="stage-difficulty"]', { hasText: '強襲' }).click();
+    await picked.getByText('HP×1.5×3').waitFor();
+    ok('stage: changing difficulty keeps the enemy and swaps the values', (await enemyValues()) === '126000/500/60', await enemyValues());
+    ok('stage: verdict uses the picked hp', (await page.locator('#verdict-text').innerText()).includes('126,000'));
+
+    // --- 手で直す → 戻す ---
+    ok('stage: no edited badge right after picking', (await picked.locator('.badge-changed').count()) === 0);
+    await page.fill('#enemy-hp', '');
+    await page.locator('#enemy-hp').pressSequentially('100000');
+    ok('stage: editing shows the badge without breaking typing',
+      (await picked.locator('.badge-changed').count()) === 1 && (await page.inputValue('#enemy-hp')) === '100000');
+    await page.click('[data-action="reset-enemy"]');
+    ok('stage: reset restores the picked values', (await enemyValues()) === '126000/500/60' && (await picked.locator('.badge-changed').count()) === 0, await enemyValues());
+
+    // --- 共有 URL・再読み込み ---
+    await page.click('#share-url-btn');
+    const url = await page.evaluate(() => navigator.clipboard.readText());
+    const other = await context.newPage();
+    await other.goto(url, { waitUntil: 'networkidle' });
+    await other.locator('#stage-picked').getByText('メフィスト').waitFor();
+    ok('stage: shared url restores the enemy name and the difficulty',
+      (await other.locator('[data-action="stage-difficulty"][aria-pressed="true"]').innerText()) === '強襲');
+    await other.close();
+    await page.route('**/stage.json*', (r) => r.abort());
+    await page.waitForTimeout(500);
+    await page.reload({ waitUntil: 'networkidle' });
+    ok('stage: values survive even if the stage cannot be fetched', (await enemyValues()) === '126000/500/60', await enemyValues());
+    await page.unroute('**/stage.json*');
+
+    // --- 同じ番号・名前で中身の違うステージ、敵が多いステージ ---
+    await page.fill('#stage-query', 'TN-4 理念の戦');
+    await candidates.first().waitFor();
+    const same = await candidates.allInnerTexts();
+    ok('stage: same-named different stages show their ids', same.length > 1 && same.every((t) => t.includes('act1bossrush_')), same.join(' | '));
+    await page.fill('#stage-query', 'IG-S-4');
+    await candidates.first().click();
+    await enemies.first().waitFor();
+    ok('stage: long enemy list is cut to 10', (await enemies.count()) === 10);
+    await page.click('[data-action="show-all-enemies"]');
+    ok('stage: "もっと見る" shows the rest', (await enemies.count()) > 10, await enemies.count());
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+    ok('stage: no horizontal scroll at 420px', overflow <= 0, overflow);
+
+    // --- 選択を外しても値は残る ---
+    await page.click('[data-action="clear-stage"]');
+    ok('stage: clearing keeps the values', (await enemyValues()) === '126000/500/60' && (await picked.innerText()).trim() === '', await enemyValues());
+    ok('stage: no page errors', pageErrors.length === 0, pageErrors.join('\n'));
+  } finally {
+    await context.close();
+  }
+}
+
 let browser = null;
 let cleanedUp = false;
 function cleanup() {
@@ -2069,6 +2157,7 @@ try {
   await runDatalistPickScenario(browser, baseUrl);
   await runMixedSkillPartsScenario(browser, baseUrl);
   await runStoneBoardScenario(browser, baseUrl);
+  await runStagePickerScenario(browser, baseUrl);
 } catch (e) {
   fail++;
   console.log('FAIL  fatal -> ' + (e && e.stack ? e.stack : e));

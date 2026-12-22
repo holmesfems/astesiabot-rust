@@ -185,6 +185,13 @@ export {
   dropStaleRows,
 } from "./engine/sanitize.js";
 export {
+  searchStages,
+  stageLabel,
+  findStageEnemy,
+  isEnemyEdited,
+  describeModifiers,
+} from "./engine/stage_search.js";
+export {
   suggest,
   describeSuggestion,
 } from "./engine/suggest.js";

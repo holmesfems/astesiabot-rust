@@ -15,6 +15,11 @@ import {
   normalizeStones,
   resolveStoneBoardValues,
   dropStaleRows,
+  searchStages,
+  stageLabel,
+  findStageEnemy,
+  isEnemyEdited,
+  describeModifiers,
   suggest,
   describeSuggestion,
   findSingleTargetConflicts,
@@ -2590,6 +2595,46 @@ console.log("\n=== makeDefaultRowの既定値 ===\n");
   check("buffPct/buffFlat/ignoreDefは0、buffIds/stonesは空", r.buffPct === 0 && r.buffFlat === 0 && r.ignoreDef === 0 && r.buffIds.length === 0 && r.stones.length === 0, r);
 }
 
+
+console.log("\n=== ステージの検索と選んだ敵 ===\n");
+{
+  const s = (code, name, more = {}) => ({ code, name, variants: [], ...more });
+  const index = [
+    s("15-10", "途中一致"),
+    s("5-10", "大陸の章", { mainland: true }),
+    s("5-1", "短い番号"),
+    s("5-10", "長夜の黎明"),
+    s("AB-1", "5-10の記憶"),
+    s("5-100", "番号の頭"),
+  ];
+  const labels = (q, limit = 20) => searchStages(index, q, limit).items.map(stageLabel);
+  check(
+    "番号の一致 → 番号の頭 → 名前の頭 → 途中の一致 → 大陸版の順",
+    labels("5-10").join() === "5-10 長夜の黎明,5-100 番号の頭,AB-1 5-10の記憶,15-10 途中一致,5-10 大陸の章",
+    labels("5-10"),
+  );
+  check("全角・大文字小文字の違いを無視する", labels("ａｂ－１").join() === "AB-1 5-10の記憶", labels("ａｂ－１"));
+  check("空白で区切った語は全部含むものだけ", labels("5-10 黎明").join() === "5-10 長夜の黎明", labels("5-10 黎明"));
+  check("空の入力は0件", searchStages(index, "  ", 20).total === 0);
+  const cut = searchStages(index, "5-10", 2);
+  check("件数で切ってもtotalは切る前の数", cut.items.length === 2 && cut.total === 5, cut);
+  check("番号の無いステージは名前だけ", stageLabel(s("", "炎国")) === "炎国");
+
+  const picked = { id: "a", hp: 100, def: 20, res: 30 };
+  check("敵をidで引く", findStageEnemy({ enemies: [picked] }, "a") === picked && findStageEnemy({ enemies: [picked] }, "b") === null && findStageEnemy(null, "a") === null);
+  check("デバフ欄だけの違いは「変更あり」にしない", !isEnemyEdited({ hp: 100, def: 20, res: 30, defFlat: 5 }, picked));
+  check("HP・防御・術耐性のどれかが違えば「変更あり」", ["hp", "def", "res"].every((k) => isEnemyEdited({ ...picked, [k]: 1 }, picked)));
+
+  const m = (stat, op, value) => ({ stat, op, value });
+  const text = describeModifiers([m("def", "add", 50), m("magic_resistance", "add", -10), m("def", "mul", 2.5), m("max_hp", "mul", 1.5), m("max_hp", "mul", 3)]);
+  check("補正の内訳は計算した順に項目ごとにまとめる", text === "HP×1.5×3・防御+50×2.5・術耐性-10", text);
+  check("補正が無ければ空文字", describeModifiers([]) === "");
+
+  const clean = (enemySource) => dropStaleRows({ v: 1, enemy: {}, rows: [], enemySource }, { operators: [] }).state.enemySource;
+  const source = { stageId: "main_05-10", enemyId: "enemy_1507_mephi" };
+  check("元にした敵のidは残り、余計なキーは落ちる", JSON.stringify(clean({ ...source, x: 1 })) === JSON.stringify(source));
+  check("形の違う・無い・長すぎる元の敵はnull", [undefined, "x", { stageId: 1, enemyId: "e" }, { stageId: "s" }, { stageId: "s".repeat(101), enemyId: "e" }].every((v) => clean(v) === null));
+}
 
 console.log("\n=== engine.js が document を参照していないこと ===\n");
 {

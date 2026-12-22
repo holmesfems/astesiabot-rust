@@ -27,6 +27,16 @@ export const specialDescOpenIdx = new Set();
 export const autoOpenIdx = new Set();
 // 鼓舞ソースのⓘ内訳が展開されているソースid集合(specialDescOpenIdxと同じ考え方)。
 export const inspireDescOpenIds = new Set();
+// 「ステージから選ぶ」の画面だけの状態(保存・共有はしない。選んだ結果は state.enemySource)。
+export const stagePicker = {
+  index: null, // stages.json。欄を触るまで読まない
+  query: "",
+  candidatesOpen: false,
+  stage: null, // 選んだステージ(stage.json)
+  enemiesOpen: false,
+  showAll: false,
+  error: "",
+};
 let saveTimer = null;
 
 // ES モジュールの import は読み取り専用（値の変化は見える）なので、他のモジュールからの代入は setter を通す。
@@ -187,4 +197,20 @@ export function takeStateFromSharedUrl() {
 export async function fetchCatalog() {
   const res = await fetch("/FrameKillCalculator/catalog.json");
   return res.json();
+}
+
+/* ---------------- ステージの取得 ---------------- */
+
+async function fetchJson(url) {
+  const res = await fetch(url);
+  if (!res.ok) throw new Error(`${url}: ${res.status}`);
+  return res.json();
+}
+
+export function fetchStageIndex() {
+  return fetchJson("/FrameKillCalculator/stages.json");
+}
+
+export function fetchStage(id) {
+  return fetchJson(`/FrameKillCalculator/stage.json?id=${encodeURIComponent(id)}`);
 }
