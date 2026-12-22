@@ -15,6 +15,7 @@ pub mod operator_combat;
 pub mod operator_data;
 pub mod recruit_pool;
 pub mod skill_data;
+pub mod stage_enemies;
 pub mod zones;
 
 pub use cache::{BoxFuture, FetchError, Source};
@@ -236,6 +237,13 @@ pub const SEED_JOBS: &[SeedJob] = &[
         name: "enemy_data",
         path: enemy_data::SEED_PATH,
         update: enemy_data::update_seed,
+        seed_only: true,
+    },
+    // Source ではない（実行時はfetchしない）。ステージに出る敵と、ステージごとの補正。
+    SeedJob {
+        name: "stage_enemies",
+        path: stage_enemies::SEED_PATH,
+        update: stage_enemies::update_seed,
         seed_only: true,
     },
 ];

@@ -127,12 +127,116 @@ pub struct EnemyStats {
     pub life_point_reduce: i64,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Blackboard {
     pub key: String,
     pub value: f64,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub value_str: Option<String>,
+}
+
+/// 敵の値の上書き（ステージのデータが敵ごとに持つ）。None の項目は元の値のまま。
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct EnemyOverride {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub name: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub level_type: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub apply_way: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub motion: Option<String>,
+    /// 数値の上書き。キーは [`EnemyStats`] の項目名。
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    pub stats: BTreeMap<String, f64>,
+    /// 状態異常が効かないか（true）効くか（false）。
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    pub immunities: BTreeMap<String, bool>,
+    /// 素質。あれば丸ごと置き換わる。
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub talents: Option<Vec<Blackboard>>,
+}
+
+impl EnemyOverride {
+    pub fn is_empty(&self) -> bool {
+        *self == Self::default()
+    }
+}
+
+impl EnemyStats {
+    /// 項目名で値を読む。知らない名前は None。
+    pub fn get(&self, key: &str) -> Option<f64> {
+        Some(match key {
+            "max_hp" => self.max_hp as f64,
+            "atk" => self.atk as f64,
+            "def" => self.def as f64,
+            "magic_resistance" => self.magic_resistance,
+            "ep_damage_resistance" => self.ep_damage_resistance,
+            "ep_resistance" => self.ep_resistance,
+            "move_speed" => self.move_speed,
+            "attack_speed" => self.attack_speed,
+            "base_attack_time" => self.base_attack_time,
+            "mass_level" => self.mass_level as f64,
+            "range_radius" => self.range_radius,
+            "hp_recovery_per_sec" => self.hp_recovery_per_sec,
+            "life_point_reduce" => self.life_point_reduce as f64,
+            _ => return None,
+        })
+    }
+
+    /// 項目名で値を入れる。整数の項目は四捨五入する。知らない名前なら何もせず false。
+    pub fn set(&mut self, key: &str, value: f64) -> bool {
+        let int = value.round() as i64;
+        match key {
+            "max_hp" => self.max_hp = int,
+            "atk" => self.atk = int,
+            "def" => self.def = int,
+            "magic_resistance" => self.magic_resistance = value,
+            "ep_damage_resistance" => self.ep_damage_resistance = value,
+            "ep_resistance" => self.ep_resistance = value,
+            "move_speed" => self.move_speed = value,
+            "attack_speed" => self.attack_speed = value,
+            "base_attack_time" => self.base_attack_time = value,
+            "mass_level" => self.mass_level = int,
+            "range_radius" => self.range_radius = value,
+            "hp_recovery_per_sec" => self.hp_recovery_per_sec = value,
+            "life_point_reduce" => self.life_point_reduce = int,
+            _ => return false,
+        }
+        true
+    }
+}
+
+impl EnemyLevel {
+    /// 上書きを重ねた値を返す。
+    pub fn with_override(&self, over: &EnemyOverride) -> Self {
+        let mut level = self.clone();
+        for (slot, value) in [
+            (&mut level.level_type, &over.level_type),
+            (&mut level.apply_way, &over.apply_way),
+            (&mut level.motion, &over.motion),
+        ] {
+            if let Some(value) = value {
+                slot.clone_from(value);
+            }
+        }
+        for (key, value) in &over.stats {
+            level.stats.set(key, *value);
+        }
+        level
+            .immunities
+            .retain(|key| over.immunities.get(key) != Some(&false));
+        for (key, _) in over.immunities.iter().filter(|(_, immune)| **immune) {
+            if !level.immunities.contains(key) {
+                level.immunities.push(key.clone());
+            }
+        }
+        if let Some(talents) = &over.talents {
+            level.talents.clone_from(talents);
+        }
+        level
+    }
 }
 
 impl EnemyData {
@@ -171,6 +275,10 @@ impl<T> Default for Field<T> {
 }
 
 impl<T: Clone> Field<T> {
+    fn defined(&self) -> Option<T> {
+        self.m_value.clone().filter(|_| self.m_defined)
+    }
+
     fn over(&self, base: &Field<T>) -> Option<T> {
         if self.m_defined {
             self.m_value.clone()
@@ -187,29 +295,33 @@ struct RawLevel {
     enemy_data: RawEnemyData,
 }
 
+/// 敵1体分の生データ。ステージのファイルの `overwrittenData` も同じ形で、`m_defined` の項目だけが効く。
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
-struct RawEnemyData {
+pub(super) struct RawEnemyData {
+    #[serde(default)]
+    prefab_key: Field<String>,
     #[serde(default)]
     name: Field<String>,
     #[serde(default)]
     description: Field<String>,
+    #[serde(default)]
     attributes: RawAttributes,
     #[serde(default)]
     apply_way: Field<String>,
     #[serde(default)]
     motion: Field<String>,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "level_type_field")]
     level_type: Field<String>,
     #[serde(default)]
     range_radius: Field<f64>,
     #[serde(default)]
     life_point_reduce: Field<f64>,
     #[serde(default)]
-    talent_blackboard: Option<Vec<RawBlackboard>>,
+    talent_blackboard: Option<RawValues>,
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, Default)]
 #[serde(rename_all = "camelCase")]
 struct RawAttributes {
     #[serde(default)]
@@ -250,18 +362,158 @@ struct RawAttributes {
     feared_immune: Field<bool>,
     #[serde(default)]
     palsy_immune: Field<bool>,
-    #[serde(default)]
+    /// 古いステージのデータでは項目ごと null。
+    #[serde(default, deserialize_with = "null_as_default")]
     attract_immune: Field<bool>,
 }
 
 #[derive(Deserialize, Clone)]
 #[serde(rename_all = "camelCase")]
-struct RawBlackboard {
-    key: String,
+pub(super) struct RawBlackboard {
+    pub(super) key: String,
     #[serde(default)]
-    value: f64,
+    pub(super) value: f64,
     #[serde(default)]
-    value_str: Option<String>,
+    pub(super) value_str: Option<String>,
+}
+
+impl From<&RawBlackboard> for Blackboard {
+    fn from(raw: &RawBlackboard) -> Self {
+        Self {
+            key: raw.key.clone(),
+            value: raw.value,
+            value_str: raw.value_str.clone(),
+        }
+    }
+}
+
+/// 名前つきの値の一覧。`{key, value}` の配列のほか、`{名前: 値}` の形のファイルがある
+/// （中身の無い配列が `{}` になるのも同じ形として読める）。
+#[derive(Deserialize)]
+#[serde(untagged)]
+pub(super) enum RawValues {
+    List(Vec<RawBlackboard>),
+    Map(BTreeMap<String, serde_json::Value>),
+}
+
+impl RawValues {
+    pub(super) fn to_blackboard(&self) -> Vec<Blackboard> {
+        match self {
+            Self::List(list) => list.iter().map(Blackboard::from).collect(),
+            Self::Map(map) => map
+                .iter()
+                .map(|(key, value)| Blackboard {
+                    key: key.clone(),
+                    value: value.as_f64().unwrap_or(0.0),
+                    value_str: value.as_str().map(str::to_string),
+                })
+                .collect(),
+        }
+    }
+}
+
+/// JP のデータは中身の無い配列が `{}` になる。null も空とみなす。
+pub(super) fn list_or_empty<'de, D, T>(deserializer: D) -> Result<Vec<T>, D::Error>
+where
+    D: serde::Deserializer<'de>,
+    T: serde::de::DeserializeOwned,
+{
+    match serde_json::Value::deserialize(deserializer)? {
+        serde_json::Value::Null => Ok(Vec::new()),
+        serde_json::Value::Object(map) if map.is_empty() => Ok(Vec::new()),
+        value => serde_json::from_value(value).map_err(serde::de::Error::custom),
+    }
+}
+
+fn null_as_default<'de, D, T>(deserializer: D) -> Result<T, D::Error>
+where
+    D: serde::Deserializer<'de>,
+    T: Deserialize<'de> + Default,
+{
+    Ok(Option::deserialize(deserializer)?.unwrap_or_default())
+}
+
+/// CN には、levelType が名前でなく数で入っているファイルがある。
+fn level_type_field<'de, D>(deserializer: D) -> Result<Field<String>, D::Error>
+where
+    D: serde::Deserializer<'de>,
+{
+    let raw = Field::<serde_json::Value>::deserialize(deserializer)?;
+    let m_value = match raw.m_value {
+        None | Some(serde_json::Value::Null) => None,
+        Some(serde_json::Value::String(name)) => Some(name),
+        Some(value) => Some(
+            match value.as_u64() {
+                Some(0) => "NORMAL",
+                Some(1) => "ELITE",
+                Some(2) => "BOSS",
+                _ => {
+                    return Err(serde::de::Error::custom(format!(
+                        "知らない levelType です: {value}"
+                    )))
+                }
+            }
+            .to_string(),
+        ),
+    };
+    Ok(Field {
+        m_defined: raw.m_defined,
+        m_value,
+    })
+}
+
+impl RawEnemyData {
+    /// ステージが元にする敵の id（データベースに無い敵が、どの敵を元にしているか）。
+    pub(super) fn prefab_key(&self) -> Option<&str> {
+        self.prefab_key.m_value.as_deref()
+    }
+
+    /// `m_defined` の項目だけを取り出す。
+    pub(super) fn to_override(&self) -> EnemyOverride {
+        let a = &self.attributes;
+        EnemyOverride {
+            name: self.name.defined(),
+            level_type: self.level_type.defined(),
+            apply_way: self.apply_way.defined(),
+            motion: self.motion.defined(),
+            stats: [
+                ("max_hp", &a.max_hp),
+                ("atk", &a.atk),
+                ("def", &a.def),
+                ("magic_resistance", &a.magic_resistance),
+                ("ep_damage_resistance", &a.ep_damage_resistance),
+                ("ep_resistance", &a.ep_resistance),
+                ("move_speed", &a.move_speed),
+                ("attack_speed", &a.attack_speed),
+                ("base_attack_time", &a.base_attack_time),
+                ("mass_level", &a.mass_level),
+                ("range_radius", &self.range_radius),
+                ("hp_recovery_per_sec", &a.hp_recovery_per_sec),
+                ("life_point_reduce", &self.life_point_reduce),
+            ]
+            .into_iter()
+            .filter_map(|(key, field)| Some((key.to_string(), field.defined()?)))
+            .collect(),
+            immunities: [
+                ("stun", &a.stun_immune),
+                ("silence", &a.silence_immune),
+                ("sleep", &a.sleep_immune),
+                ("frozen", &a.frozen_immune),
+                ("levitate", &a.levitate_immune),
+                ("disarmedCombat", &a.disarmed_combat_immune),
+                ("feared", &a.feared_immune),
+                ("palsy", &a.palsy_immune),
+                ("attract", &a.attract_immune),
+            ]
+            .into_iter()
+            .filter_map(|(key, field)| Some((key.to_string(), field.defined()?)))
+            .collect(),
+            talents: self
+                .talent_blackboard
+                .as_ref()
+                .map(RawValues::to_blackboard),
+        }
+    }
 }
 
 /// JP の enemy_database は id → レベルの配列。
@@ -434,15 +686,7 @@ fn merge_level(base: &RawEnemyData, level: &RawLevel) -> EnemyLevel {
         .talent_blackboard
         .as_ref()
         .or(base.talent_blackboard.as_ref())
-        .map(|list| {
-            list.iter()
-                .map(|bb| Blackboard {
-                    key: bb.key.clone(),
-                    value: bb.value,
-                    value_str: bb.value_str.clone(),
-                })
-                .collect()
-        })
+        .map(RawValues::to_blackboard)
         .unwrap_or_default();
     EnemyLevel {
         level: level.level,
