@@ -79,7 +79,7 @@ python skills/tests/test_arknights_base_shift.py   # 配布するスキルのス
 - `src/bin/` の実行ファイル名に `update` / `install` / `setup` / `patch` 等を含めない。UAC のインストーラー
   検出に引っかかり管理者権限を求められる（os error 740）。
 - `data/` はカレントディレクトリ基準で読むので、プロジェクトルートで実行する。
-- 型エラーが出やすかった所: poise 0.6 / serenity の embed API、`event_handler` のクロージャ型と
+- 型を間違えやすい所: poise 0.6 / serenity の embed API、`event_handler` のクロージャ型と
   `FrameworkContext`、`fancy_regex` の `find` が `Result<Option<Match>>`。YAML は `serde-saphyr`（`serde_yaml` ではない）。
   バージョンが原因なら Cargo.toml を調整してよい。
 

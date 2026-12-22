@@ -53,7 +53,7 @@
 ## YouTube のお知らせ（youtube_notify.rs）
 
 - 10分ごとに YouTube Data API v3 の `playlistItems`（チャンネルID の `UC` を `UU` にしたアップロード一覧。
-  `YOUTUBE_API_KEY`）を読む。**RSS（`/feeds/videos.xml`）に戻さない**: Heroku（AWS）の IP からは
+  `YOUTUBE_API_KEY`）を読む。**RSS（`/feeds/videos.xml`）は使わない**: Heroku（AWS）の IP からは
   どのチャンネルでも404（`heroku run` で確認できる。動画ページ・チャンネルページは読める）。
 - API キーは URL に載るので、reqwest のエラーは `without_url()` してからログに出す。
 - ふつうの動画: 公開から24時間以内・ショート以外（`/shorts/<ID>` が200ならショート、303なら動画）・
