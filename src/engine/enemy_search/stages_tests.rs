@@ -1,4 +1,5 @@
 use super::dto::{ModifierOp, StageEnemyView, StageView};
+use super::stage_groups::stage_groups;
 use super::stages::{StageFilter, StageSearch};
 use super::tests::search;
 use super::{EnemyFilter, Stat};
@@ -268,4 +269,72 @@ fn every_stage_in_the_seed_resolves_its_enemies() {
             );
         }
     }
+}
+
+/// (id, 番号, 難度, 使うファイル) からステージの一覧を作る。ファイル l1 は敵 a が1体、l2 は2体。
+fn listed(entries: &[(&str, &str, &str, &str)]) -> StageSearch {
+    let stages: Vec<Value> = entries
+        .iter()
+        .map(|(id, code, difficulty, level)| {
+            json!({ "id": id, "code": code, "name": if code.is_empty() { "" } else { "試験" },
+                    "server": if id.starts_with("cn_") { "mainland" } else { "global" },
+                    "zone_id": "z", "stage_type": "MAIN", "difficulty": difficulty,
+                    "ap_cost": 6, "level": level })
+        })
+        .collect();
+    let level = |count: u32| {
+        json!({ "server": "global", "enemies": [{ "id": "a", "level": 0 }],
+                "spawns": [{ "enemy": "a", "count": count }] })
+    };
+    let data: StageEnemies = serde_json::from_value(
+        json!({ "stages": stages, "levels": { "l1": level(1), "l2": level(2) } }),
+    )
+    .unwrap();
+    StageSearch::new(Box::leak(Box::new(data)), Box::leak(Box::new(search())))
+}
+
+#[test]
+fn groups_join_difficulties_and_put_mainland_last() {
+    let s = listed(&[
+        ("cn_1", "9-9", "normal", "l1"),
+        ("tough_1", "1-1", "tough", "l2"),
+        ("easy_1", "1-1", "easy", "l1"),
+        ("main_1", "1-1", "normal", "l1"),
+        ("side#f#", "A-1", "challenge", "l1"),
+        ("side", "A-1", "normal", "l1"),
+        ("blank", "", "normal", "l1"),
+    ]);
+    let groups = stage_groups(&s);
+    let ids: Vec<Vec<&str>> = groups
+        .iter()
+        .map(|g| g.variants.iter().map(|(_, id)| id.as_str()).collect())
+        .collect();
+    assert_eq!(
+        ids,
+        [
+            vec!["main_1", "easy_1", "tough_1"],
+            vec!["side", "side#f#"],
+            vec!["cn_1"]
+        ]
+    );
+    assert!(groups.iter().all(|g| !g.ambiguous));
+}
+
+#[test]
+fn groups_drop_copies_and_mark_different_stages_with_the_same_label() {
+    let s = listed(&[
+        ("x", "1-1", "normal", "l1"),
+        ("copy", "1-1", "normal", "l1"),
+        ("y", "1-1", "normal", "l2"),
+        ("p", "2-2", "normal", "l1"),
+        ("p_copy", "2-2", "normal", "l1"),
+    ]);
+    let groups: Vec<(String, bool)> = stage_groups(&s)
+        .into_iter()
+        .map(|g| (g.variants[0].1.clone(), g.ambiguous))
+        .collect();
+    assert_eq!(
+        groups,
+        [("x".into(), true), ("y".into(), true), ("p".into(), false)]
+    );
 }

@@ -124,17 +124,31 @@ impl StageSearch {
         let views = found
             .into_iter()
             .take(limit)
-            .map(|stage| StageView {
-                stage: stage_ref(stage),
-                level_data: self.level(stage).server,
-                enemies: self
-                    .resolve(stage, |_| true)
-                    .into_iter()
-                    .map(|r| self.view(r, detail))
-                    .collect(),
-            })
+            .map(|stage| self.stage_view(stage, detail))
             .collect();
         (total, views)
+    }
+
+    pub fn stages(&self) -> impl Iterator<Item = &'static Stage> {
+        self.data.stages.iter()
+    }
+
+    /// id がちょうど一致するステージ。
+    pub fn view_by_id(&self, id: &str) -> Option<StageView> {
+        let stage = self.stages().find(|s| s.id == id)?;
+        Some(self.stage_view(stage, false))
+    }
+
+    fn stage_view(&self, stage: &Stage, detail: bool) -> StageView {
+        StageView {
+            stage: stage_ref(stage),
+            level_data: self.level(stage).server,
+            enemies: self
+                .resolve(stage, |_| true)
+                .into_iter()
+                .map(|r| self.view(r, detail))
+                .collect(),
+        }
     }
 
     /// 敵（`name` は名前・id・図鑑番号）と補正後の値から、出るステージを逆引きする。
