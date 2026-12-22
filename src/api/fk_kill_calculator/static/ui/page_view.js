@@ -24,6 +24,7 @@ import {
   renderModuleUnusableHint,
   renderRowExpanded,
 } from "./row_view.js";
+import { renderStagePicked, renderStagePicker } from "./stage_view.js";
 import {
   buffLevelsState,
   catalog,
@@ -43,6 +44,7 @@ function renderEnemy() {
   return `
   <section class="card" id="enemy-section">
     <h2>① 敵</h2>
+    ${renderStagePicker()}
     <div class="grid3">
       <label>HP<input type="number" id="enemy-hp" data-role="enemy" data-field="hp" data-idx="" value="${e.hp}" min="0"></label>
       <label>防御<input type="number" id="enemy-def" data-role="enemy" data-field="def" data-idx="" value="${e.def}" min="0"></label>
@@ -369,6 +371,7 @@ export function renderLive() {
     const moduleHint = document.querySelector(`[data-role="inspire-module-hint"][data-source-id="${source.id}"]`);
     if (moduleHint) moduleHint.innerHTML = renderModuleUnusableHint(source, cfg);
   });
+  $("stage-picked").innerHTML = renderStagePicked();
   $("verdict-section").outerHTML = renderVerdict();
   updateVerdictGlow();
   scheduleVerdictAnnounce();

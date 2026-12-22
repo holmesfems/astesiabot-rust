@@ -14,6 +14,16 @@ import { ENEMY_PERCENT_FIELDS, ROW_PERCENT_FIELDS, showToast } from "./dom.js";
 import { render, renderLive } from "./page_view.js";
 import { catalogDefaults, partCatalogDefaults, valuesEqual } from "./row_view.js";
 import {
+  changeStageDifficulty,
+  clearStage,
+  onStageQueryInput,
+  openStageEnemies,
+  pickEnemy,
+  pickStage,
+  resetEnemyToSource,
+  showAllEnemies,
+} from "./stage_events.js";
+import {
   blankRow,
   catalog,
   expandedIdx,
@@ -415,7 +425,8 @@ export function onAppInput(ev) {
     }
     return;
   }
-  if (el.dataset.role === "enemy") onEnemyFieldChange(el);
+  if (el.dataset.role === "stage") onStageQueryInput(el);
+  else if (el.dataset.role === "enemy") onEnemyFieldChange(el);
   else if (el.dataset.role === "row" && el.tagName === "INPUT" && el.type !== "checkbox") onRowFieldChange(el);
   else if (el.dataset.role === "inspire" && el.tagName === "INPUT" && el.type !== "checkbox") onInspireFieldChange(el);
 }
@@ -452,6 +463,27 @@ export function onAppClick(ev) {
       break;
     case "reset-field":
       onResetField(idx, btn.dataset.field, btn.dataset.part ? Number(btn.dataset.part) : 0);
+      break;
+    case "pick-stage":
+      pickStage(btn.dataset.stageId);
+      break;
+    case "stage-difficulty":
+      changeStageDifficulty(btn.dataset.stageId);
+      break;
+    case "pick-enemy":
+      pickEnemy(btn.dataset.enemyId);
+      break;
+    case "show-all-enemies":
+      showAllEnemies();
+      break;
+    case "open-enemies":
+      openStageEnemies();
+      break;
+    case "reset-enemy":
+      resetEnemyToSource();
+      break;
+    case "clear-stage":
+      clearStage();
       break;
     case "share":
       shareUrl();

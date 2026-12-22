@@ -4,6 +4,7 @@
 //! （ステージ側の上書き・強襲）を入れた値は [`stages`]。
 
 pub mod dto;
+pub mod stage_groups;
 pub mod stages;
 #[cfg(test)]
 mod stages_tests;

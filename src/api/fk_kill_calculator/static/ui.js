@@ -24,6 +24,7 @@
 import { $, showToast } from "./ui/dom.js";
 import { onAppChange, onAppClick, onAppInput } from "./ui/events.js";
 import { render } from "./ui/page_view.js";
+import { onStageFocusIn, onStageKeydown, restoreStage } from "./ui/stage_events.js";
 import {
   autoOpenIdx,
   defaultEnemy,
@@ -49,6 +50,8 @@ export async function initUi() {
   app.addEventListener("input", onAppInput);
   app.addEventListener("change", onAppChange);
   app.addEventListener("click", onAppClick);
+  app.addEventListener("focusin", onStageFocusIn);
+  app.addEventListener("keydown", onStageKeydown);
   // 判定欄(上部sticky)をツール切り替えバーの直下に貼り付けるため、バーの高さを実測して
   // CSS変数に入れる(バーは折り返し無しだがフォント等で高さが変わり得るので決め打ちしない)。
   const syncToolnavHeight = () => {
@@ -88,6 +91,7 @@ export async function initUi() {
     showToast("読み込んだ状態を表示できなかったため、初期状態に戻しました");
     return;
   }
+  restoreStage();
   if (shared) {
     showToast("共有URLの内容を読み込みました");
     saveState();

@@ -11,6 +11,8 @@
 //! `run_api`/`serve_web`の両方が`catalog_router`を個別に`merge`すること
 //! （`page_router`は普通に`web_ui_router()`へ足すだけでよい）。
 
+mod stages;
+
 use crate::engine::external_source::BoxFuture;
 use crate::engine::fk_kill_calc::Catalog;
 use askama::Template;
@@ -53,7 +55,7 @@ async fn index(headers: HeaderMap) -> Html<String> {
     Html(page)
 }
 
-/// ページ本体+静的ファイル配信。`web_ui_router()`に足すこと
+/// ページ本体+静的ファイル配信+敵欄のステージ選択の JSON(埋め込みの Seed だけで作れる)。`web_ui_router()`に足すこと
 /// （catalog.jsonは別軸なので含めない。上記モジュール冒頭コメント参照）。
 pub fn page_router<S>() -> Router<S>
 where
@@ -69,7 +71,10 @@ where
             header::CACHE_CONTROL,
             HeaderValue::from_static("no-cache"),
         ));
-    Router::new().route("/", get(index)).merge(statics)
+    Router::new()
+        .route("/", get(index))
+        .merge(statics)
+        .merge(stages::router())
 }
 
 /// 呼び出し毎に最新のカタログを返すプロバイダ。`run_api`は`ExternalSourceRegistry`の

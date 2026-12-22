@@ -78,6 +78,12 @@ function stringOrNull(v) {
 // 敵の入力欄(ui.jsの`defaultEnemy`と同じフィールド。既定値は全て0)。
 const ENEMY_FIELDS = ["hp", "def", "res", "defFlat", "defPct", "resFlat", "vulnPct"];
 
+/** 敵欄の値の元にしたステージと敵の id。表示に使うだけで、計算は`enemy`の数値だけでする。 */
+function cleanEnemySource(raw) {
+  const isId = (v) => typeof v === "string" && v.length > 0 && v.length <= 100;
+  return raw && isId(raw.stageId) && isId(raw.enemyId) ? { stageId: raw.stageId, enemyId: raw.enemyId } : null;
+}
+
 export function dropStaleRows(state, catalog) {
   const opById = new Map(catalog.operators.map((o) => [o.id, o]));
   const buffers = catalog.buffers || [];
@@ -227,5 +233,7 @@ export function dropStaleRows(state, catalog) {
   const rawEnemy = state.enemy || {};
   const enemy = Object.fromEntries(ENEMY_FIELDS.map((k) => [k, finiteNumberOr(rawEnemy[k], 0)]));
 
-  return { state: { ...state, enemy, rows, globalBuffIds, globalBuffLevels, inspire: { sources: cleanedSources } }, dropped };
+  const enemySource = cleanEnemySource(state.enemySource);
+
+  return { state: { ...state, enemy, enemySource, rows, globalBuffIds, globalBuffLevels, inspire: { sources: cleanedSources } }, dropped };
 }

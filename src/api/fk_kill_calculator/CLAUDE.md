@@ -31,6 +31,16 @@
 全く違い、状態を持たない `web_ui_router()` に AppState 依存を混ぜられないため。
 `CatalogProvider`（クロージャ）を両者がそれぞれ組み立てて `catalog_router(provider)` に渡し、個別に `merge` する。
 
+## ステージから敵を選ぶ（stages.rs / ui/stage_view.js / ui/stage_events.js）
+
+- 補正の計算は `engine/enemy_search/stages.rs` だけがする（MCP の `enemy_stage` と同じ値）。JS は受け取った値を欄に入れるだけ。
+- データは埋め込みの Seed だけなので、catalog.json と違って `web_ui_router()` に載る。一覧（stages.json）は欄を触ったときに
+  1回だけ、敵の値（stage.json?id=）は選んだステージの分だけ読む（ページを開く速さを変えないため）。
+- **計算は `state.enemy` の数値だけでする**。`state.enemySource`（ステージと敵の id）は名前と「変更あり」の表示用で、
+  読めなくても・Seed から消えても結果は変わらない。敵を選び直してもデバフ欄は消さない。
+- 一覧は難度違いを1件にまとめ、番号・名前・中身が同じステージは1つにする。番号と名前が同じで中身が違うものは
+  `ambiguous` で、画面に id も出す（`engine/enemy_search/stage_groups.rs`）。
+
 ## 計算（engine.js）
 
 ```
