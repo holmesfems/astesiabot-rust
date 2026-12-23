@@ -8167,22 +8167,22 @@
       ]
     },
     "char_4230_mcnist": {
-      "in_global": false,
+      "in_global": true,
       "skills": [
         {
-          "description": "进驻制造站时，作战记录类配方的生产力+30%",
+          "description": "製造所配置時、作戦記録製造の製造効率+30%",
           "id": "manu_formula_spd[011]",
           "level": 1,
-          "name": "作战指导录像",
+          "name": "作戦記録指導",
           "phase": 0,
           "room": "MANUFACTURE",
           "terms": []
         },
         {
-          "description": "进驻制造站时，若单次工作时长达到12小时，生产力+10%",
+          "description": "製造所配置時、1回の勤務時間が12時間に達した場合、製造効率+10%",
           "id": "manu_prod_cost_min[001]",
           "level": 1,
-          "name": "“我睡过了”",
+          "name": "「十分寝た」",
           "phase": 2,
           "room": "MANUFACTURE",
           "terms": []

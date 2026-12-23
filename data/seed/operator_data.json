@@ -103206,12 +103206,12 @@
         ]
       ],
       "cn_name": "机械师",
-      "cn_only": true,
+      "cn_only": false,
       "id": "char_4230_mcnist",
       "is_patch": false,
       "modules": [
         {
-          "cn_only": true,
+          "cn_only": false,
           "eq_type": "A",
           "phase_costs": [
             [],

@@ -74082,7 +74082,7 @@
           "base_attack_time": 1.3
         }
       ],
-      "description": "攻撃回復/自動発動\n▶0 ⚡7\n攻击间隔增大，攻击变为五连击的群体攻击，每次造成攻击力155%的范围物理伤害\n攻击装有3发弹药，打完后结束（可随时停止技能）",
+      "description": "攻撃回復/自動発動\n▶0 ⚡7\n攻撃間隔を延長し、通常攻撃が5連撃の範囲攻撃になり、1撃につき攻撃力の155%の範囲物理ダメージを与える\n合計3発の弾薬を撃ち切るとスキルが終了（手動でスキルを停止可能）",
       "duration_type": "AMMO",
       "is_ammo_skill": true,
       "levels": [
@@ -74157,11 +74157,11 @@
           "template": 0
         }
       ],
-      "name": "聚类分析",
+      "name": "クラスタリング",
       "skill_type": "AUTO",
       "sp_type": "INCREASE_WHEN_ATTACK",
       "templates": [
-        "攻击间隔<@ba.vdown>增大</>，攻击变为<@ba.vup>五连击</>的群体攻击，每次造成攻击力<@ba.vup>{attack@atk_scale:0%}</>的范围物理伤害\\n<@ba.rem>攻击装有{attack@trigger_time}发弹药，打完后结束（可随时停止技能）</>"
+        "攻撃間隔を<@ba.vdown>延長</>し、通常攻撃が<@ba.vup>5連撃</>の範囲攻撃になり、1撃につき攻撃力の<@ba.vup>{attack@atk_scale:0%}</>の範囲物理ダメージを与える\n<@ba.rem>合計{attack@trigger_time}発の弾薬を撃ち切るとスキルが終了（手動でスキルを停止可能）</>"
       ]
     },
     "skchr_mcnist_2": {
@@ -74255,7 +74255,7 @@
           "trigger_time": 8.0
         }
       ],
-      "description": "自然回復/手動発動\n▶35 ⚡50\n攻击力+150%，自身和结构性原理立刻获得最大生命10%的屏障，屏障被摧毁时对周围敌人造成攻击力200%的法术伤害和3秒的战栗，并消耗1发弹药再次获得屏障\n攻击装有8发弹药，打完后结束（可随时停止技能）",
+      "description": "自然回復/手動発動\n▶35 ⚡50\n攻撃力+150%、自身と構造性原理が即座に最大HPの10%のバリアを獲得。バリアが破壊されると、周囲の敵に攻撃力の200%の術ダメージを与え、3秒間戦慄状態を付与し、弾薬を1発消費して再びバリアを獲得\n合計8発の弾薬を撃ち切るとスキルが終了（手動でスキルを停止可能）",
       "duration_type": "AMMO",
       "is_ammo_skill": true,
       "levels": [
@@ -74330,11 +74330,11 @@
           "template": 0
         }
       ],
-      "name": "协防术式",
+      "name": "連携防衛術式",
       "skill_type": "MANUAL",
       "sp_type": "INCREASE_WITH_TIME",
       "templates": [
-        "攻击力<@ba.vup>+{atk:0%}</>，自身和结构性原理立刻获得最大生命<@ba.vup>{hp_ratio:0%}</>的<$ba.barrier>屏障</>，<$ba.barrier>屏障</>被摧毁时对周围敌人造成攻击力<@ba.vup>{atk_scale:0%}</>的法术伤害和<@ba.vup>{not_combat}</>秒的<$ba.tremble>战栗</>，并消耗1发弹药再次获得<$ba.barrier>屏障</>\\n<@ba.rem>攻击装有{trigger_time}发弹药，打完后结束（可随时停止技能）</>"
+        "攻撃力<@ba.vup>+{atk:0%}</>、自身と構造性原理が即座に最大HPの<@ba.vup>{hp_ratio:0%}</>の<$ba.barrier>バリア</>を獲得。<$ba.barrier>バリア</>が破壊されると、周囲の敵に攻撃力の<@ba.vup>{atk_scale:0%}</>の術ダメージを与え、<@ba.vup>{not_combat}</>秒間<$ba.tremble>戦慄</>状態を付与し、弾薬を1発消費して再び<$ba.barrier>バリア</>を獲得\n<@ba.rem>合計{trigger_time}発の弾薬を撃ち切るとスキルが終了（手動でスキルを停止可能）</>"
       ]
     },
     "skchr_mcnist_3": {
@@ -74428,7 +74428,7 @@
           "projectile_range": 1.5
         }
       ],
-      "description": "自然回復/手動発動 ⌚40.0秒\n▶25 ⚡35\n攻击力+280%，攻击间隔大幅增大，攻击变为对十字范围内所有敌人造成攻击力260%的法术伤害，可攻击结构性原理阻挡的目标\n结构性原理向前方冲锋，碰到敌人或高台时对范围内所有敌人造成机械师攻击力300%的物理伤害并停下，周围的敌人获得逐渐衰减的50%的虚弱效果",
+      "description": "自然回復/手動発動 ⌚40.0秒\n▶25 ⚡35\n攻撃力+280%、攻撃間隔が大幅に延長、攻撃が十字範囲内の敵全員に攻撃力の260%の術ダメージを与えるものに変化し、構造性原理がブロックしている敵を攻撃可能になる\n構造性原理は前方へ突進し、敵または高台に衝突すると範囲内の敵全員にメカニストの攻撃力の300%の物理ダメージを与えて停止し、周囲の敵に徐々に減衰する50%の虚弱効果を付与する",
       "duration_type": "NONE",
       "is_ammo_skill": false,
       "levels": [
@@ -74503,11 +74503,11 @@
           "template": 0
         }
       ],
-      "name": "工程学十字星",
+      "name": "工学的十字星",
       "skill_type": "MANUAL",
       "sp_type": "INCREASE_WITH_TIME",
       "templates": [
-        "攻击力<@ba.vup>+{atk:0%}</>，攻击间隔<@ba.vdown>大幅增大</>，攻击变为对十字范围内所有敌人造成攻击力<@ba.vup>{attack@atk_scale:0%}</>的法术伤害，可攻击结构性原理阻挡的目标\\n结构性原理向前方冲锋，碰到敌人或高台时对范围内所有敌人造成机械师攻击力<@ba.vup>{atk_scale:0%}</>的物理伤害并停下，周围的敌人获得逐渐衰减的50%的<$ba.weaken>虚弱</>效果"
+        "攻撃力<@ba.vup>+{atk:0%}</>、攻撃間隔が<@ba.vdown>大幅に延長</>、攻撃が十字範囲内の敵全員に攻撃力の<@ba.vup>{attack@atk_scale:0%}</>の術ダメージを与えるものに変化し、構造性原理がブロックしている敵を攻撃可能になる\n構造性原理は前方へ突進し、敵または高台に衝突すると範囲内の敵全員にメカニストの攻撃力の<@ba.vup>{atk_scale:0%}</>の物理ダメージを与えて停止し、周囲の敵に徐々に減衰する50%の<$ba.weaken>虚弱</>効果を付与する"
       ]
     },
     "skchr_melnte_1": {
@@ -146757,54 +146757,6 @@
         "配置後、攻撃範囲内にある<土石構造>を1つ<@ba.vup>補強</>し、<@ba.vup>10</>秒後自動的に撤退。"
       ]
     },
-    "sktok_mcgraf_1": {
-      "blackboard": {},
-      "blackboard_by_level": [
-        {}
-      ],
-      "description": "",
-      "duration_type": "NONE",
-      "is_ammo_skill": false,
-      "levels": [
-        {
-          "duration": 0.0,
-          "init_sp": 0,
-          "range_id": "",
-          "sp_cost": 0,
-          "template": 0
-        }
-      ],
-      "name": "结构性原理",
-      "skill_type": "PASSIVE",
-      "sp_type": "8",
-      "templates": [
-        ""
-      ]
-    },
-    "sktok_mcgraf_2": {
-      "blackboard": {},
-      "blackboard_by_level": [
-        {}
-      ],
-      "description": "",
-      "duration_type": "NONE",
-      "is_ammo_skill": false,
-      "levels": [
-        {
-          "duration": 0.0,
-          "init_sp": 0,
-          "range_id": "",
-          "sp_cost": 0,
-          "template": 0
-        }
-      ],
-      "name": "结构性原理",
-      "skill_type": "PASSIVE",
-      "sp_type": "8",
-      "templates": [
-        ""
-      ]
-    },
     "sktok_mcgraf_3": {
       "blackboard": {
         "atk_scale": 3.0
@@ -146841,7 +146793,7 @@
           "atk_scale": 3.0
         }
       ],
-      "description": "パッシブ\n向前方冲锋，碰到敌人或高台时对范围内所有敌人造成机械师攻击力300%的物理伤害并停下，周围的敌人获得逐渐衰减的50%的虚弱效果",
+      "description": "パッシブ\n前方へ突進し、敵または高台に衝突すると範囲内の敵全員にメカニストの攻撃力の300%の物理ダメージを与えて停止し、周囲の敵に徐々に減衰する50%の虚弱効果を付与する",
       "duration_type": "NONE",
       "is_ammo_skill": false,
       "levels": [
@@ -146916,11 +146868,11 @@
           "template": 0
         }
       ],
-      "name": "工程学十字星",
+      "name": "工学的十字星",
       "skill_type": "PASSIVE",
       "sp_type": "8",
       "templates": [
-        "向前方冲锋，碰到敌人或高台时对范围内所有敌人造成机械师攻击力<@ba.vup>{atk_scale:0%}</>的物理伤害并停下，周围的敌人获得逐渐衰减的50%的<$ba.weaken>虚弱</>效果"
+        "前方へ突進し、敵または高台に衝突すると範囲内の敵全員にメカニストの攻撃力の<@ba.vup>{atk_scale:0%}</>の物理ダメージを与えて停止し、周囲の敵に徐々に減衰する50%の<$ba.weaken>虚弱</>効果を付与する"
       ]
     },
     "sktok_mercha": {
@@ -151396,54 +151348,6 @@
         "使关卡强制结束，让探索开启不同的方向"
       ]
     },
-    "sktok_shchst": {
-      "blackboard": {},
-      "blackboard_by_level": [
-        {}
-      ],
-      "description": "パッシブ\n击破后，可部署干员偷取1-2个商店物品，部署的干员无法再部署",
-      "duration_type": "NONE",
-      "is_ammo_skill": false,
-      "levels": [
-        {
-          "duration": -1.0,
-          "init_sp": 0,
-          "range_id": "",
-          "sp_cost": 0,
-          "template": 0
-        }
-      ],
-      "name": "“我的了！”",
-      "skill_type": "PASSIVE",
-      "sp_type": "8",
-      "templates": [
-        "击破后，可部署干员偷取1-2个商店物品，部署的干员无法再部署"
-      ]
-    },
-    "sktok_shfort": {
-      "blackboard": {},
-      "blackboard_by_level": [
-        {}
-      ],
-      "description": "パッシブ\n会被“玻利瓦尔，症结之核”释放的“灾厄之口”转化为“崩解”",
-      "duration_type": "NONE",
-      "is_ammo_skill": false,
-      "levels": [
-        {
-          "duration": -1.0,
-          "init_sp": 0,
-          "range_id": "",
-          "sp_cost": 0,
-          "template": 0
-        }
-      ],
-      "name": "\"危朽\"",
-      "skill_type": "PASSIVE",
-      "sp_type": "8",
-      "templates": [
-        "会被“玻利瓦尔，症结之核”释放的“灾厄之口”转化为“崩解”"
-      ]
-    },
     "sktok_shielder": {
       "blackboard": {
         "shield_scale": 0.1,
@@ -151485,7 +151389,7 @@
           "scale": 0.2
         }
       ],
-      "description": "自然回復/自動発動\n▶0 ⚡25\n对全场我方单位造成少量法术伤害，并使源阶方损失8%生命",
+      "description": "自然回復/自動発動\n▶0 ⚡25\n味方全員に少量の術ダメージを与え、<源石相転移方程式>のHPを8%減少させる",
       "duration_type": "NONE",
       "is_ammo_skill": false,
       "levels": [
@@ -151497,11 +151401,11 @@
           "template": 0
         }
       ],
-      "name": "全域信息失真",
+      "name": "全域情報歪曲",
       "skill_type": "AUTO",
       "sp_type": "INCREASE_WITH_TIME",
       "templates": [
-        "对全场我方单位造成少量法术伤害，并使源阶方损失8%生命"
+        "味方全員に少量の術ダメージを与え、<源石相転移方程式>のHPを8%減少させる"
       ]
     },
     "sktok_shmetr": {
@@ -151528,78 +151432,6 @@
         "会被沉沦之人攻击"
       ]
     },
-    "sktok_shnbox": {
-      "blackboard": {},
-      "blackboard_by_level": [
-        {}
-      ],
-      "description": "パッシブ\n击破额外获得2源石锭",
-      "duration_type": "NONE",
-      "is_ammo_skill": false,
-      "levels": [
-        {
-          "duration": -1.0,
-          "init_sp": 0,
-          "range_id": "",
-          "sp_cost": 0,
-          "template": 0
-        }
-      ],
-      "name": "诱人珍宝",
-      "skill_type": "PASSIVE",
-      "sp_type": "8",
-      "templates": [
-        "击破额外获得2源石锭"
-      ]
-    },
-    "sktok_shrbox": {
-      "blackboard": {},
-      "blackboard_by_level": [
-        {}
-      ],
-      "description": "パッシブ\n反弹部分受到的伤害，击破额外获得5源石锭",
-      "duration_type": "NONE",
-      "is_ammo_skill": false,
-      "levels": [
-        {
-          "duration": -1.0,
-          "init_sp": 0,
-          "range_id": "",
-          "sp_cost": 0,
-          "template": 0
-        }
-      ],
-      "name": "刺人植物",
-      "skill_type": "PASSIVE",
-      "sp_type": "8",
-      "templates": [
-        "反弹部分受到的伤害，击破额外获得5源石锭"
-      ]
-    },
-    "sktok_shruin": {
-      "blackboard": {},
-      "blackboard_by_level": [
-        {}
-      ],
-      "description": "パッシブ\n会被“玻利瓦尔，症结之核”释放的“灾厄之口”摧毁",
-      "duration_type": "NONE",
-      "is_ammo_skill": false,
-      "levels": [
-        {
-          "duration": -1.0,
-          "init_sp": 0,
-          "range_id": "",
-          "sp_cost": 0,
-          "template": 0
-        }
-      ],
-      "name": "\"崩解\"",
-      "skill_type": "PASSIVE",
-      "sp_type": "8",
-      "templates": [
-        "会被“玻利瓦尔，症结之核”释放的“灾厄之口”摧毁"
-      ]
-    },
     "sktok_shsbox": {
       "blackboard": {
         "branch_id": 0.0
@@ -151609,7 +151441,7 @@
           "branch_id": 0.0
         }
       ],
-      "description": "パッシブ\n击破额外获得10源石锭",
+      "description": "パッシブ\n倒されると戦闘勝利報酬に源石錐を10個追加",
       "duration_type": "NONE",
       "is_ammo_skill": false,
       "levels": [
@@ -151621,11 +151453,11 @@
           "template": 0
         }
       ],
-      "name": "极诱人珍宝",
+      "name": "財宝の蕩めき",
       "skill_type": "PASSIVE",
       "sp_type": "8",
       "templates": [
-        "击破额外获得10源石锭"
+        "倒されると戦闘勝利報酬に源石錐を10個追加"
       ]
     },
     "sktok_shtlbx": {
@@ -151637,7 +151469,7 @@
           "cost": 50.0
         }
       ],
-      "description": "自然回復/手動発動\n▶0 ⚡20\n消耗50点部署费用开启，战斗后获得1个零件",
+      "description": "自然回復/手動発動\n▶0 ⚡20\nコストを50消費して起動すると、戦闘終了後に部品を1つ獲得",
       "duration_type": "NONE",
       "is_ammo_skill": false,
       "levels": [
@@ -151649,11 +151481,11 @@
           "template": 0
         }
       ],
-      "name": "“款到出货”",
+      "name": "「入金後発送」",
       "skill_type": "MANUAL",
       "sp_type": "INCREASE_WITH_TIME",
       "templates": [
-        "消耗50点部署费用开启，战斗后获得1个零件"
+        "コストを50消費して起動すると、戦闘終了後に部品を1つ獲得"
       ]
     },
     "sktok_skadi2_1": {
