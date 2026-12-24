@@ -175357,7 +175357,7 @@
         "alter_of": "",
         "appellation": "Mechanist",
         "branch_name": "哨戒衛士",
-        "cn_only": true,
+        "cn_only": false,
         "damage_type": "PHYSICAL",
         "phases": [
           {
@@ -175471,7 +175471,7 @@
         ],
         "potentials": [
           {
-            "description": "部署费用-1",
+            "description": "配置コスト-1",
             "modifiers": [
               {
                 "attribute": "COST",
@@ -175481,7 +175481,7 @@
             ]
           },
           {
-            "description": "再部署时间-4秒",
+            "description": "再配置時間-4秒",
             "modifiers": [
               {
                 "attribute": "RESPAWN_TIME",
@@ -175501,11 +175501,11 @@
             ]
           },
           {
-            "description": "第二天赋效果增强",
+            "description": "第二素質強化",
             "modifiers": []
           },
           {
-            "description": "部署费用-1",
+            "description": "配置コスト-1",
             "modifiers": [
               {
                 "attribute": "COST",
@@ -175539,14 +175539,14 @@
         "sub_profession_id": "shotprotector",
         "tags": [
           "生存",
-          "召唤",
-          "输出"
+          "召喚",
+          "火力"
         ],
         "token_ids": [
           "token_10069_mcnist_mcgraf"
         ],
         "trait_candidates": [],
-        "trait_description": "能够阻挡三个敌人，可以进行远程攻击",
+        "trait_description": "敵を3体までブロック、遠距離攻撃も行える",
         "trust_max": {
           "atk": 60.0,
           "attack_speed": 0.0,
@@ -175574,7 +175574,7 @@
           ],
           "eq_id": "uniequip_002_mcnist",
           "eq_type": "A",
-          "name": "机械师特勤证章",
+          "name": "メカニストの特勤記章",
           "stages": [
             {
               "attributes": {
@@ -175583,7 +175583,7 @@
               },
               "traits": [
                 {
-                  "additional_description": "在【沉沦者的黑流树海】中，攻击被自身或召唤物阻挡的敌人时攻击力提升至150%",
+                  "additional_description": "【堕落者の黒流樹海】において、自身または召喚物にブロックされている敵を攻撃時、攻撃力が150%まで上昇",
                   "blackboard": {},
                   "override_description": "",
                   "potential_rank": 0
@@ -175597,7 +175597,7 @@
               },
               "traits": [
                 {
-                  "additional_description": "在【沉沦者的黑流树海】中，攻击被自身或召唤物阻挡的敌人时攻击力提升至150%",
+                  "additional_description": "【堕落者の黒流樹海】において、自身または召喚物にブロックされている敵を攻撃時、攻撃力が150%まで上昇",
                   "blackboard": {},
                   "override_description": "",
                   "potential_rank": 0
@@ -175611,7 +175611,7 @@
               },
               "traits": [
                 {
-                  "additional_description": "在【沉沦者的黑流树海】中，攻击被自身或召唤物阻挡的敌人时攻击力提升至150%",
+                  "additional_description": "【堕落者の黒流樹海】において、自身または召喚物にブロックされている敵を攻撃時、攻撃力が150%まで上昇",
                   "blackboard": {},
                   "override_description": "",
                   "potential_rank": 0
@@ -175625,44 +175625,44 @@
               {
                 "blackboard": {},
                 "description": "",
-                "name": "结构性原理",
+                "name": "構造性原理",
                 "potential_rank": 0,
                 "range_id": "",
                 "talent_index": 0,
-                "upgrade_description": "可以使用一个持续30秒的结构性原理，拥有独立的再部署时间；在【沉沦者的黑流树海】中，结构性原理的持续时间无限"
+                "upgrade_description": "「構造性原理」を配置可能（配置から30秒後強制退場）。再配置時間は本体と別に計算する。【堕落者の黒流樹海】において、構造性原理は強制退場しなくなる"
               },
               {
                 "blackboard": {
                   "skill@duration": -1.0
                 },
                 "description": "",
-                "name": "结构性原理",
+                "name": "構造性原理",
                 "potential_rank": 0,
                 "range_id": "",
                 "talent_index": 0,
-                "upgrade_description": "持续时间无限"
+                "upgrade_description": "強制退場しなくなる"
               }
             ],
             [
               {
                 "blackboard": {},
                 "description": "",
-                "name": "结构性原理",
+                "name": "構造性原理",
                 "potential_rank": 0,
                 "range_id": "",
                 "talent_index": 0,
-                "upgrade_description": "可以使用一个持续30秒的结构性原理，拥有独立的再部署时间；在【沉沦者的黑流树海】中，结构性原理的持续时间无限，5秒内未受到伤害后每秒获得4%最大生命的<$ba.barrier>屏障</>（上限为最大生命的20%）"
+                "upgrade_description": "構造性原理を配置可能（配置から30秒後強制退場）。再配置時間は本体と別に計算する。【堕落者の黒流樹海】において、「構造性原理」の継続時間が無限になり、5秒間ダメージを受けなかった場合、1秒ごとに最大HPの4%の<$ba.barrier>バリア</>を獲得する（最大HPの20%まで）"
               },
               {
                 "blackboard": {
                   "skill@duration": -1.0
                 },
                 "description": "",
-                "name": "结构性原理",
+                "name": "構造性原理",
                 "potential_rank": 0,
                 "range_id": "",
                 "talent_index": 0,
-                "upgrade_description": "持续时间无限"
+                "upgrade_description": "強制退場しなくなる"
               }
             ]
           ],
@@ -175710,10 +175710,10 @@
           "candidates": [
             {
               "blackboard": {},
-              "description": "可以使用一个持续20秒的结构性原理，拥有独立的再部署时间",
+              "description": "「構造性原理」を配置可能（配置から20秒後強制退場）。再配置時間は本体と別に計算する",
               "is_hide": false,
               "level": 1,
-              "name": "结构性原理",
+              "name": "構造性原理",
               "phase": 1,
               "potential_rank": 0,
               "range_id": "",
@@ -175721,10 +175721,10 @@
             },
             {
               "blackboard": {},
-              "description": "可以使用一个持续30秒的结构性原理，拥有独立的再部署时间",
+              "description": "「構造性原理」を配置可能（配置から30秒後強制退場）。再配置時間は本体と別に計算する",
               "is_hide": false,
               "level": 1,
-              "name": "结构性原理",
+              "name": "構造性原理",
               "phase": 2,
               "potential_rank": 0,
               "range_id": "",
@@ -175738,10 +175738,10 @@
               "blackboard": {
                 "hp_ratio": 0.3
               },
-              "description": "自身和结构性原理部署时获得最大生命30%的<$ba.barrier>屏障</>；来自自身的<$ba.barrier>屏障</>可以抵挡超额的伤害",
+              "description": "自身と構造性原理の配置時、最大HPの30%までの被ダメージが吸収可能な<$ba.barrier>バリア</>を獲得する。自身の能力による<$ba.barrier>バリア</>の値を超過するダメージを受けた場合、<$ba.barrier>バリア</>を失う代わりにダメージを0にする",
               "is_hide": false,
               "level": 1,
-              "name": "生命方程",
+              "name": "生命の方程式",
               "phase": 2,
               "potential_rank": 0,
               "range_id": "",
@@ -175751,10 +175751,10 @@
               "blackboard": {
                 "hp_ratio": 0.4
               },
-              "description": "自身和结构性原理部署时获得最大生命40%<@ba.talpu>（+10%）</>的<$ba.barrier>屏障</>；来自自身的<$ba.barrier>屏障</>可以抵挡超额的伤害",
+              "description": "自身と構造性原理の配置時、最大HPの40%<@ba.talpu>（+10%）</>までの被ダメージが吸収可能な<$ba.barrier>バリア</>を獲得する。自身の能力による<$ba.barrier>バリア</>の値を超過するダメージを受けた場合、<$ba.barrier>バリア</>を失う代わりにダメージを0にする",
               "is_hide": false,
               "level": 1,
-              "name": "生命方程",
+              "name": "生命の方程式",
               "phase": 2,
               "potential_rank": 4,
               "range_id": "",
@@ -217292,9 +217292,9 @@
       ]
     },
     "token_10069_mcnist_mcgraf": {
-      "description": "能够阻挡三个敌人",
+      "description": "敵を3体までブロック",
       "id": "token_10069_mcnist_mcgraf",
-      "name": "结构性原理",
+      "name": "構造性原理",
       "phases": [
         {
           "max": {
@@ -217419,10 +217419,10 @@
               "blackboard": {
                 "skill@duration": 20.0
               },
-              "description": "部署后持续20秒",
+              "description": "配置から20秒後強制退場",
               "is_hide": false,
               "level": 1,
-              "name": "结构性原理",
+              "name": "構造性原理",
               "phase": 1,
               "potential_rank": 0,
               "range_id": "",
@@ -217432,10 +217432,10 @@
               "blackboard": {
                 "skill@duration": 30.0
               },
-              "description": "部署后持续30秒",
+              "description": "配置後30秒間継続",
               "is_hide": false,
               "level": 1,
-              "name": "结构性原理",
+              "name": "構造性原理",
               "phase": 2,
               "potential_rank": 0,
               "range_id": "",
@@ -217449,10 +217449,10 @@
               "blackboard": {
                 "hp_ratio": 0.3
               },
-              "description": "部署时获得最大生命30%的<$ba.barrier>屏障</>；来自自身的<$ba.barrier>屏障</>可以抵挡超额的伤害",
+              "description": "配置時、最大HPの30%までの被ダメージが吸収可能な<$ba.barrier>バリア</>を獲得する。自身の能力による<$ba.barrier>バリア</>の値を超過するダメージを受けた場合、<$ba.barrier>バリア</>を失う代わりにダメージを0にする",
               "is_hide": false,
               "level": 1,
-              "name": "生命方程",
+              "name": "生命の方程式",
               "phase": 2,
               "potential_rank": 0,
               "range_id": "",
@@ -217462,10 +217462,10 @@
               "blackboard": {
                 "hp_ratio": 0.4
               },
-              "description": "部署时获得最大生命40%<@ba.talpu>（+10%）</>的<$ba.barrier>屏障</>；来自自身的<$ba.barrier>屏障</>可以抵挡超额的伤害",
+              "description": "配置時、最大HPの40%<@ba.talpu>（+10%）</>までの被ダメージが吸収可能な<$ba.barrier>バリア</>を獲得する。自身の能力による<$ba.barrier>バリア</>の値を超過するダメージを受けた場合、<$ba.barrier>バリア</>を失う代わりにダメージを0にする",
               "is_hide": false,
               "level": 1,
-              "name": "生命方程",
+              "name": "生命の方程式",
               "phase": 2,
               "potential_rank": 4,
               "range_id": "",

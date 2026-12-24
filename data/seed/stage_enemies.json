@@ -240983,7 +240983,7 @@
       "name": "リハーサルの日",
       "server": "global",
       "stage_type": "ACTIVITY",
-      "zone_id": "act43side_zone1"
+      "zone_id": "act43sre_zone1"
     },
     {
       "ap_cost": 9,
@@ -240994,7 +240994,7 @@
       "name": "悲劇のリハーサル",
       "server": "global",
       "stage_type": "ACTIVITY",
-      "zone_id": "act43side_zone1"
+      "zone_id": "act43sre_zone1"
     },
     {
       "ap_cost": 12,
@@ -241005,7 +241005,7 @@
       "name": "ドラマチックに",
       "server": "global",
       "stage_type": "ACTIVITY",
-      "zone_id": "act43side_zone1"
+      "zone_id": "act43sre_zone1"
     },
     {
       "ap_cost": 12,
@@ -241016,7 +241016,7 @@
       "name": "支離滅裂な早朝",
       "server": "global",
       "stage_type": "ACTIVITY",
-      "zone_id": "act43side_zone1"
+      "zone_id": "act43sre_zone1"
     },
     {
       "ap_cost": 12,
@@ -241027,7 +241027,7 @@
       "name": "いずれまた逢おう",
       "server": "global",
       "stage_type": "ACTIVITY",
-      "zone_id": "act43side_zone1"
+      "zone_id": "act43sre_zone1"
     },
     {
       "ap_cost": 21,
@@ -241038,7 +241038,7 @@
       "name": "巻き戻された独白",
       "server": "global",
       "stage_type": "ACTIVITY",
-      "zone_id": "act43side_zone1"
+      "zone_id": "act43sre_zone1"
     },
     {
       "ap_cost": 21,
@@ -241049,7 +241049,7 @@
       "name": "「緋き貴石」の歌声",
       "server": "global",
       "stage_type": "ACTIVITY",
-      "zone_id": "act43side_zone1"
+      "zone_id": "act43sre_zone1"
     },
     {
       "ap_cost": 21,
@@ -241060,7 +241060,7 @@
       "name": "舞台上の挨拶",
       "server": "global",
       "stage_type": "ACTIVITY",
-      "zone_id": "act43side_zone1"
+      "zone_id": "act43sre_zone1"
     },
     {
       "ap_cost": 10,
@@ -241071,7 +241071,7 @@
       "name": "埃塗れの小道具部屋",
       "server": "global",
       "stage_type": "ACTIVITY",
-      "zone_id": "act43side_zone2"
+      "zone_id": "act43sre_zone2"
     },
     {
       "ap_cost": 10,
@@ -241082,7 +241082,7 @@
       "name": "埃塗れの小道具部屋",
       "server": "global",
       "stage_type": "ACTIVITY",
-      "zone_id": "act43side_zone2"
+      "zone_id": "act43sre_zone2"
     },
     {
       "ap_cost": 10,
@@ -241093,7 +241093,7 @@
       "name": "楽屋",
       "server": "global",
       "stage_type": "ACTIVITY",
-      "zone_id": "act43side_zone2"
+      "zone_id": "act43sre_zone2"
     },
     {
       "ap_cost": 10,
@@ -241104,7 +241104,7 @@
       "name": "楽屋",
       "server": "global",
       "stage_type": "ACTIVITY",
-      "zone_id": "act43side_zone2"
+      "zone_id": "act43sre_zone2"
     },
     {
       "ap_cost": 15,
@@ -241115,7 +241115,7 @@
       "name": "撮影スタジオ",
       "server": "global",
       "stage_type": "ACTIVITY",
-      "zone_id": "act43side_zone2"
+      "zone_id": "act43sre_zone2"
     },
     {
       "ap_cost": 15,
@@ -241126,7 +241126,7 @@
       "name": "撮影スタジオ",
       "server": "global",
       "stage_type": "ACTIVITY",
-      "zone_id": "act43side_zone2"
+      "zone_id": "act43sre_zone2"
     },
     {
       "ap_cost": 15,
@@ -241137,7 +241137,7 @@
       "name": "ロケ地",
       "server": "global",
       "stage_type": "ACTIVITY",
-      "zone_id": "act43side_zone2"
+      "zone_id": "act43sre_zone2"
     },
     {
       "ap_cost": 15,
@@ -241148,7 +241148,7 @@
       "name": "ロケ地",
       "server": "global",
       "stage_type": "ACTIVITY",
-      "zone_id": "act43side_zone2"
+      "zone_id": "act43sre_zone2"
     },
     {
       "ap_cost": 15,
@@ -241159,7 +241159,7 @@
       "name": "映写室",
       "server": "global",
       "stage_type": "ACTIVITY",
-      "zone_id": "act43side_zone2"
+      "zone_id": "act43sre_zone2"
     },
     {
       "ap_cost": 15,
@@ -241170,7 +241170,7 @@
       "name": "映写室",
       "server": "global",
       "stage_type": "ACTIVITY",
-      "zone_id": "act43side_zone2"
+      "zone_id": "act43sre_zone2"
     },
     {
       "ap_cost": 15,
@@ -241181,7 +241181,7 @@
       "name": "移動式セルフバー",
       "server": "global",
       "stage_type": "ACTIVITY",
-      "zone_id": "act43side_zone2"
+      "zone_id": "act43sre_zone2"
     },
     {
       "ap_cost": 15,
@@ -241192,7 +241192,7 @@
       "name": "移動式セルフバー",
       "server": "global",
       "stage_type": "ACTIVITY",
-      "zone_id": "act43side_zone2"
+      "zone_id": "act43sre_zone2"
     },
     {
       "ap_cost": 20,
@@ -241203,7 +241203,7 @@
       "name": "エキストラの集合場所",
       "server": "global",
       "stage_type": "ACTIVITY",
-      "zone_id": "act43side_zone2"
+      "zone_id": "act43sre_zone2"
     },
     {
       "ap_cost": 20,
@@ -241214,7 +241214,7 @@
       "name": "エキストラの集合場所",
       "server": "global",
       "stage_type": "ACTIVITY",
-      "zone_id": "act43side_zone2"
+      "zone_id": "act43sre_zone2"
     },
     {
       "ap_cost": 20,
@@ -241225,7 +241225,7 @@
       "name": "舞台への無限階段",
       "server": "global",
       "stage_type": "ACTIVITY",
-      "zone_id": "act43side_zone2"
+      "zone_id": "act43sre_zone2"
     },
     {
       "ap_cost": 20,
@@ -241236,7 +241236,7 @@
       "name": "舞台への無限階段",
       "server": "global",
       "stage_type": "ACTIVITY",
-      "zone_id": "act43side_zone2"
+      "zone_id": "act43sre_zone2"
     },
     {
       "ap_cost": 0,
@@ -241247,7 +241247,7 @@
       "name": "間奏曲",
       "server": "global",
       "stage_type": "ACTIVITY",
-      "zone_id": "act43side_zone1"
+      "zone_id": "act43sre_zone1"
     },
     {
       "ap_cost": 9,

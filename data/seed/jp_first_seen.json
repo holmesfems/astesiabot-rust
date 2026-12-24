@@ -1,6 +1,6 @@
 {
-  "checked_at": "2026-12-17T06:45:36Z",
-  "checked_commit": "da44d1a7b4e7acdfa1dfa7c341edd41fe5cda2a6",
+  "checked_at": "2026-12-23T14:30:59Z",
+  "checked_commit": "405c0ef0c7a5c66a01a8f232ccdd90da73f1aa25",
   "first_seen": {
     "char_002_amiya": "2023-12-24",
     "char_003_kalts": "2023-12-24",
@@ -373,6 +373,7 @@
     "char_4228_closur": "2026-10-14",
     "char_4229_aphris": "2026-12-17",
     "char_422_aurora": "2023-12-24",
+    "char_4230_mcnist": "2026-12-23",
     "char_4234_pedro": "2026-12-17",
     "char_423_blemsh": "2023-12-24",
     "char_426_billro": "2023-12-24",
