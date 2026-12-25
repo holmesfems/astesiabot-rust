@@ -75,7 +75,7 @@ pub fn jst_now() -> NaiveDateTime {
 }
 
 /// 軽量な価格表のみ依存。起動時ロードのStaticDataとは別に、初回アクセス時に一度だけ読み込む
-/// （Design.md「autoCompletion_riseikakinのみ価格表依存で早く動く」の通り）。
+/// （オートコンプリートは理性価値表を使わず、価格表だけで動く）。
 pub fn kakin_list() -> &'static IndexMap<String, KakinPackDef> {
     static LIST: OnceLock<IndexMap<String, KakinPackDef>> = OnceLock::new();
     LIST.get_or_init(|| {
@@ -342,8 +342,8 @@ mod tests {
             &std::fs::read_to_string(ZERO_VALUE_ITEMS_PATH).expect("zero_value_items.yamlを読める"),
         )
         .expect("zero_value_items.yamlは文字列のリスト");
-        let outer_source = ExternalSourceRegistry::load(true).await;
-        let engine = RiseiCalculatorEngine::load(&outer_source)
+        let external_source = ExternalSourceRegistry::load(true).await;
+        let engine = RiseiCalculatorEngine::load(&external_source)
             .await
             .expect("seedから理性価値表を計算できる");
         let values = engine.snapshot(Server::Global).await.values;

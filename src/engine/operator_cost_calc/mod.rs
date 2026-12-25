@@ -56,13 +56,6 @@ impl ValueSet {
             &self.global
         }
     }
-
-    pub fn for_server(&self, server: Server) -> &RiseiValues {
-        match server {
-            Server::Global => &self.global,
-            Server::Mainland => &self.mainland,
-        }
-    }
 }
 
 /// 特化ランキング1件。
@@ -91,9 +84,9 @@ impl SkillCostInfo {
 
 /// オペレーター消費素材データへの検索・ランキング機能一式。bot/apiには依存しない。
 ///
-/// `Arc`保持にしているのは、コマンドハンドラ側が`outer_source`から取得した
+/// `Arc`保持にしているのは、コマンドハンドラ側が`external_source`から取得した
 /// スナップショットをasyncの境界を越えて借用なしに持ち回れるようにするため
-/// （`FormulaMap`はコマンド呼び出しごとに`outer_source.formulas`から再構築する。
+/// （`FormulaMap`はコマンド呼び出しごとに`external_source.formulas`から再構築する。
 /// 数百件程度で軽量なため、risei_calculator_engineのようなキャッシュは設けていない）。
 pub struct AllOperatorsInfo {
     pub data: Arc<OperatorData>,

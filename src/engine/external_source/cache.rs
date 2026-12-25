@@ -25,8 +25,8 @@ pub type FetchFn<T> = fn() -> BoxFuture<'static, Result<T, FetchError>>;
 ///
 /// Seedは実行時には**書き込まない**（Heroku等ではファイル書き込みが
 /// dyno再起動で揮発するため、実行時に書いても意味が無い）。Seedファイルは
-/// `cargo run --bin regen_seeds` で手動生成し、git commit / push して
-/// リポジトリに含めておく運用にする（各ソースモジュールの `update_seed()` /
+/// `cargo run --bin regen_seeds`（ふだんは自動 PR）で作り直し、commit して
+/// リポジトリに含めておく（各ソースモジュールの `update_seed()` /
 /// [`write_seed_file`] を参照）。
 pub struct Source<T> {
     name: &'static str,
@@ -46,25 +46,27 @@ impl<T: Serialize + DeserializeOwned + Send + Sync + 'static> Source<T> {
     ) -> Self {
         let data = if force_seed_only {
             let path = seed_path.unwrap_or_else(|| {
-                panic!("[outer_source:{name}] --debugはSeedが必須ですが、このソースにはSeedがありません")
+                panic!("[external_source:{name}] --debugはSeedが必須ですが、このソースにはSeedがありません")
             });
-            eprintln!("[outer_source:{name}] --debug: Seed({path})を使用します（fetchはしません）");
+            eprintln!(
+                "[external_source:{name}] --debug: Seed({path})を使用します（fetchはしません）"
+            );
             Self::read_seed(path).unwrap_or_else(|| {
-                panic!("[outer_source:{name}] --debug: Seed({path})の読み込みに失敗しました")
+                panic!("[external_source:{name}] --debug: Seed({path})の読み込みに失敗しました")
             })
         } else {
             match fetch_fn().await {
                 Ok(v) => v,
                 Err(e) => {
-                    eprintln!("[outer_source:{name}] 起動時fetchに失敗しました: {e}");
+                    eprintln!("[external_source:{name}] 起動時fetchに失敗しました: {e}");
                     match seed_path.and_then(Self::read_seed) {
                         Some(seed) => {
                             let path = seed_path.expect("seed_path is Some here");
-                            eprintln!("[outer_source:{name}] Seed({path})で代替します");
+                            eprintln!("[external_source:{name}] Seed({path})で代替します");
                             seed
                         }
                         None => panic!(
-                            "[outer_source:{name}] fetchに失敗し、Seedも無いため起動できません: {e}"
+                            "[external_source:{name}] fetchに失敗し、Seedも無いため起動できません: {e}"
                         ),
                     }
                 }
@@ -82,7 +84,7 @@ impl<T: Serialize + DeserializeOwned + Send + Sync + 'static> Source<T> {
     /// 読めることはテストで確かめている）。[`Source::refresh`] は何もしない。
     pub fn from_seed(name: &'static str, seed_path: &'static str, fetch_fn: FetchFn<T>) -> Self {
         let data = Self::read_seed(seed_path).unwrap_or_else(|| {
-            panic!("[outer_source:{name}] Seed({seed_path})の読み込みに失敗しました")
+            panic!("[external_source:{name}] Seed({seed_path})の読み込みに失敗しました")
         });
         Self {
             name,
@@ -108,7 +110,7 @@ impl<T: Serialize + DeserializeOwned + Send + Sync + 'static> Source<T> {
             }
             Err(e) => {
                 eprintln!(
-                    "[outer_source:{}] 再fetchに失敗、既存メモリを保持します: {e}",
+                    "[external_source:{}] 再fetchに失敗、既存メモリを保持します: {e}",
                     self.name
                 );
                 false

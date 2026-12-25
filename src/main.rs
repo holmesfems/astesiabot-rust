@@ -6,7 +6,7 @@ use chrono::{FixedOffset, TimeZone, Utc};
 use std::sync::Arc;
 
 /// 外部サイト情報の定期再fetchを行う時刻（可用性確保のため、利用者が少ない深夜帯に寄せる）。
-const OUTER_SOURCE_REFRESH_HOUR_JST: u32 = 3;
+const EXTERNAL_SOURCE_REFRESH_HOUR_JST: u32 = 3;
 
 fn jst() -> FixedOffset {
     FixedOffset::east_opt(9 * 3600).expect("valid JST offset")
@@ -20,7 +20,7 @@ fn duration_until_next_refresh_jst() -> std::time::Duration {
         .from_local_datetime(
             &now_jst
                 .date_naive()
-                .and_hms_opt(OUTER_SOURCE_REFRESH_HOUR_JST, 0, 0)
+                .and_hms_opt(EXTERNAL_SOURCE_REFRESH_HOUR_JST, 0, 0)
                 .expect("valid time"),
         )
         .single()

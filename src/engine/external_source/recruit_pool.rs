@@ -24,8 +24,7 @@ const GACHA_TABLE_URL_JP: &str = "https://raw.githubusercontent.com/ArknightsAss
 const CHAR_TABLE_URL_CN: &str = "https://raw.githubusercontent.com/Kengxxiao/ArknightsGameData/master/zh_CN/gamedata/excel/character_table.json";
 const CHAR_TABLE_URL_JP: &str = "https://raw.githubusercontent.com/ArknightsAssets/ArknightsGamedata/refs/heads/master/jp/gamedata/excel/character_table.json";
 
-/// Seedの保存先。`cargo run --bin regen_seeds` で手動生成し、git commitして
-/// リポジトリに含めておく（起動時fetchが失敗した場合のフォールバック用）。
+/// Seedの保存先。`cargo run --bin regen_seeds` で作り直す（実行時はこれを読むだけで、fetchしない）。
 pub const SEED_PATH: &str = "data/seed/recruit_pool.json";
 
 /// 求人計算が知っているタグ一覧（職業・位置・その他）。ここに無いタグが出てきたら

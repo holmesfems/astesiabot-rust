@@ -1,4 +1,4 @@
-//! outer_source の各情報源のSeed（`data/seed/*.json`）を手動で再生成するツール。
+//! external_source の各情報源のSeed（`data/seed/*.json`）を作り直すツール。
 //! main.rs（bot/api本体）とは独立に動く。プロジェクトルートで
 //! `cargo run --bin regen_seeds` を実行し、差分を確認してcommit/pushする。
 //! Heroku等では実行時のファイル書き込みが揮発するため、Seedはこのツールで

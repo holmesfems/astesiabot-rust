@@ -29,7 +29,7 @@ pub use cache::{BoxFuture, FetchError, Source};
 ///    （`Serialize + DeserializeOwned`）と
 ///    `pub fn fetch() -> BoxFuture<'static, Result<T, FetchError>>` を定義する
 ///    （中身は `operator_data.rs` を参照）。HTTP fetchは `http::client()` /
-///    `http::fetch_json_with_retry()`（7sタイムアウト・最大10回リトライ、
+///    `http::fetch_json_with_retry()`（7sタイムアウト・最大3回リトライ、
 ///    全情報源共通）を使う。
 /// 2. Seedで代替したいなら `pub const SEED_PATH: &str = "data/seed/xxx.json";`
 ///    と `pub fn update_seed() -> BoxFuture<'static, Result<(), FetchError>>`
@@ -132,7 +132,7 @@ impl ExternalSourceRegistry {
     }
 }
 
-/// Seedを手動生成するジョブ1件（名前・保存先・実行方法）。
+/// Seedを作り直すジョブ1件（名前・保存先・実行方法）。
 pub struct SeedJob {
     pub name: &'static str,
     pub path: &'static str,

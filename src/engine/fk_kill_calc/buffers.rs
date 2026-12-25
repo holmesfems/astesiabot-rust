@@ -240,9 +240,9 @@ fn kind_and_value(pct: Option<f64>, flat: Option<f64>, ctx: &str) -> (BufferKind
     }
 }
 
-/// 固定値(`pct`/`flat`)のbonusを組み立てる(置き換え方式)。`mult`指定時は
-/// `build_conditional_sourced_buffers`(mod.rs)側が別途組み立てるので、ここは呼ばない。
-fn build_bonus(parent_id: &str, parent_kind: BufferKind, raw: &RawBonus) -> BufferBonus {
+/// 固定値(`pct`/`flat`)のbonusを組み立てる(置き換え方式)。`source`付きバフの固定値bonusにも使う。
+/// `mult`指定時は`conditional_source.rs`側が別途組み立てるので、ここは呼ばない。
+pub(super) fn build_bonus(parent_id: &str, parent_kind: BufferKind, raw: &RawBonus) -> BufferBonus {
     assert!(raw.mult.is_none(), "buffers.yaml: conditional {parent_id}.bonus.mult は固定値バフでは使えない(source付きバフ専用)");
     let (bonus_kind, value) =
         kind_and_value(raw.pct, raw.flat, &format!("conditional {parent_id}.bonus"));
@@ -360,17 +360,6 @@ fn build_individual_sourced_raw() -> Vec<RawIndividual> {
 /// `source`付きindividualの生データ(`raw_conditional_sourced()`の個別バフ版)。
 pub(crate) fn raw_individual_sourced() -> &'static [RawIndividual] {
     INDIVIDUAL_SOURCED_RAW.get_or_init(build_individual_sourced_raw)
-}
-
-/// [`build_bonus`]のsource付き版を`mod.rs`から呼べるように公開する
-/// (固定値bonus(`pct`/`flat`)は`source`付きバフでも使えるため。`mult`のみのbonusは
-/// `mod.rs`側で直接組み立てる)。
-pub(crate) fn build_fixed_bonus(
-    parent_id: &str,
-    parent_kind: BufferKind,
-    raw: &RawBonus,
-) -> BufferBonus {
-    build_bonus(parent_id, parent_kind, raw)
 }
 
 static INSPIRE_RAW: OnceLock<Vec<RawInspireSource>> = OnceLock::new();

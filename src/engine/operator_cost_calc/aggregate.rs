@@ -47,12 +47,6 @@ fn module_total_cost(module: &RawModule) -> ItemCost {
     ItemCost::sum(&items)
 }
 
-/// 全モジュール(大陸限定含む)の合計。
-pub fn total_unique_eq_cost(op: &RawOperatorCost) -> ItemCost {
-    let items: Vec<ItemCost> = op.modules.iter().map(module_total_cost).collect();
-    ItemCost::sum(&items)
-}
-
 /// 大陸限定モジュールのみの合計。
 pub fn total_unique_eq_cost_cn_only(op: &RawOperatorCost) -> ItemCost {
     let items: Vec<ItemCost> = op
@@ -185,17 +179,13 @@ mod tests {
     }
 
     #[test]
-    fn unique_eq_totals_split_into_all_cn_only_and_global() {
+    fn unique_eq_totals_split_into_cn_only_and_global() {
         let mut o = op();
         o.modules = vec![
             module(false, &[&[("a", 1.0)], &[("a", 2.0)]]),
             module(true, &[&[("b", 5.0)], &[("b", 7.0)]]),
             module(false, &[&[("a", 100.0)]]),
         ];
-        assert_eq!(
-            items(&total_unique_eq_cost(&o)),
-            expect(&[("素材A", 103.0), ("素材B", 12.0)])
-        );
         assert_eq!(
             items(&total_unique_eq_cost_cn_only(&o)),
             expect(&[("素材B", 12.0)])

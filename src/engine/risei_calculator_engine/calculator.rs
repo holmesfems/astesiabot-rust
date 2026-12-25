@@ -213,12 +213,6 @@ impl BaseStageMatrix {
         }
     }
 
-    pub fn contains(&self, stage_id: &str) -> bool {
-        self.items
-            .values()
-            .any(|item| item.stage.stage_id == stage_id)
-    }
-
     /// カテゴリ`to_ja`名→選択中のステージコード（基準マップ表示用）。
     pub fn to_ja_display_map(&self) -> BTreeMap<String, String> {
         self.items
@@ -473,18 +467,6 @@ impl Calculator {
             last_updated: Utc::now(),
         })
     }
-
-    pub fn get_stage_dev(&self, target_stage: &StageItem) -> f64 {
-        if self.base_stage_matrix.contains(&target_stage.stage_id) {
-            return 0.0;
-        }
-        let cost = if target_stage.ap_cost > 0.0 {
-            target_stage.ap_cost
-        } else {
-            1.0
-        };
-        target_stage.get_std_dev(&self.values) / cost
-    }
 }
 
 /// 計算結果が満たすはずの性質を検査し、破れていたものの一覧を返す（空ならOK）。
@@ -598,6 +580,7 @@ mod tests {
     use crate::engine::external_source::ark_matrix::RawDropRecord;
     use crate::engine::external_source::ark_stages::RawStage;
     use crate::engine::risei_calculator_engine::stage_info::CategoryInstance;
+    use crate::engine::risei_calculator_engine::EngineSnapshot;
 
     fn item_names() -> Arc<ItemNames> {
         Arc::new(
@@ -679,37 +662,29 @@ mod tests {
     }
 
     #[test]
-    fn base_stage_matrix_contains_only_the_selected_stage_ids() {
-        let names = item_names();
-        let matrix = base_matrix(stage("base", 12, &names));
-        assert!(matrix.contains("base"));
-        assert!(!matrix.contains("other"));
-    }
-
-    #[test]
     fn stage_dev_of_a_base_stage_is_zero() {
         let names = item_names();
         let base = stage("base", 12, &names);
-        let calc = calculator(base.clone());
-        assert_eq!(calc.get_stage_dev(&base), 0.0);
+        let calc = EngineSnapshot::from_calculator(&calculator(base.clone()));
+        assert_eq!(calc.stage_dev(&base), 0.0);
     }
 
     /// 誤差は sqrt((0.05*2)^2 + (0.5*3)^2) = sqrt(2.26)、それを理性消費で割る。
     #[test]
     fn stage_dev_is_std_dev_divided_by_ap_cost() {
         let names = item_names();
-        let calc = calculator(stage("base", 12, &names));
+        let calc = EngineSnapshot::from_calculator(&calculator(stage("base", 12, &names)));
         let target = stage("target", 12, &names);
         let expected = 2.26f64.sqrt() / 12.0;
-        assert!((calc.get_stage_dev(&target) - expected).abs() < 1e-9);
+        assert!((calc.stage_dev(&target) - expected).abs() < 1e-9);
     }
 
     #[test]
     fn stage_dev_with_zero_ap_cost_is_not_divided() {
         let names = item_names();
-        let calc = calculator(stage("base", 12, &names));
+        let calc = EngineSnapshot::from_calculator(&calculator(stage("base", 12, &names)));
         let target = stage("target", 0, &names);
-        assert!((calc.get_stage_dev(&target) - 2.26f64.sqrt()).abs() < 1e-9);
+        assert!((calc.stage_dev(&target) - 2.26f64.sqrt()).abs() < 1e-9);
     }
 
     #[test]
