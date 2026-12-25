@@ -1,7 +1,8 @@
 use crate::api::AppState;
 use crate::bot::reply::{send_embed_reply, EmbedReply, MsgType};
 use crate::engine::external_source::operator_birthdays::OperatorBirthdays;
-use chrono::{DateTime, Datelike, FixedOffset, TimeZone, Utc};
+use chrono::{DateTime, Datelike, TimeZone, Utc};
+use chrono_tz::{Asia::Tokyo, Tz};
 use poise::serenity_prelude as serenity;
 use std::sync::Arc;
 
@@ -35,10 +36,7 @@ fn mention_str(names: &[String]) -> String {
 }
 
 /// 該当者がいなければ None。
-pub fn check_birthday(
-    birthdays: &OperatorBirthdays,
-    now: DateTime<FixedOffset>,
-) -> Option<EmbedReply> {
+pub fn check_birthday(birthdays: &OperatorBirthdays, now: DateTime<Tz>) -> Option<EmbedReply> {
     let reflected: Vec<String> = birthdays
         .on(now.month(), now.day())
         .map(|op| reflect_name(&op.name))
@@ -60,16 +58,11 @@ pub fn check_birthday(
     })
 }
 
-fn jst() -> FixedOffset {
-    FixedOffset::east_opt(9 * 3600).expect("valid JST offset")
-}
-
 /// 次の JST 0:00 までの Duration。
 pub(crate) fn duration_until_next_midnight_jst() -> std::time::Duration {
-    let offset = jst();
-    let now_jst = Utc::now().with_timezone(&offset);
+    let now_jst = Utc::now().with_timezone(&Tokyo);
     let tomorrow = now_jst.date_naive() + chrono::Duration::days(1);
-    let next_midnight = offset
+    let next_midnight = Tokyo
         .from_local_datetime(&tomorrow.and_hms_opt(0, 0, 0).expect("valid time"))
         .single()
         .expect("JST has no DST, always unambiguous");
@@ -85,7 +78,7 @@ pub(crate) fn duration_until_next_midnight_jst() -> std::time::Duration {
 pub async fn run(ctx: serenity::Context, channel_id: serenity::ChannelId, state: Arc<AppState>) {
     loop {
         tokio::time::sleep(duration_until_next_midnight_jst()).await;
-        let now_jst = Utc::now().with_timezone(&jst());
+        let now_jst = Utc::now().with_timezone(&Tokyo);
         let birthdays = state.external_source.operator_birthdays.get().await;
         if let Some(reply) = check_birthday(&birthdays, now_jst) {
             if let Err(e) = send_embed_reply(&ctx, channel_id, &reply).await {
@@ -110,11 +103,28 @@ mod tests {
         }
     }
 
-    fn at(month: u32, day: u32) -> DateTime<FixedOffset> {
-        jst()
+    fn at(month: u32, day: u32) -> DateTime<Tz> {
+        Tokyo
             .with_ymd_and_hms(2026, month, day, 0, 0, 0)
             .single()
             .unwrap()
+    }
+
+    #[test]
+    fn duration_until_next_midnight_lands_on_midnight_in_japan() {
+        let before = Utc::now();
+        let wait = duration_until_next_midnight_jst();
+        assert!(wait <= std::time::Duration::from_secs(24 * 60 * 60));
+        // `before` は関数の中の現在時刻より少し前なので、0:00 の直前になりうる
+        let jst = chrono::FixedOffset::east_opt(9 * 3600).unwrap();
+        let landed = (before + wait + chrono::Duration::seconds(5)).with_timezone(&jst);
+        assert!(
+            landed
+                .time()
+                .signed_duration_since(chrono::NaiveTime::MIN)
+                .num_seconds()
+                <= 5
+        );
     }
 
     #[test]

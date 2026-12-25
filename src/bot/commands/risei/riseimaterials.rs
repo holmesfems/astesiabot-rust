@@ -1,11 +1,8 @@
 use super::{
-    build_reference_block, build_stage_export_row, fmt_percent, fmt_value,
-    send_reply_with_attachment, server_from_bool,
+    fmt_percent, fmt_value, send_reply_with_attachment, server_from_bool, stage_export_attachment,
 };
 use crate::bot::data::{Context, Error};
 use crate::bot::reply::{EmbedReply, MsgType};
-use crate::bot::utils::xlsx::build_stage_export_xlsx;
-use crate::engine::risei_calculator_engine::server::stage_category_dict;
 use poise::serenity_prelude as serenity;
 
 const MAX_ITEMS: usize = 15;
@@ -92,24 +89,12 @@ pub async fn riseimaterials(
                     .risei_calculator
                     .snapshot(result.effective_server)
                     .await;
-                let category_dict = stage_category_dict(
+                Some(stage_export_attachment(
+                    &snapshot,
                     state.risei_calculator.stage_category(),
-                    result.effective_server,
-                );
-                let (columns, value_row, base_stage_row) =
-                    build_reference_block(&snapshot, &category_dict);
-                let column_refs: Vec<&str> = columns.iter().map(String::as_str).collect();
-                let rows: Vec<_> = result
-                    .stages
-                    .iter()
-                    .map(|s| build_stage_export_row(&s.raw, &snapshot, s.name.clone()))
-                    .collect();
-                let bytes =
-                    build_stage_export_xlsx(&column_refs, &value_row, &base_stage_row, &rows)?;
-                Some(serenity::CreateAttachment::bytes(
-                    bytes,
                     MATERIALS_XLSX_FILENAME,
-                ))
+                    result.stages.iter().map(|s| (&s.raw, s.name.as_str())),
+                )?)
             } else {
                 None
             };

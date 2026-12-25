@@ -2,21 +2,17 @@ use astesiabot_rust::api::{run_api, AppState};
 use astesiabot_rust::bot::run_bot;
 use astesiabot_rust::bot::services::moderation::ModerationState;
 use astesiabot_rust::engine;
-use chrono::{FixedOffset, TimeZone, Utc};
+use chrono::{TimeZone, Utc};
+use chrono_tz::Asia::Tokyo;
 use std::sync::Arc;
 
 /// 外部サイト情報の定期再fetchを行う時刻（可用性確保のため、利用者が少ない深夜帯に寄せる）。
 const EXTERNAL_SOURCE_REFRESH_HOUR_JST: u32 = 3;
 
-fn jst() -> FixedOffset {
-    FixedOffset::east_opt(9 * 3600).expect("valid JST offset")
-}
-
 /// 次の JST 3:00 までの Duration。
 fn duration_until_next_refresh_jst() -> std::time::Duration {
-    let offset = jst();
-    let now_jst = Utc::now().with_timezone(&offset);
-    let today_3am = offset
+    let now_jst = Utc::now().with_timezone(&Tokyo);
+    let today_3am = Tokyo
         .from_local_datetime(
             &now_jst
                 .date_naive()
