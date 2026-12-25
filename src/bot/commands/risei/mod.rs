@@ -6,8 +6,10 @@ pub mod riseistages;
 
 use crate::bot::data::{Context, Error};
 use crate::bot::reply::{to_embed_batches, EmbedReply};
-use crate::bot::utils::xlsx::StageExportRow;
-use crate::engine::risei_calculator_engine::server::StageCategoryInfo;
+use crate::bot::utils::xlsx::{build_stage_export_xlsx, StageExportRow};
+use crate::engine::risei_calculator_engine::server::{
+    stage_category_dict, StageCategoryFile, StageCategoryInfo,
+};
 use crate::engine::risei_calculator_engine::{EngineSnapshot, Server, StageItem};
 use poise::serenity_prelude as serenity;
 use std::collections::{BTreeMap, HashMap};
@@ -57,10 +59,9 @@ pub async fn send_reply_with_attachment(
 }
 
 /// csv_fileオプション用xlsxの参照ブロック(列見出し・理性価値行・基準ステージ行)を組み立てる。
-/// riseimaterials/riseistages/riseievents の3コマンドで共通。
 /// 換算行列・定番周回マップ行列のような検証用の生データは載せず、
 /// 「理性価値」「基準ステージ」の2行に簡略化している（詳細は`bot/utils/xlsx.rs`冒頭コメント参照）。
-pub fn build_reference_block(
+fn build_reference_block(
     snapshot: &EngineSnapshot,
     category_dict: &BTreeMap<String, StageCategoryInfo>,
 ) -> (Vec<String>, Vec<f64>, Vec<Option<String>>) {
@@ -91,7 +92,7 @@ pub fn build_reference_block(
 }
 
 /// csv_fileオプション用xlsxのステージ1行分を組み立てる（`raw`から生ドロップ率を取り出す）。
-pub fn build_stage_export_row(
+fn build_stage_export_row(
     raw: &Arc<StageItem>,
     snapshot: &EngineSnapshot,
     name: String,
@@ -108,6 +109,23 @@ pub fn build_stage_export_row(
     }
 }
 
+/// csv_fileオプションのxlsx添付。`stages`は (生のステージ, 表示名) を載せる順に渡す。
+pub fn stage_export_attachment<'a>(
+    snapshot: &EngineSnapshot,
+    category_file: &StageCategoryFile,
+    filename: &str,
+    stages: impl Iterator<Item = (&'a Arc<StageItem>, &'a str)>,
+) -> Result<serenity::CreateAttachment, Error> {
+    let category_dict = stage_category_dict(category_file, snapshot.values.server);
+    let (columns, value_row, base_stage_row) = build_reference_block(snapshot, &category_dict);
+    let column_refs: Vec<&str> = columns.iter().map(String::as_str).collect();
+    let rows: Vec<_> = stages
+        .map(|(raw, name)| build_stage_export_row(raw, snapshot, name.to_string()))
+        .collect();
+    let bytes = build_stage_export_xlsx(&column_refs, &value_row, &base_stage_row, &rows)?;
+    Ok(serenity::CreateAttachment::bytes(bytes, filename))
+}
+
 /// パーセント表示（小数点以下1桁）。
 pub fn fmt_percent(value: f64) -> String {
     format!("{:.1}%", value * 100.0)
@@ -116,4 +134,31 @@ pub fn fmt_percent(value: f64) -> String {
 /// 効率などの小数表示（小数点以下3桁）。
 pub fn fmt_value(value: f64) -> String {
     format!("{value:.3}")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::engine::external_source::ExternalSourceRegistry;
+    use crate::engine::risei_calculator_engine::RiseiCalculatorEngine;
+
+    #[tokio::test]
+    async fn stage_export_attachment_is_an_xlsx_with_the_given_name() {
+        let source = ExternalSourceRegistry::load(true).await;
+        let engine = RiseiCalculatorEngine::load(&source).await.unwrap();
+        for server in [Server::Global, Server::Mainland] {
+            let snapshot = engine.snapshot(server).await;
+            assert_eq!(snapshot.values.server, server);
+            let stages = snapshot.stage_info.main_stage_dict.values().take(3);
+            let attachment = stage_export_attachment(
+                &snapshot,
+                engine.stage_category(),
+                "Drop.xlsx",
+                stages.map(|s| (s, "stage")),
+            )
+            .unwrap();
+            assert_eq!(attachment.filename, "Drop.xlsx");
+            assert!(attachment.data.starts_with(b"PK"));
+        }
+    }
 }
