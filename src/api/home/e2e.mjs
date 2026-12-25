@@ -108,6 +108,17 @@ for (const [name, opts, base] of [["pc", { viewport: { width: 1440, height: 810 
     await flick(700, 60); await at(p, IDS[1], base); await flick(700, 60); await at(p, IDS[2], base); await flick(60, 700); await at(p, IDS[1], base);
     await flick(700, 60); await flick(700, 60); await flick(700, 60); await at(p, IDS[4], base);   // 続けて払ったぶんだけ進む
     assert.equal(await p.evaluate(() => free), 0);
+    // 左へ払うと次、右へ払うと前（上下に少しずれても）。環も指と同じ向きに動く。端の場面では止まる
+    const side = async (dx, dy = 0) => { const t = (type, k) => cdp.send("Input.dispatchTouchEvent", { type, touchPoints: k === null ? [] : [{ x: 195 + dx * (k - .5), y: 500 + dy * k }] }); await t("touchStart", 0); for (let k = 1; k <= 3; k++) { await t("touchMove", k / 3); } await t("touchEnd", null); };
+    const jump = async (i) => { await p.evaluate((h) => { location.hash = h; }, IDS[i]); await at(p, IDS[i], base); };
+    const mark = (i) => p.evaluate((n) => { const r = document.querySelectorAll("#dial .slot")[n].getBoundingClientRect(); return r.left + r.width / 2; }, i);
+    for (const dy of [0, -50, 50]) {
+      const x = await mark(4); await side(-260, dy); await at(p, IDS[5], base); assert.ok(await mark(4) < x);
+      const y = await mark(5); await side(260, dy); await at(p, IDS[4], base); assert.ok(await mark(5) > y);
+    }
+    await jump(0); await side(260); await at(p, IDS[0], base); await side(-260); await at(p, IDS[1], base);
+    await jump(IDS.length - 1); await side(-260); await at(p, IDS.at(-1), base); await side(260); await at(p, IDS.at(-2), base);
+    await jump(4); assert.equal(await p.evaluate(() => free), 0);
     await p.click("#toc-open"); await flick(500, 300); assert.ok(await p.evaluate(() => free) > 0); await p.click("#toc-dialog form button"); await at(p, IDS[4], base);   // 一覧の中は普通にスクロールできる
     await p.evaluate(() => { location.hash = "scribe"; }); await p.waitForTimeout(1900); await p.click("#scribe .label"); await p.waitForTimeout(200); await shot(p, "sp_credits");
     await p.click("#credits > button"); assert.equal(await p.isVisible("#credits"), false);

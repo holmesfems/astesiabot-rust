@@ -55,15 +55,19 @@ export class ScrollIntent {
   }
 }
 
-/** 指の1回の動きから、次へ（1）・前へ（-1）を1回だけ読む。速さや長さは見ない */
+/**
+ * 指の1回の動きから、次へ（1）・前へ（-1）を1回だけ読む。速さや長さは見ない。
+ * 画面をつまんで送る向き: 上か左へ払うと次、下か右へ払うと前。斜めは大きく動いたほうで決める。
+ */
 export class Swipe {
   constructor(need = 24) { this.need = need; this.from = null; }
-  start(y) { this.from = y; }
+  start(x, y) { this.from = { x, y }; }
   cancel() { this.from = null; }
-  move(y) {
-    if (this.from === null || Math.abs(y - this.from) < this.need) { return 0; }
-    const way = y < this.from ? 1 : -1;
+  move(x, y) {
+    if (this.from === null) { return 0; }
+    const dx = x - this.from.x, dy = y - this.from.y, d = Math.abs(dx) > Math.abs(dy) ? dx : dy;
+    if (Math.abs(d) < this.need) { return 0; }
     this.from = null;
-    return way;
+    return d < 0 ? 1 : -1;
   }
 }

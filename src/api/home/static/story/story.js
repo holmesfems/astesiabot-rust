@@ -167,15 +167,15 @@ function startStory() {
   const covered = () => root.classList.contains("opening") || dialog.open || $("#credits").matches(":popover-open");
   addEventListener("touchstart", (e) => {
     mine = e.touches.length === 1 && !covered() && (visualViewport?.scale ?? 1) < 1.01;   // 2本指の拡大と、拡大中の移動は任せる
-    if (mine) { swipe.start(e.touches[0].clientY); } else { swipe.cancel(); }
+    if (mine) { swipe.start(e.touches[0].clientX, e.touches[0].clientY); } else { swipe.cancel(); }
   }, { passive: true });
   addEventListener("touchmove", (e) => {
     if (!mine) { return; }
-    const y = e.touches[0].clientY;
+    const { clientX: x, clientY: y } = e.touches[0];
     // 先頭で下へ引くのは「引っぱって更新」に残す
-    if (wanted === 0 && swipe.from !== null && y > swipe.from) { mine = false; swipe.cancel(); return; }
+    if (wanted === 0 && swipe.from !== null && y - swipe.from.y > Math.abs(x - swipe.from.x)) { mine = false; swipe.cancel(); return; }
     if (e.cancelable) { e.preventDefault(); }
-    const way = swipe.move(y);
+    const way = swipe.move(x, y);
     if (way) { goto(wanted + way); }
   }, { passive: false });
   // capture: オープニングを飛ばすキー（opening.js）より先に見て、同じキーで場面まで動かないようにする
