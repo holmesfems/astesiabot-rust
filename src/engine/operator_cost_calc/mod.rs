@@ -56,13 +56,6 @@ impl ValueSet {
             &self.global
         }
     }
-
-    pub fn for_server(&self, server: Server) -> &RiseiValues {
-        match server {
-            Server::Global => &self.global,
-            Server::Mainland => &self.mainland,
-        }
-    }
 }
 
 /// 特化ランキング1件。

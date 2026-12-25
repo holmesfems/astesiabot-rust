@@ -430,7 +430,7 @@ fn build_source(
 }
 
 /// `RawConditional.bonus`をDTO(`BufferBonus`)へ変換する。`mult`指定はそのまま渡す
-/// (固定値`pct`/`flat`は`buffers::build_fixed_bonus`を再利用する)。
+/// (固定値`pct`/`flat`は`buffers::build_bonus`を再利用する)。
 fn build_bonus_dto(cond_id: &str, kind: BufferKind, bonus: &buffers::RawBonus) -> BufferBonus {
     if let Some(mult) = bonus.mult {
         return BufferBonus {
@@ -440,7 +440,7 @@ fn build_bonus_dto(cond_id: &str, kind: BufferKind, bonus: &buffers::RawBonus) -
             note: bonus.note.clone(),
         };
     }
-    buffers::build_fixed_bonus(cond_id, kind, bonus)
+    buffers::build_bonus(cond_id, kind, bonus)
 }
 
 /// `raw_conditional_sourced()`(YAML生データ)と`operator_combat`/`operator_data`/

@@ -106,19 +106,7 @@ impl RiseiCalculatorEngine {
     /// 表示・検索に必要な情報一式のスナップショットを取得する。常にキャッシュを読むだけで、
     /// fetchや再計算は行わない（更新は[`Self::refresh`]の責務）。
     pub async fn snapshot(&self, server: Server) -> EngineSnapshot {
-        let calc = self.lock_for(server).read().await;
-        EngineSnapshot {
-            stage_info: calc.stage_info.clone(),
-            values: calc.values.clone(),
-            base_stage_ids: calc
-                .base_stage_matrix
-                .items
-                .values()
-                .map(|item| item.stage.stage_id.clone())
-                .collect(),
-            base_stage_display: calc.base_stage_matrix.to_ja_display_map(),
-            last_updated: calc.last_updated,
-        }
+        EngineSnapshot::from_calculator(&*self.lock_for(server).read().await)
     }
 
     /// 指定サーバの理性価値表を計算した時刻（REST APIの`updated_at`用）。
@@ -203,6 +191,21 @@ pub fn filter_stages_by_show_min_times(
 }
 
 impl EngineSnapshot {
+    fn from_calculator(calc: &Calculator) -> Self {
+        Self {
+            stage_info: calc.stage_info.clone(),
+            values: calc.values.clone(),
+            base_stage_ids: calc
+                .base_stage_matrix
+                .items
+                .values()
+                .map(|item| item.stage.stage_id.clone())
+                .collect(),
+            base_stage_display: calc.base_stage_matrix.to_ja_display_map(),
+            last_updated: calc.last_updated,
+        }
+    }
+
     pub fn stage_dev(&self, stage: &StageItem) -> f64 {
         if self.base_stage_ids.contains(&stage.stage_id) {
             return 0.0;
