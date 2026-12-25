@@ -26,9 +26,12 @@ const maxJump = (a) => Math.max(...a.slice(1).map((x, i) => Math.abs(x - a[i])))
 { const s = new ScrollIntent(2, 1); assert.equal(s.read(1.4, .06), 1); assert.equal(s.read(1.2, .06), 0); }
 { const s = new ScrollIntent(12); assert.equal(s.read(7.2, .06), 7); s.settle(7); assert.equal(s.read(6.9, .06), 6); }
 { // どれだけ長く払っても1回の指で1場面。指を置き直せば次へ行ける
-  const s = new Swipe(24), drag = (from, to) => { s.start(from); let n = 0; for (let k = 1; k <= 20; k++) { n += s.move(from + (to - from) * k / 20); } return n; };
+  const s = new Swipe(24), pull = (dx, dy) => { s.start(200, 400); let n = 0; for (let k = 1; k <= 20; k++) { n += s.move(200 + dx * k / 20, 400 + dy * k / 20); } return n; }, drag = (from, to) => pull(0, to - from);
   assert.equal(drag(700, 20), 1); assert.equal(drag(20, 700), -1); assert.equal(drag(700, 690), 0); assert.equal(drag(700, 600), 1);
-  s.start(700); s.cancel(); assert.equal(s.move(100), 0);
+  s.start(0, 700); s.cancel(); assert.equal(s.move(0, 100), 0);
+  // 左へ払うと次、右へ払うと前。親指の弧で上下にずれても、横の向きで決まる
+  for (const dy of [-60, 0, 60]) { assert.equal(pull(-180, dy), 1); assert.equal(pull(180, dy), -1); }
+  for (const dx of [-60, 60]) { assert.equal(pull(dx, -180), 1); assert.equal(pull(dx, 180), -1); }
 }
 for (const s of SCENES) {
   for (const [a, b] of s.lines) { assert.ok(s.stars[a] && s.stars[b], `${s.id}: 線 ${a}-${b}`); }
