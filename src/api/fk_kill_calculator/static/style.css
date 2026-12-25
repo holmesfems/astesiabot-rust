@@ -78,6 +78,10 @@ summary{cursor:pointer;color:var(--faint);font-size:12px}
 .pick-item span{min-width:0;overflow-wrap:anywhere}
 .pick-sub{font-size:11px;color:var(--faint)}
 .pick-item .pick-sub:last-child{flex-shrink:0;max-width:55%;text-align:right}
+/* Wave の最後に出る敵 */
+.is-last{background:rgba(240,196,25,.13);box-shadow:inset 4px 0 0 var(--gold)}
+.is-last .pick-item{padding-left:14px}
+.last-mark{display:block;color:var(--gold);font-size:11.5px;font-weight:700}
 .pick-tag{color:var(--gold)}
 .stage-name{margin:8px 0 0;font-size:12.5px}
 .stage-picked-name{margin:8px 0 0;font-size:12.5px}

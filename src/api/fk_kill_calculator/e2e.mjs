@@ -2020,7 +2020,10 @@ async function runStagePickerScenario(browser, baseUrl) {
     await page.locator('#stage-query').press('Enter');
     await enemies.first().waitFor();
     ok('stage: picking a stage alone does not change the enemy', (await enemyValues()) === '0/0/0', await enemyValues());
-    ok('stage: bosses are listed first', (await enemies.first().innerText()).includes('ボス'));
+    const listed = await enemies.evaluateAll((els) => els.map((el) => ({ last: !!el.closest('.is-last'), text: el.innerText })));
+    ok('stage: the last enemies of the waves come first with a mark, then bosses',
+      listed[0].last && listed[0].text.includes('最後') && listed.find((e) => !e.last).text.includes('ボス')
+        && listed.findIndex((e) => !e.last) === listed.filter((e) => e.last).length, JSON.stringify(listed));
 
     // --- 敵を選ぶ → 難度を変える ---
     await fillEnemy(page, '#enemy-hp', '1');
@@ -2071,9 +2074,10 @@ async function runStagePickerScenario(browser, baseUrl) {
     await page.fill('#stage-query', 'IG-S-4');
     await candidates.first().click();
     await enemies.first().waitFor();
-    ok('stage: long enemy list is cut to 10', (await enemies.count()) === 10);
+    ok('stage: long enemy list is cut to 10 besides the last enemies', (await page.locator('li:not(.is-last) > [data-action="pick-enemy"]').count()) === 10);
+    const cut = await enemies.count();
     await page.click('[data-action="show-all-enemies"]');
-    ok('stage: "もっと見る" shows the rest', (await enemies.count()) > 10, await enemies.count());
+    ok('stage: "もっと見る" shows the rest', (await enemies.count()) > cut, await enemies.count());
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
     ok('stage: no horizontal scroll at 420px', overflow <= 0, overflow);
 
