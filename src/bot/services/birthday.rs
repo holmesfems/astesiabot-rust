@@ -111,6 +111,23 @@ mod tests {
     }
 
     #[test]
+    fn duration_until_next_midnight_lands_on_midnight_in_japan() {
+        let before = Utc::now();
+        let wait = duration_until_next_midnight_jst();
+        assert!(wait <= std::time::Duration::from_secs(24 * 60 * 60));
+        // `before` は関数の中の現在時刻より少し前なので、0:00 の直前になりうる
+        let jst = chrono::FixedOffset::east_opt(9 * 3600).unwrap();
+        let landed = (before + wait + chrono::Duration::seconds(5)).with_timezone(&jst);
+        assert!(
+            landed
+                .time()
+                .signed_duration_since(chrono::NaiveTime::MIN)
+                .num_seconds()
+                <= 5
+        );
+    }
+
+    #[test]
     fn mention_str_joins_with_japanese_conjunctions() {
         assert_eq!(mention_str(&[]), "");
         assert_eq!(mention_str(&["リード".to_string()]), "リード");
