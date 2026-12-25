@@ -1,7 +1,7 @@
 // 星図の物語（/HomeStory）の、DOM に触らない計算と挿絵のデータを確かめる。
 // & "C:\Program Files\nodejs\node.exe" src/api/home/verify.mjs
 import assert from "node:assert/strict";
-import { DURATION, Journey, ScrollIntent } from "./static/story/motion.js";
+import { DURATION, Journey, ScrollIntent, Swipe } from "./static/story/motion.js";
 import { SCENES } from "./static/story/scenes.js";
 
 const run = (j, sec) => { const seen = []; for (let t = 0; t < sec - 1e-9; t += 1 / 60) { j.step(1 / 60); seen.push(j.pos); } return seen; };
@@ -25,6 +25,11 @@ const maxJump = (a) => Math.max(...a.slice(1).map((x, i) => Math.abs(x - a[i])))
   assert.equal(s.read(.2, .06), 1); assert.equal(s.read(.0, .06), 0); }
 { const s = new ScrollIntent(2, 1); assert.equal(s.read(1.4, .06), 1); assert.equal(s.read(1.2, .06), 0); }
 { const s = new ScrollIntent(12); assert.equal(s.read(7.2, .06), 7); s.settle(7); assert.equal(s.read(6.9, .06), 6); }
+{ // どれだけ長く払っても1回の指で1場面。指を置き直せば次へ行ける
+  const s = new Swipe(24), drag = (from, to) => { s.start(from); let n = 0; for (let k = 1; k <= 20; k++) { n += s.move(from + (to - from) * k / 20); } return n; };
+  assert.equal(drag(700, 20), 1); assert.equal(drag(20, 700), -1); assert.equal(drag(700, 690), 0); assert.equal(drag(700, 600), 1);
+  s.start(700); s.cancel(); assert.equal(s.move(100), 0);
+}
 for (const s of SCENES) {
   for (const [a, b] of s.lines) { assert.ok(s.stars[a] && s.stars[b], `${s.id}: 線 ${a}-${b}`); }
   assert.equal(new Set(s.lines.flat()).size, s.stars.length, `${s.id}: どの線にもつながらない星がある`);

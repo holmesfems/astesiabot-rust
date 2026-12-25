@@ -102,6 +102,13 @@ for (const [name, opts, base] of [["pc", { viewport: { width: 1440, height: 810 
     const cdp = await p.context().newCDPSession(p), T = (type, y) => cdp.send("Input.dispatchTouchEvent", { type, touchPoints: y === null ? [] : [{ x: 195, y }] });
     const swipe = async (a, b) => { await T("touchStart", a); for (let k = 1; k <= 8; k++) { await T("touchMove", a + (b - a) * k / 8); await p.waitForTimeout(16); } await T("touchEnd", null); await p.waitForTimeout(1900); };
     await swipe(480, 300); await at(p, IDS[1], base); await swipe(300, 480); await at(p, IDS[0], base);
+    // 強く払っても1場面だけ。指の動きでページをスクロールさせない（慣性とアドレスバーの出入りを起こさない）
+    await p.evaluate(() => { window.free = 0; addEventListener("touchmove", (e) => { free += !e.defaultPrevented; }); });
+    const flick = async (a, b) => { await T("touchStart", a); for (let k = 1; k <= 3; k++) { await T("touchMove", a + (b - a) * k / 3); } await T("touchEnd", null); };
+    await flick(700, 60); await at(p, IDS[1], base); await flick(700, 60); await at(p, IDS[2], base); await flick(60, 700); await at(p, IDS[1], base);
+    await flick(700, 60); await flick(700, 60); await flick(700, 60); await at(p, IDS[4], base);   // 続けて払ったぶんだけ進む
+    assert.equal(await p.evaluate(() => free), 0);
+    await p.click("#toc-open"); await flick(500, 300); assert.ok(await p.evaluate(() => free) > 0); await p.click("#toc-dialog form button"); await at(p, IDS[4], base);   // 一覧の中は普通にスクロールできる
     await p.evaluate(() => { location.hash = "scribe"; }); await p.waitForTimeout(1900); await p.click("#scribe .label"); await p.waitForTimeout(200); await shot(p, "sp_credits");
     await p.click("#credits > button"); assert.equal(await p.isVisible("#credits"), false);
   }
