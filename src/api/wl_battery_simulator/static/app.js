@@ -1,5 +1,5 @@
-import { optimize, parseIntegerInput } from "./optimizer.js";
-import { renderResult, renderError } from "./render.js";
+import { optimize, parseIntegerInput } from "./optimizer.js?v=2";
+import { renderResult, renderError } from "./render.js?v=2";
 
 const codeValue = document.getElementById("codeValue");
 const inputFreq = document.getElementById("input_freq");
@@ -22,13 +22,6 @@ function showToast(message = "コピー完了しました") {
 
 // 図面ID -> 表示内容 のマップ
 const blueprintMap = {
-  CTL_1: {
-    code: "EFO01iUIAE8OIE29i72U4",
-    inputFreq: "1.5/s",
-    imgSrc: "/WLBatterySimulator/static/blueprint.png",
-    imgAlt: "発電制御器 設計図（入力1.5/min）",
-    tutorial: null,
-  },
   CTL_3: {
     code: "EFO01iUIAE8OIE2u272U4",
     inputFreq: "30/s 倉庫入力",
@@ -37,6 +30,13 @@ const blueprintMap = {
     tutorial: "https://youtu.be/Wq1ki2xgoEQ",
   },
   CTL_4: {
+    code: "EFO012O9Eo1I9o819eIOo",
+    inputFreq: "30/s 倉庫入力",
+    imgSrc: "/WLBatterySimulator/static/blueprint3.png",
+    imgAlt: "発電制御器 設計図（可変周期）",
+    tutorial: "https://youtu.be/Wq1ki2xgoEQ",
+  },
+  CTL_5: {
     code: "EFO012O9Eo1I9o819eIOo",
     inputFreq: "30/s 倉庫入力",
     imgSrc: "/WLBatterySimulator/static/blueprint3.png",
@@ -81,12 +81,7 @@ function calculate() {
     renderError("入力値が不正です。");
     return;
   }
-  const { result, error } = optimize(
-    requiredPower,
-    storageMargin,
-    data.get("use_margin_under_5") !== null,
-    selector.value
-  );
+  const { result, error } = optimize(requiredPower, storageMargin, selector.value);
   if (error) {
     renderError(error);
   } else {

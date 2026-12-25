@@ -1,12 +1,12 @@
 // 必要電力と図面から、推奨設定と蓄電量の時系列を求める（DOM 非依存。表示は render.js）。
 
-import { MAX_STORAGE, minValue, searchFitPlanForOneClock, searchPlanForClockCircuit } from "./battery_sim.js";
+import { MAX_STORAGE, minValue, searchPlanForClockCircuit } from "./battery_sim.js?v=2";
 
-// 図面ごとの最大発電量と、制御回路の合流器の向き(表示用。0のビットに置く)。
+// 図面ごとの最大発電量（電池1個の発電量）。
 const BLUEPRINTS = {
-  CTL_1: { maxPower: 1600, merger: "left" }, // PWM回路
-  CTL_3: { maxPower: 1600, merger: "right" }, // 周期回路(武陵小電池)
-  CTL_4: { maxPower: 3200, merger: "right" }, // 周期回路(武陵中電池)
+  CTL_3: { maxPower: 1600 }, // 周期回路(武陵小電池)
+  CTL_4: { maxPower: 3200 }, // 周期回路(武陵中電池)
+  CTL_5: { maxPower: 6400 }, // 周期回路(武陵大電池)
 };
 
 // フォームの文字列を整数として読む（小数・空欄は不可）。
@@ -23,7 +23,7 @@ function validateRequiredPower(x) {
 }
 
 // 残電量安全マージンは蓄電量の範囲（0〜MAX_STORAGE。フォームの min/max と同じ）に限る。
-// 範囲外の値は周期回路(CTL_3/CTL_4)の周期を 0 以下にし、clockToBit が暴走するため。
+// 範囲外の値は周期を 0 以下にし、clockToBit が暴走するため。
 function validateStorageMargin(x) {
   if (x < 0 || x > MAX_STORAGE) {
     return `残電量安全マージンは 0以上 ${MAX_STORAGE}以下の整数で入力してください。`;
@@ -41,15 +41,15 @@ function round2(x) {
 // 戻り値は { result } か { error }。result:
 //   required_power, remainder(最大発電量で割った余り。0ならフル稼働のみで賄える),
 //   setting_display(「[最大発電]×[商]+余り」形式), time_series, remaining_series,
-//   bit_str(制御回路のビット。1=交差器 0=合流器), merger("left"|"right"),
-//   lowest_storage, save_battery, clock(周期設定の表示。PWM回路は null)
-export function optimize(requiredPower, storageMargin, useMarginUnder5, blueprintId) {
+//   bit_str(制御回路のビット。1=交差器 0=合流器),
+//   lowest_storage, save_battery, clock(周期設定の表示。周期制御が不要なら null)
+export function optimize(requiredPower, storageMargin, blueprintId) {
   const blueprint = BLUEPRINTS[blueprintId];
   if (!blueprint) return { error: "存在しない図面です" };
   const error = validateRequiredPower(requiredPower) ?? validateStorageMargin(storageMargin);
   if (error) return { error };
 
-  const { maxPower, merger } = blueprint;
+  const { maxPower } = blueprint;
   const quotient = Math.trunc(requiredPower / maxPower);
   const remainder = requiredPower % maxPower;
 
@@ -63,7 +63,6 @@ export function optimize(requiredPower, storageMargin, useMarginUnder5, blueprin
         time_series: [],
         remaining_series: [],
         bit_str: "",
-        merger,
         lowest_storage: MAX_STORAGE,
         save_battery: 0.0,
         clock: null,
@@ -71,12 +70,7 @@ export function optimize(requiredPower, storageMargin, useMarginUnder5, blueprin
     };
   }
 
-  const fitPlan =
-    blueprintId === "CTL_1"
-      ? searchFitPlanForOneClock(remainder, storageMargin, useMarginUnder5, 40)
-      : searchPlanForClockCircuit(remainder, storageMargin, maxPower);
-  const clock = blueprintId === "CTL_1" ? null : `${fitPlan.clock}s`;
-
+  const fitPlan = searchPlanForClockCircuit(remainder, storageMargin, maxPower);
   const needPowerDisplay = round2(fitPlan.need_power);
   return {
     result: {
@@ -86,10 +80,9 @@ export function optimize(requiredPower, storageMargin, useMarginUnder5, blueprin
       time_series: fitPlan.sim_result.time,
       remaining_series: fitPlan.sim_result.value,
       bit_str: fitPlan.bit_str,
-      merger,
       lowest_storage: minValue(fitPlan.sim_result),
       save_battery: round2(1.5 * 60.0 * 24.0 * (1.0 - fitPlan.need_power / fitPlan.max_power)),
-      clock,
+      clock: `${fitPlan.clock}s`,
     },
   };
 }

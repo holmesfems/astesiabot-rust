@@ -74,7 +74,8 @@ async function runMainScenario(browser, baseUrl) {
     ok('result hidden before calculating', await page.locator('#result').isHidden());
     ok('chart shows the placeholder before calculating',
       (await page.locator('#tvChart').innerText()).includes('計算後に表示されます'));
-    ok('CTL_2 is no longer offered', (await page.locator('#blueprintSelector option[value="CTL_2"]').count()) === 0);
+    const options = await page.locator('#blueprintSelector option').evaluateAll((os) => os.map((o) => o.value));
+    ok('blueprints offered', options.join(',') === 'CTL_3,CTL_4,CTL_5', options.join(','));
 
     // 既定の図面（CTL_4: 武陵中電池）で計算する。期待値は移す前の Rust 版と同じ（testdata/golden.json）。
     ok('default blueprint is CTL_4', (await page.inputValue('#blueprintSelector')) === 'CTL_4');
@@ -93,26 +94,27 @@ async function runMainScenario(browser, baseUrl) {
       await page.locator('#result img[src$="merger.png"]').first().evaluate((i) => i.style.transform === 'rotate(180deg)'));
     ok('chart drawn for CTL_4 230', (await chartPoints(page)) === 5, await chartPoints(page));
 
-    // 図面を切り替えると、入力済みの必要電力で計算し直す（CTL_1: PWM回路）。
-    await page.selectOption('#blueprintSelector', 'CTL_1');
-    const result1 = await page.locator('#result').innerText();
-    ok('switching blueprint recalculates (CTL_1 230)', result1.includes('推奨発電量: 250') && !result1.includes('周期設定'), result1);
-    ok('CTL_1 mergers are not rotated',
-      await page.locator('#result img[src$="merger.png"]').first().evaluate((i) => i.style.transform === ''));
-    ok('chart redrawn for CTL_1 (65 points)', (await chartPoints(page)) === 65, await chartPoints(page));
-    ok('blueprint code follows the selection', (await page.locator('#codeValue').innerText()) === 'EFO01iUIAE8OIE29i72U4');
+    ok('blueprint code of CTL_4', (await page.locator('#codeValue').innerText()) === 'EFO012O9Eo1I9o819eIOo');
+
+    // 図面を切り替えると、入力済みの必要電力で計算し直す（CTL_5: 武陵大電池）。
+    await calc(page, 3200);
+    await page.selectOption('#blueprintSelector', 'CTL_5');
+    const result5 = await page.locator('#result').innerText();
+    ok('switching blueprint recalculates (CTL_5 3200)', result5.includes('推奨発電量: 3764.71') && result5.includes('周期設定: 68s'), result5);
+    ok('blueprint code of CTL_5 is the same as CTL_4', (await page.locator('#codeValue').innerText()) === 'EFO012O9Eo1I9o819eIOo');
+    ok('chart redrawn for CTL_5', (await chartPoints(page)) === 5, await chartPoints(page));
 
     // 最大発電量の倍数ちょうどなら、制御回路は不要。
-    await calc(page, 3200);
+    await calc(page, 12800);
     const resultFull = await page.locator('#result').innerText();
-    ok('multiple of max power: setting is 1600×2', resultFull.includes('推奨発電量: 1600×2'), resultFull);
+    ok('multiple of max power: setting is 6400×2', resultFull.includes('推奨発電量: 6400×2'), resultFull);
     ok('multiple of max power: no circuit parts', (await page.locator('#result img').count()) === 0);
     ok('multiple of max power: chart says no control needed',
       (await page.locator('#tvChart').innerText()).includes('周期制御は不要です'));
 
     // 最大発電量を超えると按分する。
-    await calc(page, 1605);
-    ok('over max power: 1600×1+…', (await page.locator('#result').innerText()).includes('推奨発電量: 1600×1+'));
+    await calc(page, 6405);
+    ok('over max power: 6400×1+…', (await page.locator('#result').innerText()).includes('推奨発電量: 6400×1+'));
 
     checkLog('main', log);
   } finally {
