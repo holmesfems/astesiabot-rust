@@ -1,4 +1,4 @@
-// トップページの星空（src/api/home/static/planisphere.js）が読む星データ
+// トップページの星空（src/api/home/static/story/）が読む星データ
 // src/api/home/static/stars.json と、黄道十二星座の線 zodiac_lines.json を、
 // Yale Bright Star Catalog から生成するスクリプト。
 // 生成物は git commit して配信する。ビルド時には実行しない（等級の閾値を変えたいときだけ手で回す）。
@@ -9,7 +9,7 @@
 // データ出典: Yale Bright Star Catalog, 5th Revised Ed.（Hoffleit & Warren 1991）
 //   CDS/VizieR V/50  https://cdsarc.cds.unistra.fr/viz-bin/cat/V/50
 //   catalog.gz（約570KB）を実行時に取得する。星の位置・等級は事実のデータだが、
-//   配布元の利用条件に従うこと（README のデータ出典と、トップのフッターに明記している）。
+//   配布元の利用条件に従うこと（README のデータ出典と、トップの出典の札に明記している）。
 //
 // 出力は [赤経°*10, 赤緯°*10, 実視等級*10, B-V*10] を丸めた整数4つ組の配列。空白なしの1行。
 // 明るい星が先頭に来るよう等級の昇順に並べる（描画側が先頭から使える）。

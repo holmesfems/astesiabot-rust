@@ -353,7 +353,6 @@ mod tests {
             "/LodChestSolver/en",
             "/FrameKillCalculator",
             "/ArknightsMCP",
-            "/HomeStory",
         ] {
             let html = get_html(path).await;
             let head = &html[..html.find("</head>").expect(path)];

@@ -71,7 +71,7 @@ python skills/tests/test_arknights_base_shift.py   # 配布するスキルのス
 - 環境変数は `.env` に一覧がある（DISCORD_TOKEN、CLOUDVISION_API_KEY、CHANNEL_ID_*、FK_SHEETS_*、
   YouTube 関係など）。足りないと起動時に panic する（YouTube のお知らせだけは任意で、無ければ起動しない）。
 - 動作確認の URL: `/recruitment/`（POST）、`/WLBatterySimulator`、`/EFRecipeCalculator`、
-  `/HomeStory`、`/LodChestSolver`（`/en`）、`/FrameKillCalculator`（`/catalog.json`）、
+  `/LodChestSolver`（`/en`）、`/FrameKillCalculator`（`/catalog.json`）、
   `/api/risei`、`/api/operators/profile`、`/api/operators/base_skills`、`/api/recruitment/calc`、`/mcp`（POST。MCP）、`/ArknightsMCP`（MCP の案内）、`/skills/arknights-base-shift.zip`（配布するスキル）、`/robots.txt`、`/sitemap.xml`。
 
 ## Windows での注意

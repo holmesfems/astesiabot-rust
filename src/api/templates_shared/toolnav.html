@@ -1,11 +1,10 @@
 <!-- ツール切り替えヘッダーチップ。各ツールのstyle.cssには依存させず、
      ここだけで完結するCSSを持つ(toolnav- prefixで衝突回避)。
-     include先のTemplate structが active_tool("home"/"wl"/"ef"/"lod"/"fkc") と
+     include先のTemplate structが active_tool("wl"/"ef"/"lod"/"fkc") と
      lang("ja"/"en") を持っていることが前提。 -->
 <nav class="toolnav-bar" aria-label="{% if lang == "en" %}Switch tool{% else %}ツール切り替え{% endif %}">
   <span class="toolnav-label">{% if lang == "en" %}Tools{% else %}ツール{% endif %}</span>
-  <a class="toolnav-chip{% if active_tool == "home" %} toolnav-chip-active{% endif %}"
-     href="/"{% if active_tool == "home" %} aria-current="page"{% endif %}>{% if lang == "en" %}Home{% else %}ホーム{% endif %}</a>
+  <a class="toolnav-chip" href="/">{% if lang == "en" %}Home{% else %}ホーム{% endif %}</a>
   <a class="toolnav-chip{% if active_tool == "wl" %} toolnav-chip-active{% endif %}"
      href="/WLBatterySimulator"{% if active_tool == "wl" %} aria-current="page"{% endif %}>{% if lang == "en" %}Battery Sim{% else %}武陵発電計算機{% endif %}</a>
   <a class="toolnav-chip{% if active_tool == "ef" %} toolnav-chip-active{% endif %}"
@@ -17,7 +16,6 @@
 </nav>
 <style>
   /* 色はページ側で --toolnav-* を定義すると上書きできる(未定義なら下の既定値)。
-     今はトップページ(home_index.html)だけが紺と金に変えている。
      選択中チップの枠は box-shadow で描く(border だと既定のページでもチップの大きさが変わるため)。 */
   /* 狭い画面でも折り返さず1行のまま横スクロールさせる(折り返すと sticky のバーが
      縦に膨らんで本文を覆うため)。スクロールバーは細くして目立たせない。 */

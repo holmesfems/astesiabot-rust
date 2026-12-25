@@ -5,18 +5,12 @@
 // 付いているときだけ動く。流れは
 //   星占盤の輪 → 天球儀 → 2本の軌道を星が一周 → 細剣が上から刺さる → 着地の閃光
 // で、元の単独版（約5.4秒）から各段の開始を前倒しして重ね、全体を約2秒にしている。
-// 再生中は、星空の北極とダイヤル(planisphere.js)もエンブレムの位置・大きさに置かれている
-// （エンブレムの環とダイヤルの環は同じ幾何なので重なる。環はエンブレム側が描き、ダイヤルの環は隠してある）。
-// 自然に再生が終わったら html.opening-done を付ける。すると CSS が一斉に
-//   ・ダイヤルの環を出し、エンブレム側の環を隠す（環が途切れずにつながって見える）
-//   ・エンブレムの残りをフェードアウト、星座記号をフェードイン
-//   ・ダイヤルと空を本来の位置（本文カバーの右辺）へ滑らせる（FLIP。planisphere.js が置いた
-//     --open-tx/ty/s の姿から transition で戻る）
-//   ・ツールナビ・本文・目印を遅れてフェードイン
-// する。スライドが終わったらオーバーレイを DOM から外して html.opening を外す。
+// 再生中は、星空の北極と環もエンブレムの位置・大きさに置かれている（story/story.css）。
+// 自然に再生が終わったら html.opening-done を付ける。すると CSS がエンブレムを消しながら環を出し、
+// 本来の位置へ滑らせる。それが済んだらオーバーレイを DOM から外して html.opening を外す。
 // オーバーレイのクリック/タップか任意のキーでスキップすると、これらをすべて飛ばして
 // その場で本来の姿にする（クラスを外すだけ。transition の規則は html.opening-done の下にしか無いので動かない）。
-// 終わりは window の CustomEvent "home-opening-end"（detail.skipped）で planisphere.js に知らせる。
+// 終わりは window の CustomEvent "home-opening-end"（detail.skipped）で story/story.js に知らせる。
 // 装飾専用なので、途中で例外が出ても本文を隠したままにしない（catch で即座に終わらせる）。
 (function(){
   "use strict";
@@ -35,8 +29,7 @@
     ORB: 350, ORB_DUR: 1000,                        // 軌道（星が一周する）
     SWORD: 1000, SWORD_DUR: 380,                    // 細剣の差し込み（軌道の終わりに重ねる）
     AFTER: 700,                                     // 着地から再生終了まで（閃光の余韻）
-    // 本文への切り替え。html.opening-done が付いてからの長さで、home_index.html の CSS の transition と揃える:
-    //   スライド .7s / エンブレムのフェード .35s / 星座記号 .45s(遅れ .15s) / 本文 .45s(遅れ .25s)
+    // 本文への切り替え。html.opening-done が付いてからの長さで、story/story.css の transition と揃える
     HANDOFF: 750   // CSS の最長(.7s)より少し長くして、遷移の終わる前にクラスを外して姿が跳ぶことがないようにする
   };
   var IMPACT = T.SWORD + T.SWORD_DUR;

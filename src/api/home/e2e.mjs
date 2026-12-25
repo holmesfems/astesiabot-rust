@@ -1,4 +1,4 @@
-// 星図の物語（/HomeStory）を実ブラウザで確かめる。serve_web は自分で起動して、最後に止める。
+// トップの星図の物語を実ブラウザで確かめる。serve_web は自分で起動して、最後に止める。
 // & "C:\Program Files\nodejs\node.exe" src/api/home/e2e.mjs [スクリーンショットの置き場]
 import assert from "node:assert/strict";
 import { execSync, spawn } from "node:child_process";
@@ -20,7 +20,7 @@ for (let k = 0; ; k++) {
 }
 
 const IDS = SCENES.map((s) => s.id);
-const out = process.argv[2], URL_ = `http://127.0.0.1:${port}/HomeStory`;
+const out = process.argv[2], URL_ = `http://127.0.0.1:${port}/`;
 const browser = await chromium.launch(), errors = [];
 
 async function open(opts, hash = "") {
