@@ -88,7 +88,12 @@
     .url-box code{flex-basis:100%;order:2}
     .url-box .label{order:1}
     button.copy{order:3}
-    td code{white-space:normal;word-break:break-all}
+    /* 2列のままだとどちらかの列が読めない細さになるので、ツール名の下に説明を置く */
+    table,tbody,tr,td{display:block}
+    thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+    tr{padding:12px 0;border-bottom:1px solid rgba(143,122,72,.25)}
+    td{padding:0;border:0}
+    td.desc{margin-top:2px}
   }
 </style>
 </head>
@@ -143,11 +148,12 @@
   </ol>
 
   <h2>使えるツール</h2>
-  <table>
-    <thead><tr><th>ツール</th><th>内容</th></tr></thead>
+  {# スマホ幅で display を変えても表として読み上げられるように role を書いておく #}
+  <table role="table">
+    <thead role="rowgroup"><tr role="row"><th role="columnheader">ツール</th><th role="columnheader">内容</th></tr></thead>
     <tbody>
     {% for tool in tools %}
-      <tr><td><code>{{ tool.name }}</code></td><td class="desc">{{ tool.description }}<span class="example">例: <code>{{ tool.example }}</code></span></td></tr>
+      <tr role="row"><td role="cell"><code>{{ tool.name }}</code></td><td role="cell" class="desc">{{ tool.description }}<span class="example">例: <code>{{ tool.example }}</code></span></td></tr>
     {% endfor %}
     </tbody>
   </table>

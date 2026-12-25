@@ -40,6 +40,8 @@ cargo run --release --bin fit_tag_templates  # 箱とタグの対応を決めて
 & "C:\Program Files\nodejs\node.exe" src/api/ef_recipe_calculator/e2e.mjs
 & "C:\Program Files\nodejs\node.exe" src/api/wl_battery_simulator/verify.mjs
 & "C:\Program Files\nodejs\node.exe" src/api/wl_battery_simulator/e2e.mjs
+& "C:\Program Files\nodejs\node.exe" src/api/home/verify.mjs
+& "C:\Program Files\nodejs\node.exe" src/api/home/e2e.mjs
 & "$env:LOCALAPPDATA\biome-2.6.6\biome-win32-x64.exe" lint   # JS の lint（設定は biome.json。CI は biome ci --error-on-warnings）
 python skills/tests/test_arknights_base_shift.py   # 配布するスキルのスクリプトのテスト（CI でも回す）
 ```
@@ -69,7 +71,7 @@ python skills/tests/test_arknights_base_shift.py   # 配布するスキルのス
 - 環境変数は `.env` に一覧がある（DISCORD_TOKEN、CLOUDVISION_API_KEY、CHANNEL_ID_*、FK_SHEETS_*、
   YouTube 関係など）。足りないと起動時に panic する（YouTube のお知らせだけは任意で、無ければ起動しない）。
 - 動作確認の URL: `/recruitment/`（POST）、`/WLBatterySimulator`、`/EFRecipeCalculator`、
-  `/LodChestSolver`（`/en`）、`/FrameKillCalculator`（`/catalog.json`）、
+  `/HomeStory`、`/LodChestSolver`（`/en`）、`/FrameKillCalculator`（`/catalog.json`）、
   `/api/risei`、`/api/operators/profile`、`/api/operators/base_skills`、`/api/recruitment/calc`、`/mcp`（POST。MCP）、`/ArknightsMCP`（MCP の案内）、`/skills/arknights-base-shift.zip`（配布するスキル）、`/robots.txt`、`/sitemap.xml`。
 
 ## Windows での注意

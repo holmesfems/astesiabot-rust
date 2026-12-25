@@ -6,6 +6,8 @@
       "src/api/wl_battery_simulator/**/*.{js,mjs}",
       "src/api/lod_chest_solver/**/*.{js,mjs}",
       "src/api/fk_kill_calculator/**/*.{js,mjs}",
+      "src/api/home/*.mjs",
+      "src/api/home/static/story/*.js",
       "!**/*.min.js"
     ]
   },

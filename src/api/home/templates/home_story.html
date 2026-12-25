@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<meta name="robots" content="noindex">
+<title>アステシアちゃんbot | アークナイツ便利ツール</title>
+{% include "head_icons.html" %}
+<meta name="description" content="アークナイツ Discordサーバー「フレーム鯖(F鯖)」のbot「アステシアちゃん」と、無料で使える便利ツールの紹介ページ。">
+<script>
+  {# 描く前に決めないと、縦の一覧やできあがりの姿が一瞬見えてしまうので <head> に置く。
+     opening: オープニング（home_opening.html + /static/opening.js）を再生する。タブごとに最初の1回だけ。
+              場面を指した #… で来た人には出さない。?opening 付きなら毎回再生する（確認用）。
+     waiting: story.js が動き出すまで縦の一覧を隠す。
+     どちらも、スクリプトが読めなかったときに隠したままにしないよう保険で外す。 #}
+  (function(){
+    try {
+      if(matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+      var root = document.documentElement;
+      root.classList.add("waiting");
+      setTimeout(function(){ root.classList.remove("waiting"); }, 3000);
+      if(!/[?&]opening(?:[=&]|$)/.test(location.search)){
+        if(location.hash || sessionStorage.getItem("story-opening-seen")) return;
+      }
+      sessionStorage.setItem("story-opening-seen", "1");
+      root.classList.add("opening");
+      setTimeout(function(){
+        var el = document.getElementById("opening");
+        if(el) el.remove();
+        root.classList.remove("opening", "opening-done");
+      }, 6000);
+    } catch(e) {}
+  })();
+</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Shippori+Mincho+B1:wght@500&amp;display=swap&amp;text={{ font_text }}" rel="stylesheet">
+<link rel="stylesheet" href="{{ assets }}/story.css">
+<link rel="preload" as="image" href="{{ assets }}/figures/{{ scenes[0].id }}.webp">
+</head>
+<body>
+<div id="sky" aria-hidden="true"><canvas></canvas></div>
+<div id="dial" aria-hidden="true"></div>
+<div id="pointer" aria-hidden="true"></div>
+<canvas id="figures" aria-hidden="true"></canvas>
+{% include "home_opening.html" %}
+
+<header>
+  <h1>アステシアちゃんbot</h1>
+  <p>F鯖を支えるbotと、便利ツールのご案内</p>
+</header>
+<nav id="toc" aria-label="ツールの一覧">
+{%- for s in scenes %}
+  <a href="#{{ s.id }}">{{ s.short }}</a>
+{%- endfor %}
+</nav>
+<button id="toc-open" type="button" aria-haspopup="dialog">一覧</button>
+<dialog id="toc-dialog" closedby="any" aria-labelledby="toc-title">
+  <h2 id="toc-title">ツールの一覧</h2>
+  <ul>
+  {%- for s in scenes %}
+    <li><a href="#{{ s.id }}">{{ s.name }}<small>{{ s.tool }}</small><span>{{ s.about }}</span></a></li>
+  {%- endfor %}
+  </ul>
+  <form method="dialog"><button>閉じる</button></form>
+</dialog>
+
+<main>
+{%- for s in scenes %}
+  <section class="scene" id="{{ s.id }}">
+    <div class="plate"><img src="{{ assets }}/figures/{{ s.id }}.webp" width="1024" height="1024" alt=""{% if !loop.first %} loading="lazy"{% endif %}></div>
+    <div class="words">
+      <h2 style="--n:{{ s.name_len() }}" tabindex="-1">{{ s.name }}</h2>
+      <p class="tool">{{ s.tool }}</p>
+      <p class="omen">{{ s.omen|safe }}</p>
+      <p class="about">{{ s.about }}</p>
+      {%- if let Some(l) = s.link %}
+      <a class="label" href="{{ l.href }}"{% if l.leaves_site() %} target="_blank" rel="noopener noreferrer"{% endif %}>{{ l.label }}</a>
+      {%- else %}
+      <button class="label" type="button" popovertarget="credits">出典を読む</button>
+      {%- endif %}
+      {%- if let Some(l) = s.sub %}
+      <a class="sub" href="{{ l.href }}"{% if l.leaves_site() %} target="_blank" rel="noopener noreferrer"{% endif %}>{{ l.label }}</a>
+      {%- endif %}
+    </div>
+  </section>
+{%- endfor %}
+</main>
+
+<div id="credits" popover role="dialog" aria-labelledby="credits-title">
+  <h2 id="credits-title">出典・注意書き</h2>
+  <p>本サイトは非公式のファンサイトです。</p>
+  <p>アークナイツ ©Hypergryph / Yostar<br>アークナイツ：エンドフィールド ©Hypergryph / GRYPHLINE</p>
+  <dl>
+    <dt>ドロップ率</dt>
+    <dd><a href="https://penguin-stats.io/" target="_blank" rel="noopener noreferrer">Penguin Statistics</a>（<a href="https://creativecommons.org/licenses/by-nc/4.0/deed.ja" target="_blank" rel="noopener noreferrer">CC BY-NC 4.0</a>）。理性価値・理性効率はこれを元に独自に計算</dd>
+    <dt>ゲームデータ</dt>
+    <dd><a href="https://github.com/Kengxxiao/ArknightsGameData" target="_blank" rel="noopener noreferrer">Kengxxiao/ArknightsGameData</a><br><a href="https://github.com/ArknightsAssets/ArknightsGamedata" target="_blank" rel="noopener noreferrer">ArknightsAssets/ArknightsGamedata</a></dd>
+    <dt>星の位置</dt>
+    <dd>Yale Bright Star Catalog, 5th ed.（Hoffleit &amp; Warren 1991, <a href="https://cdsarc.cds.unistra.fr/viz-bin/cat/V/50" target="_blank" rel="noopener noreferrer">CDS/VizieR V/50</a>）</dd>
+    <dt>作者</dt>
+    <dd>© holmesfems（<a href="https://opensource.org/license/mit/" target="_blank" rel="noopener noreferrer">MIT License</a>）<br><a href="https://www.youtube.com/holmesfems" target="_blank" rel="noopener noreferrer">YouTube</a>　<a href="https://x.com/holmesfems" target="_blank" rel="noopener noreferrer">X</a>　<a href="mailto:holmesfems@gmail.com">メール</a></dd>
+  </dl>
+  <button type="button" popovertarget="credits" popovertargetaction="hide">閉じる</button>
+</div>
+<div id="beats" aria-hidden="true"></div>
+<script src="/static/opening.js" defer></script>
+<script type="module" src="{{ assets }}/story.js"></script>
+</body>
+</html>
