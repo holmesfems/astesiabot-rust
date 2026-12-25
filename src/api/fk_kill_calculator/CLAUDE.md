@@ -13,7 +13,7 @@
 
 - **計算層は `document` / `window` を参照しない**（verify.mjs が node で読み込むため）。
 - **表現層は計算層を入口の `../engine.js` からだけ import する**。
-- 画面は 420px 想定の縦長1カラム・ダーク固定。配色トークンは `home_index.html` の `:root` にある。
+- 画面は 420px 想定の縦長1カラム・ダーク固定。配色トークンは `static/style.css` の `:root` にある。
 - `static/lz-string.min.js` は外から持ってきたもの（1.5.0, MIT）。手で直さない。
 
 ## static の版つき URL と no-cache

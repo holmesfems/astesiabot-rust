@@ -1,4 +1,4 @@
-// 星図の物語（/HomeStory）の、DOM に触らない計算と挿絵のデータを確かめる。
+// トップの星図の物語の、DOM に触らない計算と挿絵のデータを確かめる。
 // & "C:\Program Files\nodejs\node.exe" src/api/home/verify.mjs
 import assert from "node:assert/strict";
 import { DURATION, Journey, mod, nearest, ScrollIntent, Swipe } from "./static/story/motion.js";
