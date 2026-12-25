@@ -118,7 +118,10 @@ static SCENES: [Scene; 12] = [
         omen: "問えば、星は数字で答える。<br>記憶で答える者を<wbr>信じるな",
         about: "理性効率・育成コスト・性能・敵のステータスをClaudeから直接検索",
         link: link("使い方を見る", "/ArknightsMCP"),
-        sub: None,
+        sub: link(
+            "AIと危機契約920点に挑んだ記録",
+            "https://github.com/holmesfems/arknights-agent-lab/blob/main/experiments/2026-12-11_cc-bokusen-shokaku/README.md",
+        ),
     },
     Scene {
         id: "bearer",
