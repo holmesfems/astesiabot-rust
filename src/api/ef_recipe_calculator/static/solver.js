@@ -138,7 +138,7 @@ function mapsClose(a, b, eps) {
   return closeOneWay(a, b) && closeOneWay(b, a);
 }
 
-// 順序を見ない比較（Rust の IndexMap の == と同じ）。
+// 順序を見ない比較。
 function mapsEqual(a, b) {
   if (a.size !== b.size) return false;
   for (const [k, v] of a) {

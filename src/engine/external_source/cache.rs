@@ -25,8 +25,8 @@ pub type FetchFn<T> = fn() -> BoxFuture<'static, Result<T, FetchError>>;
 ///
 /// Seedは実行時には**書き込まない**（Heroku等ではファイル書き込みが
 /// dyno再起動で揮発するため、実行時に書いても意味が無い）。Seedファイルは
-/// `cargo run --bin regen_seeds` で手動生成し、git commit / push して
-/// リポジトリに含めておく運用にする（各ソースモジュールの `update_seed()` /
+/// `cargo run --bin regen_seeds`（ふだんは自動 PR）で作り直し、commit して
+/// リポジトリに含めておく（各ソースモジュールの `update_seed()` /
 /// [`write_seed_file`] を参照）。
 pub struct Source<T> {
     name: &'static str,

@@ -75,7 +75,7 @@ pub fn jst_now() -> NaiveDateTime {
 }
 
 /// 軽量な価格表のみ依存。起動時ロードのStaticDataとは別に、初回アクセス時に一度だけ読み込む
-/// （Design.md「autoCompletion_riseikakinのみ価格表依存で早く動く」の通り）。
+/// （オートコンプリートは理性価値表を使わず、価格表だけで動く）。
 pub fn kakin_list() -> &'static IndexMap<String, KakinPackDef> {
     static LIST: OnceLock<IndexMap<String, KakinPackDef>> = OnceLock::new();
     LIST.get_or_init(|| {

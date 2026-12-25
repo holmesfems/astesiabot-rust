@@ -9,7 +9,7 @@ const BLUEPRINTS = {
   CTL_4: { maxPower: 3200, merger: "right" }, // 周期回路(武陵中電池)
 };
 
-// フォームの文字列を整数として読む（Rust 版の i64 の parse と同じく、小数・空欄は不可）。
+// フォームの文字列を整数として読む（小数・空欄は不可）。
 export function parseIntegerInput(text) {
   const s = String(text ?? "").trim();
   if (!/^[+-]?\d+$/.test(s)) return null;
@@ -32,7 +32,7 @@ function validateStorageMargin(x) {
 }
 
 // 表示用に小数点以下2桁へ丸める（例: 1306.1224489795918 -> 1306.12）。
-// Rust の round と同じく .5 はゼロから遠い方へ丸める。
+// .5 はゼロから遠い方へ丸める（Math.round は負の .5 をゼロの方へ丸めるため、符号を外して使う）。
 function round2(x) {
   const y = x * 100.0;
   return (y < 0 ? -Math.round(-y) : Math.round(y)) / 100.0;

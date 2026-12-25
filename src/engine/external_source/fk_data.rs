@@ -9,8 +9,7 @@ use serde_json::Value;
 /// URLパスとして自動で%エンコードするため、手動エンコードは不要。
 const SHEET_NAME: &str = "スキル一覧";
 
-/// Seedの保存先。`cargo run --bin regen_seeds` で手動生成し、git commitして
-/// リポジトリに含めておく（起動時fetchが失敗した場合のフォールバック用）。
+/// Seedの保存先。`cargo run --bin regen_seeds` で作り直す（起動時fetchが失敗した場合のフォールバック用）。
 pub const SEED_PATH: &str = "data/seed/fk_data.json";
 
 /// FKスプレッドシート1行分の生データ（スキル名の解決は含まない）。

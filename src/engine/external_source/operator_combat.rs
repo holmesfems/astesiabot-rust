@@ -32,8 +32,7 @@ const RANGE_TABLE_URL_CN: &str = "https://raw.githubusercontent.com/Kengxxiao/Ar
 const RANGE_TABLE_URL_JP: &str = "https://raw.githubusercontent.com/ArknightsAssets/ArknightsGamedata/refs/heads/master/jp/gamedata/excel/range_table.json";
 const CHAR_META_URL_CN: &str = "https://raw.githubusercontent.com/Kengxxiao/ArknightsGameData/master/zh_CN/gamedata/excel/char_meta_table.json";
 
-/// Seedの保存先。`cargo run --bin regen_seeds` で手動生成し、git commitして
-/// リポジトリに含めておく（起動時fetchが失敗した場合のフォールバック用）。
+/// Seedの保存先。`cargo run --bin regen_seeds` で作り直す（実行時はこれを読むだけで、fetchしない）。
 pub const SEED_PATH: &str = "data/seed/operator_combat.json";
 
 /// 職業ID→日本語表記（`operator_data.rs`の`JOB_ID_TO_NAME`と同一定義。

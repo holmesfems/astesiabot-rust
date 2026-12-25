@@ -1,6 +1,6 @@
 //! riseimaterials/riseistages/riseievents 相当のステージ検索DTO+計算。整形(Discord
 //! embed化/GPT向けJSON化/REST API)は呼び出し側(`bot/commands/risei/*.rs` /
-//! `bot/services/uranai/functioncalling/*.rs` / `api/risei.rs`)の責務。
+//! `bot/services/uranai/tools/*.rs` / `api/risei/*.rs`)の責務。
 //! 元は`bot/commands/risei/riseimaterials.rs`等にあったが、bot/apiの両方から参照するため
 //! engineへ移した。DTOは`Serialize`を実装し、REST APIはこれをそのままJSONで返す
 //! (xlsx出力専用の`raw`は`#[serde(skip)]`)。
@@ -102,7 +102,7 @@ impl RiseiCalculatorEngine {
     /// 素材カテゴリの指定(キー`main_x`/`new_x`、または日本語名`to_ja`)からカテゴリキーを
     /// 解決する。キー完全一致→日本語名完全一致→部分一致(入力が`to_ja`に含まれる、または
     /// `to_ja`が入力に含まれる)の順で、AIの表記ゆれを吸収する。
-    /// GPT function calling(uranai)とREST API(`api/risei.rs`)の共通部。
+    /// GPT function calling(uranai)とREST API(`api/risei/`)の共通部。
     pub fn resolve_category_key(&self, target: &str) -> Option<String> {
         let file = self.stage_category();
         let entries: Vec<(&String, &str)> = file
