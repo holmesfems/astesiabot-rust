@@ -10,6 +10,7 @@ pub mod stages;
 mod stages_tests;
 #[cfg(test)]
 mod tests;
+pub mod waves;
 
 use crate::engine::external_source::enemy_data::{
     Enemy, EnemyData, EnemyLevel, EnemyServer, GradeBand, GradeRange,

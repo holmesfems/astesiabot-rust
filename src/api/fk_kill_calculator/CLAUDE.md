@@ -18,7 +18,7 @@
 
 ## static の版つき URL と no-cache
 
-テンプレートは `/FrameKillCalculator/static/v2/…`（`mod.rs` の `STATIC_VERSION`）を読み、版なしの `/static` も残す。
+テンプレートは `/FrameKillCalculator/static/v3/…`（`mod.rs` の `STATIC_VERSION`）を読み、版なしの `/static` も残す。
 モジュールは相対 import なので入口（`ui.js`）の URL が変われば配下も全部新しい URL になり、古いキャッシュの JS と
 新しい JS が混ざらない。**モジュール間で意味が変わる変更（例: 倍率の入力欄を % にした）をしたら `STATIC_VERSION` と
 `fkc_index.html` の参照を上げる**。加えて static 応答は `no-cache`（毎回サーバーに確かめ、変わっていなければ 304）。
@@ -40,6 +40,8 @@
   読めなくても・Seed から消えても結果は変わらない。敵を選び直してもデバフ欄は消さない。
 - 一覧は難度違いを1件にまとめ、番号・名前・中身が同じステージは1つにする。番号と名前が同じで中身が違うものは
   `ambiguous` で、画面に id も出す（`engine/enemy_search/stage_groups.rs`）。
+- Wave の最後に出る敵（`last`）は一覧の先頭に金色で出す。どれが最後かは `engine/enemy_search/waves.rs` が決め、JS は並べるだけ。
+  分かるのは「最後に出る敵」で、最後に倒す敵とは限らない（考えていないものは waves.rs の冒頭）。
 
 ## 計算（engine.js）
 
@@ -121,25 +123,25 @@ final = ((atk + buffFlat) × (1 + pct) + inspireFlat) × multiplier × ...
   式表示（`renderFormulaLine`）はパーツごとに1行＋合計行。
 - 行のオペレーターが確定した瞬間（`onOperatorNameChange`）だけ、そのオペレーター由来の条件付きバフを
   `autoEnableSourcedBuffs` で ON にする。ユーザーが OFF にしたら他の操作で再 ON しない。
-- 「個別バフの育成設定」（`renderIndividualBuffLevelsSection`）は、今チェックされている source 付き
-  個別バフだけをカード表示する。軸の選択 UI は条件付きと共通の `renderBuffAxisControls`
+- 個別バフの育成カード（`renderIndividualBuffLevels`）は、選んだチップのすぐ下（行・鼓舞ソースのそれぞれ）に出す。
+  設定はバフごとに1つなので、同じバフを選んだ他の行にも効く。軸の選択 UI は条件付きと共通の `renderBuffAxisControls`
   （リンク中は「FK行（<name>）の設定を使用」）。
 
 ## レイアウト
 
-- 判定欄（`#verdict-section`）は上部 sticky。ツール切り替えバーも上端 sticky なので、その高さ
-  （ui.js が実測して `--toolnav-h` に入れる）だけ下に貼る。
+- 上部（`#hud`）は敵の行 → 敵の欄（開いているときだけ）→ 判定 → 編成の札の順で、まとめて sticky。ツール切り替えバーも
+  上端 sticky なので、その高さ（ui.js が実測して `--toolnav-h` に入れる）だけ下に貼る。敵の欄を開いている間は背が高く
+  画面を覆うので固定しない（`.hud-open`）。
+- 札の下には設定欄を1つだけ出す（選んだオペレーターか全体バフ。`expandedIdx` / `buffPanelOpen`）。札を押すと、HP が入っていれば
+  敵の欄を閉じてページの先頭へ戻す（開いたままだと選んだ欄が画面の外へ出る）。HP が無ければ敵の欄は開いたままにする。
+- 札の上端の色は棒グラフのセグメントと同じ（`rowColor`。札が凡例を兼ねる）。札に入らない昇進・Lv・スキルLv・バフ件数・
+  パーツ内訳は `title`（`rowPlainSummary`）に出す。信頼度100%と特化3は省く。
+- 札は作り直しても横スクロールの位置を保つ（`withDeckScroll`）。
 - 判定は `#app` ごと差し替わって読み上げに載らないので、`renderVerdict` が作る平文を `#verdict-live`
   （`#app` の外・`visually-hidden`・`role=status`）へ 600ms デバウンスで反映する（前回と同文なら何もしない）。
 - `updateVerdictGlow` が body に `verdict-glow-ok` / `-ng` を付け、`body::after` で縁を光らせる（HP 未入力は無し）。
-- 行の展開ビューの組の順番（`renderRowExpanded`）: 折りたたむ → 行の頭（名前＋「この行のダメージ」`row-total`）→
-  スキル（FK対象・スキルLv・警告・タグ・Hit数/碁石盤）→ 育成 → バフ → 「スキルの値」（`details.auto`）→ 式 → FK情報 →
-  行フッター（`× この行を削除` / 折りたたむ）。オペレーター未選択の間は名前欄と一言とフッターだけ。
-- 「スキルの値」は倍率・ダメージ種別・セルフ・防御無視など自動で埋まる欄。開閉は `store.js` の `autoOpenIdx`
+- 「スキルの値」（`details.auto`）は倍率・ダメージ種別・セルフ・防御無視など自動で埋まる欄。開閉は `store.js` の `autoOpenIdx`
   （`ui.js` の toggle リスナーが更新、描画時に `open`。`specialDescOpenIdx` と同じく行の削除・複製による idx のずれは追わない）。
-  e2e で中の欄を触るときは先に開く（`openAuto`）。
-- `renderLive` は開いている行の式・バッジ・モジュールヒントに加え、行の合計（`[data-role="row-total"]`）と
-  summary の「今の値」（`row-auto-now`）・「変更あり」（`renderAutoSummaryDynamic`）も差し替える。
-- 展開ビューの先頭にも `collapse-row` ボタン。撃破提案は折りたたみ、共有ボタン・注記はページ末尾。
-- 折りたたみ行のサマリーは `E2 Lv90`（信頼度100%は省略）、特化3以外ならスキルLv（`SLv7`）を足す。
-  混合スキルはパーツ内訳を tooltip に入れる。
+  e2e で中の欄を触るときは先に開く（`openAuto`）。敵の欄・全体バフも同じ（`openEnemy` / `openBuffs`）。
+- `renderLive` は敵の行・判定・札と、開いている行の式・バッジ・モジュールヒント・行の合計（`[data-role="row-total"]`）・
+  summary の「今の値」（`row-auto-now`）・「変更あり」（`renderAutoSummaryDynamic`）を差し替える。

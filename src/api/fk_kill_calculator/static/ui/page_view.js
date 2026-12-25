@@ -1,4 +1,4 @@
-// フレームキル計算機 — ページの組み立て: 敵欄・折りたたみ行・全体バフ・判定欄・render/renderLive。
+// フレームキル計算機 — ページの組み立て: 敵欄・全体バフ・選んだオペレーターの欄・判定欄・render/renderLive。
 
 import {
   computeInspireSource,
@@ -9,12 +9,9 @@ import {
   findSingleTargetConflicts,
   suggest,
 } from "../engine.js";
-import {
-  renderConditionalSourceCard,
-  renderIndividualBuffLevelsSection,
-  skillLevelOptionLabel,
-} from "./buff_view.js";
-import { $, BAR_COLORS, escapeHtml, fmtInt, fmtPct, trimNum, withPreservedFocus } from "./dom.js";
+import { renderConditionalSourceCard } from "./buff_view.js";
+import { renderDeck, renderPlate, rowColor, rowPlainSummary, withDeckScroll } from "./deck_view.js";
+import { $, escapeHtml, fmtInt, fmtPct, trimNum, withPreservedFocus } from "./dom.js";
 import { renderFormulaLine } from "./formula_view.js";
 import { renderInspireResultBlock, renderInspireSourceCard } from "./inspire_view.js";
 import {
@@ -27,9 +24,10 @@ import {
 import { renderStagePicked, renderStagePicker } from "./stage_view.js";
 import {
   buffLevelsState,
+  buffPanelOpen,
   catalog,
+  enemyOpen,
   expandedIdx,
-  globalBuffsOpen,
   inspireStates,
   saveState,
   sourceCfg,
@@ -42,8 +40,7 @@ import {
 function renderEnemy() {
   const e = state.enemy;
   return `
-  <section class="card" id="enemy-section">
-    <h2>① 敵</h2>
+  <section id="enemy-section" aria-label="敵">
     ${renderStagePicker()}
     <div class="grid3">
       <label>HP<input type="number" id="enemy-hp" data-role="enemy" data-field="hp" data-idx="" value="${e.hp}" min="0"></label>
@@ -62,85 +59,9 @@ function renderEnemy() {
   </section>`;
 }
 
-/* ---------------- 描画: オペレーター行 ---------------- */
+/* ---------------- 描画: 札の下の欄 ---------------- */
 
-// 棒グラフのセグメントと同じ色を使う（そのドット自体が凡例を兼ねる。UIラウンド2）。
-function rowColor(idx) {
-  return BAR_COLORS[idx % BAR_COLORS.length];
-}
-
-// "S3/400%"のような短いスキル参照。素質行(skill_numが数値でない)はそのまま出す。
-function shortSkillRef(entry) {
-  if (!entry) return "";
-  const prefix = /^\d+$/.test(entry.skillNum) ? `S${entry.skillNum}` : entry.skillNum;
-  return entry.variantLabel ? `${prefix}/${entry.variantLabel}` : prefix;
-}
-
-// 折りたたみ行のtitleツールチップ・棒グラフのtitle属性で共通に使うプレーンテキスト
-// （HTMLタグを含まない。title属性にHTMLを入れてもエスケープされず表示されるだけなので、
-// ここは常にプレーンテキストにする）。
-function rowPlainSummary(row) {
-  const op = findOperator(catalog, row.opId);
-  if (!op) return "オペレーター未選択";
-  const entry = findEntry(op, row.entryIdx);
-  const { results } = computeTotal(catalog, [row], state.enemy, state.globalBuffIds, inspireStates(), buffLevelsState());
-  const r = results[0];
-  // 混合スキル: パーツが2つ以上あるエントリはパーツ内訳(例: "物理 1200 + 術 300")を出す。
-  if (entry && entry.parts && entry.parts.length > 1) {
-    const partsText = entry.parts.map((p, i) => `${p.label} ${fmtInt(r.parts[i].rowDamage)}`).join(" + ");
-    return `${op.name} ${eliteLevelLabel(row)} ${shortSkillRef(entry)}: ${partsText} → 実ダメ ${fmtInt(r.rowDamage)}`;
-  }
-  if (entry && entry.stoneBoard) {
-    const fired = r.parts.reduce((sum, d) => sum + d.count, 0);
-    return `${op.name} ${eliteLevelLabel(row)} ${shortSkillRef(entry)}: 碁石${fired}個発動 → 実ダメ ${fmtInt(r.rowDamage)}`;
-  }
-  return `${op.name} ${eliteLevelLabel(row)} ${shortSkillRef(entry)}: ${fmtInt(r.perHit)}×${row.hits}Hit → 実ダメ ${fmtInt(r.rowDamage)}`;
-}
-
-// "E2 Lv90"(信頼度100%は省略。それ以外は"信頼60%"のように付け足す)。
-// スキルLvが既定(特化3=10)でない場合だけ末尾に付け足す(例: "E2 Lv90 SLv7")。
-function eliteLevelLabel(row) {
-  let s = `E${row.elite} Lv${row.level}`;
-  if (row.trust !== 100) s += ` 信頼${row.trust}%`;
-  if ((row.skillLevel ?? 10) !== 10) s += ` ${skillLevelOptionLabel(row.skillLevel)}`;
-  return s;
-}
-
-// バフN件(個別+適用中の条件付き)。0件ならバッジを出さない。
-function buffCountBadge(r) {
-  if (!r || !r.breakdown) return "";
-  const n = (r.row.buffIds || []).length + r.breakdown.appliedConditional.length;
-  if (n <= 0) return "";
-  return `<span class="badge badge-buffcount" title="適用中のバフ数">バフ${n}</span>`;
-}
-
-// 鼓舞が実際に適用されている(amount>0)行にだけ小さな「鼓舞」バッジを出す。
-function inspireBadge(r) {
-  if (!r || !r.inspireApplied) return "";
-  return `<span class="badge badge-inspire" title="${escapeHtml(r.inspireApplied.sourceName)}の鼓舞+${fmtInt(r.inspireApplied.amount)}が適用中">鼓舞</span>`;
-}
-
-// 折りたたみ行の中身: [色ドット(凡例兼用)] [名前+短いスキル参照。省略可] [バフN。0件なら省略]
-// … [ダメージ。省略不可・太字]。
-// スキルの表示名(entry.skillLabel)は展開ビューにあるのでここには出さない（UIラウンド2）。
-function renderRowSummary(row, idx) {
-  const op = findOperator(catalog, row.opId);
-  const dot = `<span class="row-color-dot" style="background:${rowColor(idx)}" aria-hidden="true"></span>`;
-  if (!op) {
-    return `${dot}<span class="row-summary-name row-summary-empty">オペレーター未選択</span>`;
-  }
-  const entry = findEntry(op, row.entryIdx);
-  const { results } = computeTotal(catalog, [row], state.enemy, state.globalBuffIds, inspireStates(), buffLevelsState());
-  const r = results[0];
-  const tooltip = escapeHtml(rowPlainSummary(row));
-  const nameRef = escapeHtml(`${op.name} ${shortSkillRef(entry)}`);
-  const eliteBadge = `<span class="badge badge-elite" title="昇進・レベル・信頼度">${escapeHtml(eliteLevelLabel(row))}</span>`;
-  return `${dot}<span class="row-summary-name" title="${tooltip}">${nameRef}</span>${eliteBadge}${buffCountBadge(r)}${inspireBadge(r)}`
-    + `<span class="row-summary-damage" title="${tooltip}">${fmtInt(r.rowDamage)}</span>`;
-}
-
-// 「② 全体バフ（条件付き）」セクション。summaryに"N件ON"を出す(仕様どおり。
-// 鼓舞ソースのON件数と合計量も合算して出す)。
+// 全体バフ(条件付き)と鼓舞。
 function renderGlobalBuffs() {
   const conditional = (catalog.buffers || []).filter((b) => b.scope.type === "conditional");
   // 固定値(pct/flat)のconditionalは従来どおりチップ1行に並べ、`source`付き
@@ -148,7 +69,6 @@ function renderGlobalBuffs() {
   const fixedConditional = conditional.filter((b) => !b.source);
   const sourcedConditional = conditional.filter((b) => b.source);
   const onIds = state.globalBuffIds || [];
-  const onCount = conditional.filter((b) => onIds.includes(b.id)).length;
   const chips = fixedConditional
     .map((b) => {
       const on = onIds.includes(b.id);
@@ -161,51 +81,27 @@ function renderGlobalBuffs() {
 
   const inspireSources = catalog.inspireSources || [];
   const singleConflicts = findSingleTargetConflicts(catalog, state.rows, inspireStates(), buffLevelsState());
-  const onSourceCfgs = inspireSources.map((s) => sourceCfg(s)).filter((cfg) => cfg.on);
-  const inspireTotal = inspireSources.reduce((sum, s) => {
-    const cfg = sourceCfg(s);
-    return cfg.on ? sum + computeInspireSource(s, cfg, catalog, state.globalBuffIds, buffLevelsState()).amount : sum;
-  }, 0);
-  const summaryCount = onCount + onSourceCfgs.length;
-  const inspireSummarySuffix = onSourceCfgs.length ? `・鼓舞+${fmtInt(inspireTotal)}` : "";
   const inspireHtml = inspireSources.length
-    ? `<div class="inspire-block"><p class="inspire-heading">── 鼓舞 ──</p>${inspireSources.map((s) => renderInspireSourceCard(s, singleConflicts)).join("")}</div>`
+    ? `<div class="inspire-block"><h3 class="inspire-heading">鼓舞</h3>${inspireSources.map((s) => renderInspireSourceCard(s, singleConflicts)).join("")}</div>`
     : "";
 
   return `
-  <section class="card" id="global-buffs-section">
-    <h2>② 全体バフ（条件付き）</h2>
-    <details id="global-buffs-details"${globalBuffsOpen ? " open" : ""}>
-      <summary>${summaryCount}件ON${inspireSummarySuffix}</summary>
-      <div class="chip-row">${chips}</div>
-      ${sourcedHtml}
-      ${inspireHtml}
-    </details>
+  <section class="panel" id="global-buffs-section">
+    <h2>全体バフ</h2>
+    <p class="field-hint">条件に合うオペレーター全員に掛かります。</p>
+    <div class="chip-row">${chips}</div>
+    ${sourcedHtml}
+    ${inspireHtml}
   </section>`;
 }
 
-function renderRows() {
+function renderSelectedRow() {
+  const row = expandedIdx != null ? state.rows[expandedIdx] : null;
+  if (!row) {
+    return `<section class="panel" id="empty-panel"><p class="empty-hint">${state.enemy.hp > 0 ? "" : "敵のHPを入れて、"}FKするオペレーターを追加すると、撃破できるかが出ます。</p></section>`;
+  }
   const singleConflicts = findSingleTargetConflicts(catalog, state.rows, inspireStates(), buffLevelsState());
-  let html = `${operatorDatalist()}<section class="card" id="rows-section"><h2>③ FKするオペレーター</h2><div id="rows-list">`;
-  state.rows.forEach((row, idx) => {
-    const expanded = idx === expandedIdx;
-    html += `<div class="row-card${expanded ? " row-expanded" : ""}" data-idx="${idx}">`;
-    if (expanded) {
-      html += renderRowExpanded(row, idx, singleConflicts);
-    } else {
-      html += `<div class="row-summary">
-        <span class="row-summary-main">${renderRowSummary(row, idx)}</span>
-        <span class="row-actions">
-          <button type="button" class="row-edit-btn" data-action="edit-row" data-idx="${idx}" aria-label="編集">編集</button>
-          <button type="button" data-action="dup-row" data-idx="${idx}" aria-label="複製">複製</button>
-          <button type="button" data-action="del-row" data-idx="${idx}" aria-label="削除">×</button>
-        </span>
-      </div>`;
-    }
-    html += `</div>`;
-  });
-  html += `</div><button type="button" id="add-row-btn" data-action="add-row">＋ オペレーターを追加</button></section>`;
-  return html;
+  return `<section class="panel row-expanded" data-idx="${expandedIdx}" aria-label="オペレーターの設定">${renderRowExpanded(row, expandedIdx, singleConflicts)}</section>`;
 }
 
 /* ---------------- 描画: 判定セクション ---------------- */
@@ -243,23 +139,28 @@ function renderVerdict() {
     .join("");
   const hpLinePct = Math.min((hp / scale) * 100, 100);
 
-  // 画面用の HTML と、読み上げ用の平文（絵文字・タグ無し。#verdict-live に出す）を同じ分岐で作る。
+  // 画面用の HTML と、読み上げ用の平文（タグ無し。#verdict-live に出す）を同じ分岐で作る。
   let verdictHtml;
+  let verdictClass;
+  const pct = hp > 0 ? Math.round((total / hp) * 100) : 0;
   if (hp <= 0) {
     // HP未入力(0)で「撃破できる」と出すと誤解を招くので、入力を促すだけにする。
-    verdictHtml = `<span class="verdict-pending">敵のHPを入力してください</span> (与ダメ合計 ${fmtInt(total)})`;
+    verdictClass = "verdict-pending";
+    verdictHtml = `<span class="verdict-state">敵のHPを入力してください</span>`;
     verdictPlain = "敵のHPを入力してください";
   } else if (killed) {
-    const pct = hp > 0 ? Math.round((total / hp) * 100) : 100;
     const margin = fmtInt(total - hp);
-    verdictHtml = `<span class="verdict-ok">✅ 撃破できる</span> (${fmtInt(total)} / ${fmtInt(hp)}, ${pct}%, 余裕 +${margin})`;
+    verdictClass = "verdict-ok";
+    verdictHtml = `<span class="verdict-state">撃破できる</span><span class="verdict-diff">余裕 <b>${margin}</b></span>`;
     verdictPlain = `撃破できる。与ダメ合計 ${fmtInt(total)}、HP ${fmtInt(hp)}、${pct}%、余裕 +${margin}`;
   } else {
     const deficit = fmtInt(hp - total);
-    const pct = hp > 0 ? Math.round((total / hp) * 100) : 0;
-    verdictHtml = `<span class="verdict-ng">❌ あと ${deficit} 足りない</span> (${pct}%)`;
+    verdictClass = "verdict-ng";
+    verdictHtml = `<span class="verdict-state">足りない</span><span class="verdict-diff">あと <b>${deficit}</b></span>`;
     verdictPlain = `あと ${deficit} 足りない。${pct}%`;
   }
+  const hpLine = hp > 0 ? `<div class="hp-line" style="left:${hpLinePct}%"></div>` : "";
+  const hpText = hp > 0 ? `<span>HP ${fmtInt(hp)} の <b>${pct}%</b></span>` : "";
 
   let suggestionsHtml = "";
   if (!killed && state.rows.length > 0) {
@@ -278,12 +179,13 @@ function renderVerdict() {
   }
 
   return `
-  <section id="verdict-section">
+  <section id="verdict-section" class="${verdictClass}" aria-label="判定">
     <div id="verdict-text">${verdictHtml}</div>
     <div id="verdict-bar"><div class="bar-wrap">
       <div class="bar-track">${segments}</div>
-      <div class="hp-line" style="left:${hpLinePct}%"><span class="hp-line-label">HP</span></div>
+      ${hpLine}
     </div></div>
+    <div id="verdict-numbers"><span>与ダメ <b>${fmtInt(total)}</b></span>${hpText}</div>
     ${suggestionsHtml}
   </section>`;
 }
@@ -307,58 +209,62 @@ function renderPageFooter() {
   </section>`;
 }
 
+// 上部に固定する部分。敵の欄を開いている間は背が高くなるので固定しない(CSS の .hud-open)。
+function renderHud() {
+  return `<div id="hud"${enemyOpen ? ' class="hud-open"' : ""}>${renderPlate()}
+    <div id="enemy-drawer"${enemyOpen ? "" : " hidden"}>${renderEnemy()}</div>${renderVerdict()}${renderDeck()}</div>`;
+}
+
 /* ---------------- 全体再描画 ---------------- */
 
 export function render() {
-  withPreservedFocus(() => {
+  withDeckScroll(() => withPreservedFocus(() => {
     $("app").innerHTML =
-      renderVerdict() + renderEnemy() + renderGlobalBuffs() + renderIndividualBuffLevelsSection() + renderRows() + renderPageFooter();
-  });
+      operatorDatalist() + renderHud() + (buffPanelOpen ? renderGlobalBuffs() : renderSelectedRow()) + renderPageFooter();
+  }));
   updateVerdictGlow();
   scheduleVerdictAnnounce();
   saveState();
 }
 
+// 開いているオペレーターの欄のうち、入力欄から導いた表示だけを差し替える。
+function renderSelectedRowLive(card, row, idx) {
+  const op = findOperator(catalog, row.opId);
+  const entry = op ? findEntry(op, row.entryIdx) : null;
+  const formula = card.querySelector(".row-formula");
+  if (formula) formula.innerHTML = op && entry ? renderFormulaLine(op, row) : "";
+  // 行の頭の合計と「スキルの値」summaryの今の値/「変更あり」も打鍵のたびに追従させる
+  // (開いたまま値を打って閉じたとき、古い値が見えないように)。
+  const total = card.querySelector('[data-role="row-total"]');
+  if (total && op) {
+    const r = computeTotal(catalog, [row], state.enemy, state.globalBuffIds, inspireStates(), buffLevelsState()).results[0];
+    total.textContent = fmtInt(r.rowDamage);
+  }
+  const autoNow = card.querySelector('[data-role="row-auto-now"]');
+  if (autoNow) {
+    card.querySelector('[data-role="row-auto-changed"]')?.remove();
+    autoNow.outerHTML = renderAutoSummaryDynamic(entry, row, idx);
+  }
+  card.querySelectorAll(".field-badges").forEach((badges) => {
+    const field = badges.dataset.badgesFor;
+    // 混合スキル: data-part(1以上)が付いていればrow.extraParts[part-1]から
+    // 現在値を読む(0/未指定ならrow自身=パーツ0のまま)。
+    const partIndex = badges.dataset.part ? Number(badges.dataset.part) : 0;
+    const currentValue = partIndex > 0 ? (row.extraParts && row.extraParts[partIndex - 1] && row.extraParts[partIndex - 1][field]) : row[field];
+    badges.outerHTML = fieldBadges(entry, field, currentValue, idx, row.skillLevel, partIndex);
+  });
+  // レベル入力の打鍵中でもモジュール装備可否ヒントが即座に追従するよう
+  // 差し替える(elite/moduleIdの変更は既にrender()で全体を作り直す)。
+  const moduleHint = card.querySelector('[data-role="module-hint"]');
+  if (moduleHint) moduleHint.innerHTML = op ? renderModuleUnusableHint(op, row) : "";
+}
+
 // 数値・テキスト欄の打鍵中の再描画。入力欄は触らず、導出表示だけを差し替える
 // （理由はファイル冒頭の「再描画方針」参照）。
 export function renderLive() {
-  state.rows.forEach((row, idx) => {
-    const card = document.querySelector(`.row-card[data-idx="${idx}"]`);
-    if (!card) return;
-    if (idx === expandedIdx) {
-      const op = findOperator(catalog, row.opId);
-      const entry = op ? findEntry(op, row.entryIdx) : null;
-      const formula = card.querySelector(".row-formula");
-      if (formula) formula.innerHTML = op && entry ? renderFormulaLine(op, row) : "";
-      // 行の頭の合計と「スキルの値」summaryの今の値/「変更あり」も打鍵のたびに追従させる
-      // (開いたまま値を打って閉じたとき、古い値が見えないように)。
-      const total = card.querySelector('[data-role="row-total"]');
-      if (total && op) {
-        const r = computeTotal(catalog, [row], state.enemy, state.globalBuffIds, inspireStates(), buffLevelsState()).results[0];
-        total.textContent = fmtInt(r.rowDamage);
-      }
-      const autoNow = card.querySelector('[data-role="row-auto-now"]');
-      if (autoNow) {
-        card.querySelector('[data-role="row-auto-changed"]')?.remove();
-        autoNow.outerHTML = renderAutoSummaryDynamic(entry, row, idx);
-      }
-      card.querySelectorAll(".field-badges").forEach((badges) => {
-        const field = badges.dataset.badgesFor;
-        // 混合スキル: data-part(1以上)が付いていればrow.extraParts[part-1]から
-        // 現在値を読む(0/未指定ならrow自身=パーツ0のまま)。
-        const partIndex = badges.dataset.part ? Number(badges.dataset.part) : 0;
-        const currentValue = partIndex > 0 ? (row.extraParts && row.extraParts[partIndex - 1] && row.extraParts[partIndex - 1][field]) : row[field];
-        badges.outerHTML = fieldBadges(entry, field, currentValue, idx, row.skillLevel, partIndex);
-      });
-      // レベル入力の打鍵中でもモジュール装備可否ヒントが即座に追従するよう
-      // 差し替える(elite/moduleIdの変更は既にrender()で全体を作り直す)。
-      const moduleHint = card.querySelector('[data-role="module-hint"]');
-      if (moduleHint) moduleHint.innerHTML = op ? renderModuleUnusableHint(op, row) : "";
-    } else {
-      const main = card.querySelector(".row-summary-main");
-      if (main) main.innerHTML = renderRowSummary(row, idx);
-    }
-  });
+  const card = document.querySelector(".row-expanded");
+  const row = card && state.rows[expandedIdx];
+  if (row) renderSelectedRowLive(card, row, expandedIdx);
   // ONになっている鼓舞ソースの結果行(→ 鼓舞 +N)も打鍵のたびに差し替える
   // (手入力バフ+%はrenderLive経由で更新するため。行の入力欄は他のケースと同じく触らない)。
   (catalog.inspireSources || []).forEach((source) => {
@@ -372,7 +278,11 @@ export function renderLive() {
     if (moduleHint) moduleHint.innerHTML = renderModuleUnusableHint(source, cfg);
   });
   $("stage-picked").innerHTML = renderStagePicked();
+  $("enemy-plate").outerHTML = renderPlate();
   $("verdict-section").outerHTML = renderVerdict();
+  withDeckScroll(() => {
+    $("deck").outerHTML = renderDeck();
+  });
   updateVerdictGlow();
   scheduleVerdictAnnounce();
   saveState();

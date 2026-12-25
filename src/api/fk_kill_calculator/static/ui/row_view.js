@@ -22,7 +22,7 @@ import {
   specialUiState,
   valueAtLevel,
 } from "../engine.js";
-import { renderRowPotentialSelect, skillLevelOptionLabel } from "./buff_view.js";
+import { renderIndividualBuffLevels, renderRowPotentialSelect, skillLevelOptionLabel } from "./buff_view.js";
 import { escapeHtml, fmtInt, fmtPct, trimNum } from "./dom.js";
 import { renderFormulaLine } from "./formula_view.js";
 import {
@@ -51,7 +51,7 @@ export function moduleOptions(op, row) {
   let html = `<option value="">なし</option>`;
   for (const m of op.modules) {
     const sel = row.moduleId === m.id ? " selected" : "";
-    html += `<option value="${escapeHtml(m.id)}"${sel}>${escapeHtml(m.name)}（${escapeHtml(m.typeName)}）</option>`;
+    html += `<option value="${escapeHtml(m.id)}"${sel}>${escapeHtml(m.typeName)} ${escapeHtml(m.name)}</option>`;
   }
   return html;
 }
@@ -138,7 +138,7 @@ function renderIndividualBuffChips(row, idx, singleConflicts) {
   const chips = individual
     .map((b) => {
       const on = (row.buffIds || []).includes(b.id);
-      // sourceを持つ個別バフは「個別バフの育成設定」で選んだ現在値を表示する。
+      // sourceを持つ個別バフは、チップの下の育成カードで選んだ現在値を表示する。
       const value = b.source ? resolveConditionalValue(b, buffLevels(b)) : b.value;
       const pctLabel = b.kind === "pct" ? `+${fmtPct(value)}%` : `+${trimNum(value)}`;
       const conflict = on && singleConflicts.has(b.id);
@@ -148,7 +148,7 @@ function renderIndividualBuffChips(row, idx, singleConflicts) {
     .join("");
   // どの入力にも結び付かない見出しなので<label>にせず、チップ群をgroupにして見出しを名前に結ぶ。
   const labelId = `row-${idx}-individual-buffs-label`;
-  return `<div class="row-field"><span class="group-label" id="${labelId}">個別バフ（この行だけに掛けるもの）</span><div class="chip-row" role="group" aria-labelledby="${labelId}">${chips}</div></div>`;
+  return `<div class="row-field"><span class="group-label" id="${labelId}">この行だけに掛けるバフ</span><div class="chip-row" role="group" aria-labelledby="${labelId}">${chips}</div>${renderIndividualBuffLevels(row.buffIds)}</div>`;
 }
 
 // 全体でONの条件付きバフが、このエントリに適用されるか(✓)/されないか(–)の一覧。
@@ -318,11 +318,11 @@ export function renderSkillLevelWarning(cfgLike) {
   return `<p class="special-hint">${escapeHtml(warning)}（計算は続行されます）</p>`;
 }
 
-// 行のスキルLvセレクト(FK対象と同じ行の右側に狭めに置く)。選択肢の数は
+// 行のスキルLvセレクト(Hit数と並べる)。選択肢の数は
 // entry.multiplierByLevelの長さに合わせる(無ければ10=SLv1〜特化3のフルセットにフォールバック)。
 function renderSkillLevelSelect(entry, row, idx) {
   const n = (entry.multiplierByLevel && entry.multiplierByLevel.length) || 10;
-  return `<label class="skill-level-field">スキルLv
+  return `<label>スキルLv
       <select data-role="row" data-field="skillLevel" data-idx="${idx}">${skillLevelOptionsN(n, row.skillLevel ?? 10)}</select>
     </label>`;
 }
@@ -363,7 +363,7 @@ function renderStoneBoard(op, entry, row, idx) {
     </div>`;
 }
 
-// Hit数(スキルの組に置く狭い欄)。碁石盤のエントリはHit数の代わりに盤面、混合スキル
+// Hit数。碁石盤のエントリはHit数の代わりに盤面を出す。混合スキル
 // (`entry.parts`が2件以上)は全パーツ共通のHit数1つ(1回の攻撃で全パーツが同時に出るため)。
 function renderHitsSection(op, entry, row, idx) {
   const parts = (entry && entry.parts) || [];
@@ -371,7 +371,7 @@ function renderHitsSection(op, entry, row, idx) {
   const mixed = parts.length >= 2;
   const label = mixed ? `Hit数（${escapeHtml(parts.map((p) => p.label).join("・"))}共通）` : "Hit数";
   return `
-    <label class="row-field row-narrow-field${mixed ? " wide" : ""}">${label}
+    <label>${label}
       <input type="number" step="1" min="0" data-role="row" data-field="hits" data-idx="${idx}" value="${row.hits}">
       ${fieldBadges(entry, "hits", row.hits, idx, row.skillLevel)}
     </label>`;
@@ -545,34 +545,33 @@ export function renderRowExpanded(row, idx, singleConflicts) {
       </label>
       ${op && r ? `<div class="rowhead-total"><small>この行のダメージ</small><b data-role="row-total" data-idx="${idx}">${fmtInt(r.rowDamage)}</b></div>` : ""}
     </div>`;
-  const topActions = `
-    <div class="row-actions-top">
-      <button type="button" data-action="collapse-row" data-idx="${idx}">▲ 折りたたむ</button>
-    </div>`;
   const foot = `
     <div class="rowfoot">
-      <button type="button" class="rowfoot-del" data-action="del-row" data-idx="${idx}">× この行を削除</button>
-      <button type="button" data-action="collapse-row" data-idx="${idx}">折りたたむ</button>
+      <button type="button" data-action="dup-row" data-idx="${idx}">複製</button>
+      <button type="button" data-action="del-row" data-idx="${idx}">削除</button>
     </div>`;
+
+  const isBoard = !!(entry && entry.stoneBoard);
 
   // オペレーター未選択の間は名前欄だけ(他の欄は意味を持たない)。
   if (!op) {
-    return `${topActions}${head}
+    return `${head}
     <p class="empty-hint">オペレーターを選ぶと、スキル・育成・バフの欄が出ます。</p>
     ${foot}`;
   }
 
-  return `${topActions}${head}
+  return `${head}
     <div class="row-field">
-      <div class="entry-with-skill-level">
-        <label class="entry-field">FK対象 ${entrySelectHtml}</label>
+      <label>FK対象 ${entrySelectHtml}</label>
+      <div class="row-grid2 skill-line">
         ${entry ? renderSkillLevelSelect(entry, row, idx) : ""}
+        ${isBoard ? "" : renderHitsSection(op, entry, row, idx)}
       </div>
       ${renderSkillUnlockWarning(op, entry, row)}
       ${entry ? renderSkillLevelWarning(row) : ""}
     </div>
     ${renderTagsChips(entry)}
-    ${renderHitsSection(op, entry, row, idx)}
+    ${isBoard ? renderHitsSection(op, entry, row, idx) : ""}
     <div class="group">
       <p class="group-title">育成</p>
       ${renderEliteLevelTrustControls(op, row, idx)}

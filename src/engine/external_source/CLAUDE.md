@@ -111,6 +111,8 @@ bot にも api にも依存しない。fetch 失敗の扱いと Seed の運用�
   通常のファイルの EASY の rune を使う。
 - 値の形が揃っていない: 空の配列が `{}`、blackboard が `{名前: 値}`、CN の列挙値（`difficultyMask`・`actionType`・`levelType`）が数。
   どれも受ける。知らない難度・マスクは黙って落とさず fetch 失敗にする。
+- Wave の最後の敵は難度・抽選で変わるので、1体に決めずに終わりごろの出現（`Wave.tail`）を条件つきで持つ。決めるのは
+  `engine/enemy_search/waves.rs`。出る時刻は preDelay と間隔から出し、fragment は前の動作が全部終わってから次が始まるとみなす。
 - 補正の計算は `engine/enemy_search/stages.rs`。`ebuff_weight` は名前と違って重量への加算、`enemy_attribute_mul` と
   `ebuff_attribute` は重なれば全部掛け合わせる（5-10 強襲のメフィストの HP で実測済み。テストが値を固定している）。
 

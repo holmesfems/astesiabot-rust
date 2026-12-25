@@ -1,23 +1,34 @@
 /* フレームキル計算機。PCでゲーム画面の横に置く前提の縦長・高密度レイアウト
-   （目安420px幅、広い画面でも480px中央寄せで頭打ち）。
-   サイト内の他ページと同じくダーク固定。 */
+   （目安420px幅、広い画面では560px中央寄せで頭打ち）。ダーク固定。
+   上から「敵の行・判定・編成の札」が固定で、その下に選んだものの設定欄が1つだけ出る。 */
 :root{
-  --bg:#161a24;
-  --card-bg:rgba(31,36,48,.55);
-  --card-border:rgba(228,231,240,.10);
-  --text:#e4e7f0;
-  --faint:#9aa2b8;
-  --accent:#4f7cff;
-  --ok:#79e2d0;
-  --ng:#e8748a;
-  --gold:#e8dcb0;
-  --input-bg:rgba(7,10,20,.55);
-  --input-border:rgba(154,162,184,.35);
+  --bg:#1a1c1f;
+  --hud-bg:#141517;
+  --panel:#282b2f;
+  --tile:#1f2224;
+  --card-border:#41464b;
+  --text:#eef0f1;
+  --faint:#a9b0b6;
+  --accent:#3fb0e6;
+  --ok:#5fd6a8;
+  --ng:#ff7a59;
+  --gold:#f0c419;
+  --input-bg:#17191b;
+  --input-border:#5a6167;
+  /* 数字だけ幅の狭い書体にして、札や判定に桁の多いダメージを収める */
+  --num:"Bahnschrift","DIN Alternate","Roboto Condensed","Arial Narrow","Yu Gothic",Meiryo,sans-serif;
+  --toolnav-bg:var(--hud-bg);
+  --toolnav-border:#33373b;
+  --toolnav-scrollbar:#4a4f54;
+  --toolnav-chip-bg:#26292c;
+  --toolnav-active-bg:#eef0f1;
+  --toolnav-active-fg:#17191b;
   /* ダーク固定。スクロールバー・select・スピナー等の標準部品をダーク扱いにする
      （ビューポートのスクロールバーと初期キャンバス色は root を見るので body でなく :root） */
   color-scheme:dark;
 }
 *{box-sizing:border-box}
+[hidden]{display:none!important}
 html,body{margin:0;padding:0}
 body{
   background:var(--bg);
@@ -27,34 +38,25 @@ body{
   font-size:14px;
   line-height:1.5;
   min-height:100vh;
-  overflow-x:hidden;
 }
-body .toolnav-bar{margin:0 0 0}
+body .toolnav-bar{margin:0}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible,summary:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
 
-.wrap{
-  max-width:480px;margin:0 auto;padding:16px 12px 24px;
-}
-h1{font-size:16px;font-weight:700;margin:0 0 4px;color:var(--text)}
-.sub{margin:0 0 16px;color:var(--faint);font-size:12px}
-
-.card{
-  background:var(--card-bg);
-  border:1px solid var(--card-border);
-  border-radius:10px;
-  padding:14px;
-  margin-bottom:12px;
-  backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);
-}
-.card h2{margin:0 0 10px;font-size:13px;font-weight:700;color:var(--accent);letter-spacing:.02em}
+.wrap{max-width:560px;margin:0 auto;padding:0 0 24px}
+/* 札の下に1つだけ出る設定欄 */
+.panel{background:var(--panel);padding:14px}
+.panel h2{margin:0 0 2px;font-size:15px;font-weight:700}
 
 label{display:block;font-size:11.5px;color:var(--faint);margin-bottom:2px}
 input,select{
-  width:100%;font:inherit;font-size:13px;color:var(--text);
+  width:100%;font:inherit;font-size:13.5px;color:var(--text);
   background:var(--input-bg);border:1px solid var(--input-border);
-  border-radius:5px;padding:7px 8px;margin-top:2px;
+  border-radius:2px;padding:7px 8px;margin-top:2px;
 }
+input[type="number"]{font-family:var(--num)}
 input:focus,select:focus{outline:2px solid var(--accent);outline-offset:1px}
-.check-label{display:flex;align-items:center;gap:6px;font-size:12.5px;color:var(--text);margin-top:18px}
+.check-label{display:flex;align-items:center;gap:6px;font-size:12.5px;color:var(--text);margin-top:10px}
 .check-label input{width:auto;margin:0}
 
 .grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
@@ -65,54 +67,40 @@ summary{cursor:pointer;color:var(--faint);font-size:12px}
 
 /* ---- ステージから敵を選ぶ ---- */
 #stage-picker{margin-bottom:10px}
-.pick-list{list-style:none;margin:6px 0 0;padding:0;border:1px solid var(--card-border);border-radius:6px;overflow:hidden}
+.pick-list{list-style:none;margin:6px 0 0;padding:0;border:1px solid var(--card-border);border-radius:2px;overflow:hidden}
 .pick-list li+li{border-top:1px solid var(--card-border)}
 .pick-item{
   display:flex;justify-content:space-between;align-items:baseline;gap:8px;width:100%;padding:7px 8px;
   border:0;background:transparent;color:var(--text);font:inherit;font-size:12.5px;text-align:left;cursor:pointer;
 }
-.pick-item:hover{background:rgba(79,124,255,.14)}
+.pick-item:hover{background:rgba(63,176,230,.16)}
 .pick-item:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
 .pick-item span{min-width:0;overflow-wrap:anywhere}
 .pick-sub{font-size:11px;color:var(--faint)}
 .pick-item .pick-sub:last-child{flex-shrink:0;max-width:55%;text-align:right}
+/* Wave の最後に出る敵 */
+.is-last{background:rgba(240,196,25,.13);box-shadow:inset 4px 0 0 var(--gold)}
+.is-last .pick-item{padding-left:14px}
+.last-mark{display:block;color:var(--gold);font-size:11.5px;font-weight:700}
 .pick-tag{color:var(--gold)}
 .stage-name{margin:8px 0 0;font-size:12.5px}
 .stage-picked-name{margin:8px 0 0;font-size:12.5px}
 
-/* ---- オペレーター行 ---- */
-.row-card{
-  border:1px solid var(--card-border);border-radius:8px;
-  padding:8px 10px;margin-bottom:8px;background:rgba(127,127,127,.05);
-}
-.row-summary{display:flex;align-items:center;gap:8px}
-/* [色ドット(棒グラフと同色=凡例兼用)] [名前+短いスキル参照。省略可] … [ダメージ。省略不可・太字] */
-.row-summary-main{display:flex;align-items:center;gap:6px;flex:1;min-width:0}
-.row-color-dot{width:9px;height:9px;border-radius:50%;flex-shrink:0}
-.row-summary-name{font-size:12.5px;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.row-summary-damage{flex-shrink:0;font-weight:700;font-size:13px;font-variant-numeric:tabular-nums;margin-left:6px}
-.row-summary-empty{color:var(--faint);font-style:italic}
-.row-actions{display:flex;gap:4px;flex-shrink:0}
-.row-actions button{
-  width:auto;padding:4px 8px;font-size:12px;cursor:pointer;
-  background:transparent;border:1px solid var(--input-border);border-radius:4px;color:var(--text);
-}
-.row-expanded{background:rgba(79,124,255,.06)}
-.row-field{margin-bottom:8px}
-/* ---- FK対象+スキルLv(P7。スキルLvは狭めに右側) ---- */
-.entry-with-skill-level{display:flex;gap:8px;align-items:flex-end}
-.entry-with-skill-level .entry-field{flex:1;min-width:0}
-.entry-with-skill-level .skill-level-field{flex:0 0 92px}
+/* ---- オペレーターの設定欄 ---- */
+.row-field{margin-bottom:10px}
+/* スキルLvとHit数。「補正」などのバッジは見出しの右に置き、欄の下に行を増やさない */
+.skill-line{margin:8px 0 0}
+.skill-line label{position:relative}
+.skill-line .field-badges{position:absolute;top:-1px;right:0}
 .row-grid2{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px}
 .row-grid3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-bottom:8px}
-/* ---- 昇進/レベル/信頼度(P6) ---- */
+/* ---- 昇進/レベル/信頼度 ---- */
 .level-with-max{display:flex;align-items:center;gap:4px}
 .level-with-max input{flex:1;min-width:0}
 .level-max-hint{flex-shrink:0;font-size:11.5px;color:var(--faint);white-space:nowrap}
-.badge-elite{background:rgba(228,231,240,.10);color:var(--faint);border:1px solid var(--card-border);flex-shrink:0}
 /* ---- 混合スキル(P10。例: ホルンS2の物理+術)のパーツごとの小ブロック ---- */
 .row-part-block{
-  border:1px solid var(--card-border);border-radius:6px;
+  border:1px solid var(--card-border);border-radius:2px;
   padding:6px 8px 2px;margin-bottom:8px;background:rgba(127,127,127,.04);
 }
 .row-part-heading{margin:0 0 6px;font-size:11.5px;font-weight:700;color:var(--faint)}
@@ -139,22 +127,18 @@ summary{cursor:pointer;color:var(--faint);font-size:12px}
 .row-formula{font-size:11.5px;color:var(--faint);background:rgba(127,127,127,.08);border-radius:5px;padding:6px 8px;margin:8px 0}
 .row-formula b{color:var(--text)}
 .floor-note{color:var(--ng)}
-.row-actions-top{text-align:right;margin-bottom:6px}
-.row-actions-top button{width:auto;padding:3px 10px;font-size:12px;cursor:pointer;border-radius:5px;border:1px solid var(--input-border);background:transparent;color:var(--text)}
-/* ---- 行の展開ビュー: 行の頭・組(育成/バフ)・自動入力の組・行フッター ---- */
+/* ---- 行の頭・組(育成/バフ)・自動入力の組・行フッター ---- */
 /* 行の先頭: 名前欄の右に、その行のダメージを大きく出す */
 .rowhead{display:flex;align-items:flex-end;gap:10px;margin-bottom:10px}
 .rowhead .rowhead-name{flex:1;min-width:0}
 .rowhead .rowhead-total{flex-shrink:0;text-align:right;line-height:1.15;padding-bottom:3px}
 .rowhead .rowhead-total small{display:block;font-size:10.5px;color:var(--faint)}
-.rowhead .rowhead-total b{font-size:20px;font-variant-numeric:tabular-nums}
-.row-narrow-field{max-width:120px}
-.row-narrow-field.wide{max-width:170px}
-/* 組ごとの小見出し。カードの h2(青)とは別の、静かな見出しにする */
+.rowhead .rowhead-total b{font-size:26px;font-family:var(--num);font-variant-numeric:tabular-nums}
+/* 組ごとの小見出し */
 .group{border-top:1px solid var(--card-border);padding-top:10px;margin-top:10px}
-.group-title{margin:0 0 8px;font-size:12px;font-weight:700;color:var(--text);letter-spacing:.04em;
+.group-title{margin:0 0 8px;font-size:12px;font-weight:700;color:var(--text);
   display:flex;align-items:baseline;gap:8px}
-.group-title .group-sub{font-weight:400;font-size:11px;color:var(--faint);letter-spacing:0}
+.group-title .group-sub{font-weight:400;font-size:11px;color:var(--faint)}
 /* 3列の段。セレクトの長い文言が欄を押し広げないよう min-width:0 */
 .row-grid3 > *{min-width:0}
 .row-grid2 > *{min-width:0}
@@ -164,54 +148,47 @@ p.field-hint{margin:0 0 8px}
 .group-label{display:block;font-size:11.5px;color:var(--faint);margin-bottom:2px}
 /* 自動で埋まる組: 閉じている間は今の値を1行で見せる */
 details.auto{margin-top:10px;border-top:1px solid var(--card-border);padding-top:10px}
-details.auto > summary{font-size:12px;font-weight:700;color:var(--text);letter-spacing:.04em;list-style:none;display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
+details.auto > summary{font-size:12px;font-weight:700;color:var(--text);list-style:none;display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
 details.auto > summary::-webkit-details-marker{display:none}
 details.auto > summary::before{content:"▸";color:var(--faint);font-weight:400}
 details.auto[open] > summary::before{content:"▾"}
-details.auto .auto-now{font-weight:400;font-size:11.5px;color:var(--faint);letter-spacing:0}
+details.auto .auto-now{font-weight:400;font-size:11.5px;color:var(--faint)}
 details.auto[open] .auto-now{display:none}
 details.auto .auto-body{margin-top:8px}
-.badge-auto{font-size:10px;font-weight:400;color:var(--gold);border:1px solid rgba(232,220,176,.4);border-radius:999px;padding:0 6px;letter-spacing:0}
-.badge-changed{font-size:10px;font-weight:400;color:var(--accent);border:1px solid var(--accent);border-radius:999px;padding:0 6px;letter-spacing:0}
+.badge-auto{font-size:10px;font-weight:400;color:var(--gold);border:1px solid rgba(240,196,25,.4);border-radius:999px;padding:0 6px}
+.badge-changed{font-size:10px;font-weight:400;color:var(--accent);border:1px solid var(--accent);border-radius:999px;padding:0 6px}
 .empty-hint{font-size:12px;color:var(--faint);margin:8px 0 2px}
-.rowfoot{display:flex;justify-content:space-between;align-items:center;margin-top:8px}
-.rowfoot button{width:auto;cursor:pointer;border-radius:5px;border:1px solid var(--input-border);background:transparent;color:var(--text);padding:6px 14px}
-.rowfoot .rowfoot-del{padding:3px 10px;font-size:12px}
-#add-row-btn{margin-top:4px;padding:10px;cursor:pointer;border:1px dashed var(--input-border);border-radius:6px;background:transparent;color:var(--accent);font-weight:600}
+.rowfoot{display:flex;gap:8px;margin-top:10px}
+.rowfoot button{border-radius:2px;border:1px solid var(--input-border);background:transparent;padding:6px 14px;font-size:12.5px}
 
 .badge{display:inline-block;font-size:10px;padding:1px 5px;border-radius:999px;margin-left:4px;vertical-align:middle}
-.badge-manual{background:rgba(232,220,176,.18);color:var(--gold);border:1px solid rgba(232,220,176,.4)}
+.badge-manual{background:rgba(240,196,25,.16);color:var(--gold);border:1px solid rgba(240,196,25,.4)}
 .badge-reset{cursor:pointer;background:transparent;color:var(--accent);border:1px solid var(--accent);width:auto;padding:0 5px;font-size:11px}
-.badge-buffcount{background:rgba(79,124,255,.18);color:var(--accent);border:1px solid rgba(79,124,255,.4);flex-shrink:0}
-.badge-inspire{background:rgba(121,226,208,.18);color:var(--ok);border:1px solid rgba(121,226,208,.4);flex-shrink:0}
-
-/* ---- バフ(P2): チップ・タグ・条件付き適用状況 ---- */
+/* ---- バフ: チップ・タグ・条件付き適用状況 ---- */
 .chip-row{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
 .chip{
   width:auto;font:inherit;font-size:11.5px;color:var(--text);cursor:pointer;
-  background:var(--input-bg);border:1px solid var(--input-border);border-radius:999px;
-  padding:4px 10px;margin:0;
+  background:var(--input-bg);border:1px solid var(--input-border);border-radius:2px;
+  padding:6px 10px;margin:0;
 }
-.chip[aria-pressed="true"]{background:rgba(79,124,255,.22);border-color:var(--accent);color:var(--text)}
+.chip[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:#0d1a21;font-weight:600}
+.chip[aria-pressed="true"] .chip-warn{color:#7a1500}
 .chip-warn{color:var(--ng);margin-right:3px}
 .row-tags{display:flex;flex-wrap:wrap;gap:4px;margin:2px 0 8px}
 .tag-chip{font-size:10px;color:var(--faint);background:rgba(127,127,127,.12);border-radius:999px;padding:2px 7px}
 
-/* ---- 条件付きバフの動的値解決(P4): 昇進/潜在/モジュール/スキルLvのインライン選択 ---- */
+/* ---- 条件付きバフの動的値解決: 昇進/潜在/モジュール/スキルLvのインライン選択 ---- */
 .cond-source-card{margin-top:6px}
+/* OFFのものは1行に詰めて並べ、ONにしたものだけ設定を広げる */
+.cond-source-card:not(.cond-source-on){display:inline-block;margin-right:6px}
 .cond-source-on{
-  border:1px solid var(--card-border);border-radius:8px;padding:6px 8px;
-  background:rgba(127,127,127,.05);
+  border:1px solid var(--card-border);border-radius:2px;padding:6px 8px;
 }
 .cond-source-header{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .cond-source-value{font-size:12.5px;font-weight:700;color:var(--ok)}
-/* P5: 個別バフの育成設定カード(トグルチップの代わりに名前だけを見出しにする)。 */
+/* 個別バフの育成設定カード(トグルチップの代わりに名前だけを見出しにする) */
 .cond-source-name{font-size:12px;font-weight:600}
-#individual-buff-levels-section .cond-source-card{margin-top:0}
-#individual-buff-levels-section .cond-source-card + .cond-source-card{margin-top:8px}
-/* .special-hintと見た目は揃えるが、`.special-hint`セレクタとは別クラスにする
-   (行のヒント[特殊強化のモジュール条件等]とpage全体で衝突しないようにするため)。 */
-.section-empty-hint{font-size:11.5px;color:var(--faint);margin:0}
+.buff-levels{margin-top:2px}
 .cond-source-controls{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:6px}
 .cond-source-controls select{
   width:auto;font-size:11.5px;padding:3px 6px;margin-top:0;
@@ -221,22 +198,18 @@ details.auto .auto-body{margin-top:8px}
 .row-conditional-status{font-size:11px;color:var(--faint);margin:2px 0 8px}
 .cond-applies{color:var(--ok);margin-right:8px}
 .cond-not-applies{color:var(--faint);margin-right:8px;opacity:.6}
-#global-buffs-section details{margin-top:2px}
-#global-buffs-section summary{font-size:12px;color:var(--faint)}
-
-/* ---- 鼓舞(インスパイア)ソース(P3) ---- */
-.inspire-block{margin-top:10px}
-.inspire-heading{font-size:11px;color:var(--faint);text-align:center;margin:0 0 6px;letter-spacing:.05em}
+/* ---- 鼓舞(インスパイア)ソース ---- */
+.inspire-block{margin-top:16px}
+.inspire-heading{font-size:13px;font-weight:700;margin:0 0 6px}
 .inspire-source-card{
-  border:1px solid var(--card-border);border-radius:8px;padding:8px 10px;margin-bottom:8px;
-  background:rgba(127,127,127,.05);
+  border:1px solid var(--card-border);border-radius:2px;padding:8px 10px;margin-bottom:8px;
 }
-.inspire-source-on{background:rgba(121,226,208,.06)}
+.inspire-source-on{background:rgba(95,214,168,.06)}
 .inspire-source-header{margin-bottom:6px}
 .inspire-result{font-size:12.5px;font-weight:600;color:var(--ok);margin:6px 0 0}
 .inspire-result-wrap .special-desc{margin-top:4px}
 
-/* ---- 特殊強化(P2 follow-up): チェックボックス/ヒント/ⓘ説明文 ---- */
+/* ---- 特殊強化: チェックボックス/ヒント/ⓘ説明文 ---- */
 .special-hint{font-size:11.5px;color:var(--faint);margin:0;display:flex;align-items:center;gap:4px}
 .special-info-btn{
   width:auto;padding:0 5px;margin-left:2px;font-size:11px;line-height:1.6;cursor:pointer;
@@ -252,50 +225,80 @@ details.auto .auto-body{margin-top:8px}
   font-family:inherit;
 }
 
-/* ---- 判定セクション(画面上部に固定。スクロールしても常に見える) ---- */
-#verdict-section{
+/* ---- 上部に固定する部分: 敵の行 → (開いていれば)敵の欄 → 判定 → 編成の札 ---- */
+#hud{
   /* 上端にはサイト共通のツール切り替えバー(.toolnav-bar。同じくsticky top:0)が居るので、
      その高さ(ui.jsが実測して--toolnav-hに入れる)だけ下に貼り付ける */
-  position:sticky;top:var(--toolnav-h,45px);z-index:900;
-  margin:0 -12px 12px;
-  background:var(--card-bg);border-bottom:1px solid var(--card-border);
-  backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);
-  padding:8px 14px 6px;
-  box-shadow:0 6px 20px rgba(0,0,0,.25);
+  position:sticky;top:var(--toolnav-h,45px);z-index:900;background:var(--hud-bg);
+}
+#hud.hud-open{position:static}
+#enemy-plate{
+  display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 14px;width:100%;padding:9px 14px 7px;
+  border:0;background:none;color:var(--faint);font-size:12px;text-align:left;
+}
+#enemy-plate:hover{background:var(--tile)}
+#enemy-plate[aria-expanded="true"]{background:var(--panel)}
+#enemy-plate b{font:600 17px/1.3 var(--num);color:var(--text);margin-left:3px}
+.plate-label{background:var(--ng);color:#17191b;font-weight:700;padding:1px 9px}
+/* 名前があるときは1行目を名前だけにし、数値は次の行へまとめる */
+.plate-name{flex:1 1 calc(100% - 60px);min-width:0;overflow-wrap:anywhere;color:var(--text);font-size:13.5px;font-weight:600}
+.plate-open{margin-left:auto;color:var(--accent)}
+#enemy-drawer{background:var(--panel);padding:4px 14px 14px}
+
+#verdict-section{
+  padding:10px 14px;
   /* 提案を開いても画面を覆い尽くさないよう高さを抑え、はみ出た分は中でスクロールさせる */
-  max-height:60vh;overflow-y:auto;
+  max-height:45vh;overflow-y:auto;
 }
-#verdict-text{font-size:14px;font-weight:700;margin-bottom:4px}
-.verdict-ok{color:var(--ok)}
-.verdict-pending{color:var(--faint)}
-.verdict-ng{color:var(--ng)}
-#verdict-bar{margin:14px 0 4px}
-/* HPの目盛り(.hp-line)は.bar-trackの外側(.bar-wrap)に置く。.bar-trackはセグメントの
-   角を丸めるためoverflow:hiddenが要るが、そのままだと上にはみ出す目盛りのラベルまで
-   一緒に切り取られてしまうため、クリップされない兄弟要素として重ねる。 */
+#verdict-text{display:flex;justify-content:space-between;align-items:baseline;gap:12px}
+.verdict-state{font-size:19px;font-weight:700}
+.verdict-diff{font-size:12.5px;white-space:nowrap}
+.verdict-diff b{font:700 24px/1.1 var(--num);margin-left:4px}
+.verdict-ok .verdict-state{color:var(--ok)}
+.verdict-ng .verdict-state,.verdict-ng .verdict-diff b{color:var(--ng)}
+.verdict-pending .verdict-state{font-size:14px;color:var(--faint)}
+#verdict-bar{margin:10px 0 0}
+/* HPの目盛り(.hp-line)は棒の上下にはみ出させる */
 .bar-wrap{position:relative}
-.bar-track{
-  position:relative;display:flex;height:14px;border-radius:7px;overflow:hidden;
-  background:rgba(127,127,127,.18);
-}
+/* 地の色は削りきれずに残るHP */
+.bar-track{display:flex;height:20px;background:#c4512f}
+.verdict-pending .bar-track{background:#33373b}
 .bar-seg{height:100%}
-.hp-line{position:absolute;top:-3px;bottom:-3px;width:2px;background:var(--text)}
-.hp-line-label{
-  position:absolute;top:-13px;left:50%;transform:translateX(-50%);
-  font-size:9px;color:var(--faint);white-space:nowrap;line-height:1;
-}
-#verdict-suggestions{font-size:11.5px;color:var(--faint);margin:6px 0 2px}
+.bar-seg+.bar-seg{box-shadow:inset 2px 0 0 var(--hud-bg)}
+.hp-line{position:absolute;top:-5px;bottom:-5px;width:3px;margin-left:-1.5px;background:#fff;box-shadow:0 0 0 1.5px var(--hud-bg)}
+#verdict-numbers{display:flex;justify-content:space-between;margin-top:7px;font-size:12px;color:var(--faint)}
+#verdict-numbers b{font-family:var(--num);font-weight:600;color:var(--text)}
+#verdict-suggestions{font-size:12px;color:var(--faint);margin:6px 0 0}
 .suggest-title{margin:0 0 2px;font-weight:600;color:var(--text)}
-summary.suggest-title{cursor:pointer}
 #verdict-suggestions ul{margin:2px 0 0;padding-left:18px}
-#page-footer-actions{margin-top:12px}
-#share-url-btn{width:auto;padding:6px 14px;cursor:pointer;border-radius:5px;border:1px solid var(--accent);background:transparent;color:var(--accent);font-size:12px}
+
+#deck{display:flex;gap:4px;padding:0 8px;border-bottom:4px solid var(--panel)}
+#deck-tiles{display:flex;gap:4px;flex:1;min-width:0;overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:thin}
+.tile{
+  flex:0 0 72px;min-width:0;min-height:78px;display:flex;flex-direction:column;align-items:flex-start;
+  padding:7px 6px 6px;border:0;border-top:4px solid var(--tile-color,#5a6167);background:var(--tile);text-align:left;
+}
+.tile:hover{background:#2a2e31}
+.tile[aria-pressed="true"]{background:#33373c}
+.op-tile{flex:1 0 88px;max-width:150px}
+.tile-name{
+  font-size:11.5px;font-weight:600;line-height:1.25;overflow-wrap:anywhere;
+  display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;
+}
+.tile-empty{color:var(--faint)}
+.tile-skill{max-width:100%;font-size:10.5px;color:var(--faint);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tile-value{margin-top:auto;font:700 18px/1.1 var(--num)}
+#add-row-btn{flex:0 0 38px;align-items:center;justify-content:center;border-top-color:transparent;font-size:20px;color:var(--accent)}
+#add-row-btn:only-child{flex:1;font-size:13.5px;font-weight:600}
+
+#page-footer-actions{padding:14px 14px 0}
+#share-url-btn{width:auto;padding:6px 14px;cursor:pointer;border-radius:2px;border:1px solid var(--accent);background:transparent;color:var(--accent);font-size:12px}
 .scope-note{font-size:10px;color:var(--faint);margin:6px 0 0}
 
 /* ---- トースト ---- */
 #toast-container{position:fixed;top:12px;left:50%;transform:translateX(-50%);z-index:1500;display:flex;flex-direction:column;gap:6px;pointer-events:none}
 .toast{
-  background:var(--card-bg);border:1px solid var(--card-border);color:var(--text);
+  background:var(--panel);border:1px solid var(--card-border);color:var(--text);
   padding:8px 14px;border-radius:6px;font-size:12.5px;opacity:0;transform:translateY(-6px);
   transition:opacity .2s ease, transform .2s ease;box-shadow:0 4px 16px rgba(0,0,0,.3);
 }
@@ -304,10 +307,10 @@ summary.suggest-title{cursor:pointer}
 footer{margin-top:16px;text-align:center;font-size:10.5px;color:var(--faint)}
 footer a{color:var(--accent)}
 
-/* 判定に応じて画面の縁を光らせる(#31)。クリックを妨げないようpointer-events:none。 */
-body::after{content:"";position:fixed;inset:0;pointer-events:none;z-index:1000;opacity:0;box-shadow:inset 0 0 40px 6px rgba(121,226,208,.55);transition:opacity .25s,box-shadow .25s}
-body.verdict-glow-ok::after{opacity:1;box-shadow:inset 0 0 40px 6px rgba(121,226,208,.55)}
-body.verdict-glow-ng::after{opacity:1;box-shadow:inset 0 0 40px 6px rgba(232,116,138,.55)}
+/* 判定に応じて画面の縁を光らせる。入力欄の色を濁さないよう細い線にする。クリックを妨げないようpointer-events:none。 */
+body::after{content:"";position:fixed;inset:0;pointer-events:none;z-index:1000;opacity:0;--glow:var(--ok);box-shadow:inset 0 0 0 3px var(--glow),inset 0 0 14px 2px color-mix(in srgb,var(--glow) 45%,transparent);transition:opacity .25s}
+body.verdict-glow-ok::after{opacity:1}
+body.verdict-glow-ng::after{opacity:1;--glow:var(--ng)}
 @media (prefers-reduced-motion: reduce){body::after{transition:none}}
 
 /* iOS は 16px 未満の入力欄にフォーカスすると画面を勝手に拡大する。PC の高密度レイアウト(13px)は

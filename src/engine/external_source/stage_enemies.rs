@@ -94,6 +94,9 @@ pub struct StageLevel {
     pub server: EnemyServer,
     pub enemies: Vec<StageEnemy>,
     pub spawns: Vec<Spawn>,
+    /// 倒さないと次へ進まない敵が出る Wave だけ。
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub waves: Vec<Wave>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub runes: Vec<EnemyRune>,
 }
@@ -123,6 +126,24 @@ pub struct Spawn {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub group: Option<String>,
     /// 出るかどうかが抽選や条件（ステージの仕掛け・分岐）で変わる。
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub conditional: bool,
+}
+
+/// Wave の終わりごろの出現。
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Wave {
+    /// 遅く出る順。同時に出るものは1つの組にする。必ず出る敵のいる組まで持つ
+    /// （それより前の敵は、難度や抽選がどうなっても最後にならない）。
+    pub tail: Vec<Vec<WaveSpawn>>,
+}
+
+/// `group` と `conditional` の意味は [`Spawn`] と同じ。
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct WaveSpawn {
+    pub enemy: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub group: Option<String>,
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub conditional: bool,
 }
@@ -216,7 +237,10 @@ enum NameOrNumber {
 }
 
 #[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
 struct RawWave {
+    #[serde(default)]
+    pre_delay: f64,
     #[serde(default, deserialize_with = "list_or_empty")]
     fragments: Vec<RawActions>,
 }
@@ -228,7 +252,10 @@ struct RawBranch {
 }
 
 #[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
 struct RawActions {
+    #[serde(default)]
+    pre_delay: f64,
     #[serde(default, deserialize_with = "list_or_empty")]
     actions: Vec<RawAction>,
 }
@@ -241,6 +268,16 @@ struct RawAction {
     key: Option<String>,
     #[serde(default)]
     count: u32,
+    #[serde(default)]
+    pre_delay: f64,
+    #[serde(default)]
+    interval: f64,
+    /// 倒さなくても次の Wave へ進む。
+    #[serde(default)]
+    dont_block_wave: bool,
+    /// 倒したものとして最初から数えられる。
+    #[serde(default)]
+    is_unharmful_and_always_count_as_killed: bool,
     #[serde(default)]
     hidden_group: Option<String>,
     #[serde(default)]
@@ -255,6 +292,20 @@ impl RawAction {
             NameOrNumber::Number(n) => *n == 0,
             NameOrNumber::Name(name) => name == "SPAWN",
         }
+    }
+
+    fn group(&self) -> Option<&str> {
+        self.hidden_group.as_deref().filter(|g| !g.is_empty())
+    }
+
+    fn is_random(&self) -> bool {
+        let set = |s: &Option<String>| s.as_deref().is_some_and(|s| !s.is_empty());
+        set(&self.random_spawn_group_key) || set(&self.random_spawn_group_pack_key)
+    }
+
+    /// 最後の1体が出る、起点からの秒数。
+    fn last_at(&self) -> f64 {
+        self.pre_delay + f64::from(self.count.saturating_sub(1)) * self.interval
     }
 }
 
@@ -508,12 +559,10 @@ fn build_level(file: RawLevelFile, server: EnemyServer) -> Result<StageLevel, Fe
             let Some(enemy) = action.key.as_deref().filter(|k| ids.contains(k)) else {
                 continue;
             };
-            let set = |s: &Option<String>| s.as_deref().is_some_and(|s| !s.is_empty());
-            let conditional = in_branch
-                || set(&action.random_spawn_group_key)
-                || set(&action.random_spawn_group_pack_key);
-            let group = action.hidden_group.as_deref().filter(|g| !g.is_empty());
-            *counts.entry((enemy, group, conditional)).or_default() += action.count;
+            let conditional = in_branch || action.is_random();
+            *counts
+                .entry((enemy, action.group(), conditional))
+                .or_default() += action.count;
         }
     }
     let spawns = counts
@@ -524,6 +573,12 @@ fn build_level(file: RawLevelFile, server: EnemyServer) -> Result<StageLevel, Fe
             group: group.map(str::to_string),
             conditional,
         })
+        .collect();
+
+    let waves = file
+        .waves
+        .iter()
+        .filter_map(|wave| build_wave(wave, &ids))
         .collect();
 
     let mut runes = Vec::new();
@@ -544,8 +599,65 @@ fn build_level(file: RawLevelFile, server: EnemyServer) -> Result<StageLevel, Fe
         server,
         enemies,
         spawns,
+        waves,
         runes,
     })
+}
+
+/// 同時に出たとみなす秒数の差。
+const SAME_TIME: f64 = 0.01;
+
+/// 倒さないと次へ進まない敵が1体も出ない Wave は None。
+fn build_wave(wave: &RawWave, ids: &BTreeSet<&str>) -> Option<Wave> {
+    let mut start = wave.pre_delay;
+    let mut spawns: Vec<(f64, WaveSpawn)> = Vec::new();
+    for fragment in &wave.fragments {
+        start += fragment.pre_delay;
+        for action in fragment.actions.iter().filter(|a| a.is_spawn()) {
+            let Some(enemy) = action.key.as_deref().filter(|k| ids.contains(k)) else {
+                continue;
+            };
+            if action.count == 0
+                || action.dont_block_wave
+                || action.is_unharmful_and_always_count_as_killed
+            {
+                continue;
+            }
+            spawns.push((
+                start + action.last_at(),
+                WaveSpawn {
+                    enemy: enemy.to_string(),
+                    group: action.group().map(str::to_string),
+                    conditional: action.is_random(),
+                },
+            ));
+        }
+        // 次の fragment は、この fragment の動作が全部終わってから始まる。
+        start += fragment
+            .actions
+            .iter()
+            .map(RawAction::last_at)
+            .fold(0.0, f64::max);
+    }
+    spawns.sort_by(|a, b| b.0.total_cmp(&a.0));
+
+    let mut tail: Vec<Vec<WaveSpawn>> = Vec::new();
+    let mut tier_at = f64::INFINITY;
+    for (at, spawn) in spawns {
+        if tier_at - at >= SAME_TIME {
+            let certain = |s: &WaveSpawn| s.group.is_none() && !s.conditional;
+            if tail.last().is_some_and(|tier| tier.iter().any(certain)) {
+                break;
+            }
+            tail.push(Vec::new());
+            tier_at = at;
+        }
+        let tier = tail.last_mut()?;
+        if !tier.contains(&spawn) {
+            tier.push(spawn);
+        }
+    }
+    (!tail.is_empty()).then_some(Wave { tail })
 }
 
 /// 敵の値・出方に関わる rune か。ステージの仕掛け（env_gbuff_*）は、敵を名指しするものだけ。
@@ -631,6 +743,53 @@ mod tests {
             got,
             vec![(5, None, false), (11, None, true), (4, Some("g"), false)]
         );
+    }
+
+    #[test]
+    fn wave_tail_goes_back_to_the_latest_enemy_that_always_appears() {
+        let l = level(
+            r#"{"enemyDbRefs":[{"id":"a"},{"id":"b"},{"id":"c"},{"id":"d"}],
+                "waves":[
+                  {"preDelay":5,"fragments":[
+                    {"preDelay":0,"actions":[
+                      {"actionType":"SPAWN","key":"d","count":1,"preDelay":0},
+                      {"actionType":"SPAWN","key":"a","count":10,"preDelay":0,"interval":3}]},
+                    {"preDelay":1,"actions":[
+                      {"actionType":"SPAWN","key":"b","count":1,"preDelay":2},
+                      {"actionType":0,"key":"c","count":2,"preDelay":0,"interval":2},
+                      {"actionType":"SPAWN","key":"d","count":1,"preDelay":4,"hiddenGroup":"g"},
+                      {"actionType":"SPAWN","key":"a","count":1,"preDelay":6,"randomSpawnGroupKey":"r"},
+                      {"actionType":"SPAWN","key":"a","count":1,"preDelay":90,"dontBlockWave":true},
+                      {"actionType":"SPAWN","key":"a","count":1,"preDelay":90,"isUnharmfulAndAlwaysCountAsKilled":true},
+                      {"actionType":"SPAWN","key":"trap","count":1,"preDelay":90}]}]},
+                  {"fragments":[{"actions":[{"actionType":"STORY","key":"x","count":1}]}]}]}"#,
+        );
+        let spawn = |enemy: &str, group: Option<&str>, conditional| WaveSpawn {
+            enemy: enemy.to_string(),
+            group: group.map(str::to_string),
+            conditional,
+        };
+        assert_eq!(
+            l.waves,
+            vec![Wave {
+                tail: vec![
+                    vec![spawn("a", None, true)],
+                    vec![spawn("d", Some("g"), false)],
+                    vec![spawn("b", None, false), spawn("c", None, false)],
+                ]
+            }]
+        );
+    }
+
+    #[test]
+    fn next_fragment_starts_after_the_previous_one_ends() {
+        let l = level(
+            r#"{"enemyDbRefs":[{"id":"a"},{"id":"b"}],
+                "waves":[{"fragments":[
+                    {"actions":[{"actionType":"SPAWN","key":"a","count":5,"interval":10}]},
+                    {"actions":[{"actionType":"SPAWN","key":"b","count":1,"preDelay":1}]}]}]}"#,
+        );
+        assert_eq!(l.waves[0].tail[0][0].enemy, "b");
     }
 
     #[test]

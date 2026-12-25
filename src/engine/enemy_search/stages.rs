@@ -7,6 +7,7 @@
 use super::dto::{
     Effect, Modifier, ModifierOp, StageEnemyView, StageHit, StageRef, StageSearchResult, StageView,
 };
+use super::waves::{last_of_waves, WaveLast};
 use super::{attack_interval, grades, level_matches, normalize, round3, EnemyFilter, EnemySearch};
 use crate::engine::external_source::enemy_data::{Enemy, EnemyLevel, EnemyServer};
 use crate::engine::external_source::stage_enemies::{
@@ -137,6 +138,14 @@ impl StageSearch {
     pub fn view_by_id(&self, id: &str) -> Option<StageView> {
         let stage = self.stages().find(|s| s.id == id)?;
         Some(self.stage_view(stage, false))
+    }
+
+    /// Wave ごとの、最後に出る敵（id がちょうど一致するステージ）。
+    pub fn last_of_waves(&self, id: &str) -> Vec<Vec<WaveLast>> {
+        self.stages()
+            .find(|s| s.id == id)
+            .map(|stage| last_of_waves(self.level(stage), stage.difficulty.mask()))
+            .unwrap_or_default()
     }
 
     fn stage_view(&self, stage: &Stage, detail: bool) -> StageView {
@@ -309,39 +318,56 @@ fn text<'a>(rune: &'a EnemyRune, key: &str) -> Option<&'a str> {
         .as_deref()
 }
 
+/// 敵を入れ替える rune の (元の敵, 代わりに出る敵)。
+fn replaced(rune: &EnemyRune) -> Option<(&str, &str)> {
+    (rune.key == "level_enemy_replace").then(|| Some((text(rune, "key")?, text(rune, "value")?)))?
+}
+
+pub(super) fn swaps<'a>(active: &[&'a EnemyRune]) -> Vec<(&'a str, &'a str)> {
+    active.iter().filter_map(|r| replaced(r)).collect()
+}
+
+pub(super) fn swapped<'a>(swaps: &[(&'a str, &'a str)], enemy: &'a str) -> &'a str {
+    swaps
+        .iter()
+        .find(|(from, _)| *from == enemy)
+        .map_or(enemy, |(_, to)| to)
+}
+
+/// その難度での出現が、抽選や条件で変わるか。その難度では出ないなら None。
+pub(super) fn varies(
+    level: &StageLevel,
+    active: &[&EnemyRune],
+    group: Option<&str>,
+    conditional: bool,
+) -> Option<bool> {
+    let Some(group) = group else {
+        return Some(conditional);
+    };
+    let enables = |rune: &EnemyRune| {
+        rune.key == "level_hidden_group_enable" && text(rune, "key") == Some(group)
+    };
+    if active.iter().any(|r| enables(r)) {
+        return Some(conditional);
+    }
+    // ほかの難度だけで有効になるグループは、この難度では出ない。
+    // どの rune も触れないグループは、ステージの仕掛けが途中で有効にする。
+    (!level.runes.iter().any(enables)).then_some(true)
+}
+
 /// その難度での出現数。この難度では出ない敵なら None。
 ///
 /// 出現の一覧に無い敵は、ほかの敵や装置が呼び出すものとして残し、数は0・変動ありにする。
 fn placement(level: &StageLevel, active: &[&EnemyRune], id: &str) -> Option<Placement> {
-    let replaced = |rune: &EnemyRune| -> Option<(String, String)> {
-        (rune.key == "level_enemy_replace")
-            .then(|| Some((text(rune, "key")?.into(), text(rune, "value")?.into())))?
-    };
-    let swaps: Vec<(String, String)> = active.iter().filter_map(|r| replaced(r)).collect();
-    let enables = |rune: &EnemyRune, group: &str| {
-        rune.key == "level_hidden_group_enable" && text(rune, "key") == Some(group)
-    };
-
+    let swaps = swaps(active);
     let mut result: Option<Placement> = None;
     for spawn in &level.spawns {
-        let actual = swaps
-            .iter()
-            .find(|(from, _)| *from == spawn.enemy)
-            .map_or(spawn.enemy.as_str(), |(_, to)| to.as_str());
-        if actual != id {
+        if swapped(&swaps, &spawn.enemy) != id {
             continue;
         }
-        let mut varies = spawn.conditional;
-        if let Some(group) = &spawn.group {
-            if !active.iter().any(|r| enables(r, group)) {
-                // ほかの難度だけで有効になるグループは、この難度では出ない。
-                if level.runes.iter().any(|r| enables(r, group)) {
-                    continue;
-                }
-                // どの rune も触れないグループは、ステージの仕掛けが途中で有効にする。
-                varies = true;
-            }
-        }
+        let Some(varies) = varies(level, active, spawn.group.as_deref(), spawn.conditional) else {
+            continue;
+        };
         let p = result.get_or_insert_with(Placement::default);
         if varies {
             p.count_varies = true;

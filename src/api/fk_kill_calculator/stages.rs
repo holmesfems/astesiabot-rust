@@ -5,6 +5,7 @@
 use crate::engine::enemy_search::dto::{Modifier, StageEnemyView};
 use crate::engine::enemy_search::stage_groups::{stage_groups, StageGroup};
 use crate::engine::enemy_search::stages::StageSearch;
+use crate::engine::enemy_search::waves::WaveLast;
 use crate::engine::external_source::enemy_data::EnemyServer;
 use crate::engine::external_source::stage_enemies::StageDifficulty;
 use axum::extract::Query;
@@ -71,7 +72,16 @@ struct StageEnemies {
     id: String,
     #[serde(flatten)]
     group: Group,
+    /// 敵が出る Wave の数。
+    waves: usize,
     enemies: Vec<StageEnemy>,
+}
+
+/// この敵が最後に出る Wave（1から数える）。
+#[derive(Serialize)]
+struct LastOfWave {
+    wave: usize,
+    varies: bool,
 }
 
 #[derive(Serialize)]
@@ -88,11 +98,25 @@ struct StageEnemy {
     modifiers: Vec<Modifier>,
     /// 計算に入れていない補正（素質・スキルの倍率など）がある。
     other_effects: bool,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    last: Vec<LastOfWave>,
 }
 
-impl From<StageEnemyView> for StageEnemy {
-    fn from(e: StageEnemyView) -> Self {
+impl StageEnemy {
+    fn new(e: StageEnemyView, waves: &[Vec<WaveLast>]) -> Self {
+        let last = waves
+            .iter()
+            .enumerate()
+            .filter_map(|(i, lasts)| {
+                let last = lasts.iter().find(|l| l.enemy == e.id)?;
+                Some(LastOfWave {
+                    wave: i + 1,
+                    varies: last.varies,
+                })
+            })
+            .collect();
         Self {
+            last,
             id: e.id,
             name: e.name,
             level_type: e.level_type,
@@ -120,11 +144,13 @@ fn find(id: &str) -> Option<StageEnemies> {
     let group = groups()
         .iter()
         .find(|g| g.variants.iter().any(|(_, v)| v == id))?;
-    let mut enemies: Vec<StageEnemy> = StageSearch::embedded()
+    let search = StageSearch::embedded();
+    let waves = search.last_of_waves(id);
+    let mut enemies: Vec<StageEnemy> = search
         .view_by_id(id)?
         .enemies
         .into_iter()
-        .map(StageEnemy::from)
+        .map(|e| StageEnemy::new(e, &waves))
         .collect();
     // フレームキルの相手になりやすい順。
     let rank = |level_type: &str| match level_type {
@@ -136,6 +162,7 @@ fn find(id: &str) -> Option<StageEnemies> {
     Some(StageEnemies {
         id: id.to_string(),
         group: group.into(),
+        waves: waves.len(),
         enemies,
     })
 }
@@ -224,6 +251,29 @@ mod tests {
             .unwrap()
             .iter()
             .all(|m| m["stat"] != "atk"));
+    }
+
+    #[tokio::test]
+    async fn stage_marks_the_last_enemy_of_each_wave() {
+        let (_, stage) = get_json("/stage.json?id=main_10-15").await;
+        assert_eq!(stage["code"], "10-17");
+        assert_eq!(stage["waves"], 2);
+        let lasts: Vec<(&str, &Value)> = stage["enemies"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter_map(|e| Some((e["name"].as_str()?, e.get("last")?)))
+            .collect();
+        assert_eq!(lasts.len(), 2);
+        let wave_of = |name: &str| lasts.iter().find(|(n, _)| *n == name).unwrap().1.clone();
+        assert_eq!(
+            wave_of("大君の触手"),
+            serde_json::json!([{ "wave": 1, "varies": false }])
+        );
+        assert_eq!(
+            wave_of("サルカズ眷属集恨者"),
+            serde_json::json!([{ "wave": 2, "varies": false }])
+        );
     }
 
     #[tokio::test]
