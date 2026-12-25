@@ -1,5 +1,5 @@
 import { SCENES, ART } from "./scenes.js";
-import { Journey, ScrollIntent, smooth } from "./motion.js";
+import { Journey, ScrollIntent, Swipe, smooth } from "./motion.js";
 import { Morph } from "./morph.js";
 import { drawSky, ringSvg, constellationSvg } from "./chart.js";
 
@@ -151,18 +151,33 @@ function startStory() {
 
   // スクロール: 画面は固定なので、止まったあとに位置を合わせ直しても見た目は動かない
   const beat = () => beats.firstElementChild.offsetHeight;
-  let touching = false, idle = 0;
+  let idle = 0;
   function align() { intent.settle(wanted); scrollTo({ top: wanted * beat(), behavior: "instant" }); }
   const goto = (i) => { travel(Math.min(SCENES.length - 1, Math.max(0, i))); align(); };
-  const settle = () => { if (!touching && Math.abs(scrollY - wanted * beat()) > 1) { align(); } };
+  const settle = () => { if (Math.abs(scrollY - wanted * beat()) > 1) { align(); } };
   addEventListener("scroll", () => {
     if (root.classList.contains("opening")) { return; }
     if (Math.abs(scrollY - intent.anchor * beat()) > 1) { travel(intent.read(scrollY / beat(), Math.min(48 / beat(), .08))); }
-    if (!("onscrollend" in window)) { clearTimeout(idle); idle = setTimeout(settle, 180); }
+    // 動いている途中で合わせるとスクロールと取り合いになるので、止まるまで待つ
+    clearTimeout(idle); idle = setTimeout(settle, 180);
   }, { passive: true });
-  addEventListener("scrollend", settle);
-  addEventListener("touchstart", () => { touching = true; }, { passive: true });
-  for (const e of ["touchend", "touchcancel"]) { addEventListener(e, () => { touching = false; clearTimeout(idle); idle = setTimeout(settle, 400); }, { passive: true }); }
+  // 指の操作はブラウザにスクロールさせない。慣性で何場面も流れるうえ、アドレスバーの出入りで画面の高さが変わるため
+  const swipe = new Swipe();
+  let mine = false;
+  const covered = () => root.classList.contains("opening") || dialog.open || $("#credits").matches(":popover-open");
+  addEventListener("touchstart", (e) => {
+    mine = e.touches.length === 1 && !covered() && (visualViewport?.scale ?? 1) < 1.01;   // 2本指の拡大と、拡大中の移動は任せる
+    if (mine) { swipe.start(e.touches[0].clientY); } else { swipe.cancel(); }
+  }, { passive: true });
+  addEventListener("touchmove", (e) => {
+    if (!mine) { return; }
+    const y = e.touches[0].clientY;
+    // 先頭で下へ引くのは「引っぱって更新」に残す
+    if (wanted === 0 && swipe.from !== null && y > swipe.from) { mine = false; swipe.cancel(); return; }
+    if (e.cancelable) { e.preventDefault(); }
+    const way = swipe.move(y);
+    if (way) { goto(wanted + way); }
+  }, { passive: false });
   // capture: オープニングを飛ばすキー（opening.js）より先に見て、同じキーで場面まで動かないようにする
   addEventListener("keydown", (e) => {
     if (root.classList.contains("opening")) { return; }

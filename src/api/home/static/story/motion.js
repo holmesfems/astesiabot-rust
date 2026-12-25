@@ -54,3 +54,16 @@ export class ScrollIntent {
     return this.at;
   }
 }
+
+/** 指の1回の動きから、次へ（1）・前へ（-1）を1回だけ読む。速さや長さは見ない */
+export class Swipe {
+  constructor(need = 24) { this.need = need; this.from = null; }
+  start(y) { this.from = y; }
+  cancel() { this.from = null; }
+  move(y) {
+    if (this.from === null || Math.abs(y - this.from) < this.need) { return 0; }
+    const way = y < this.from ? 1 : -1;
+    this.from = null;
+    return way;
+  }
+}
