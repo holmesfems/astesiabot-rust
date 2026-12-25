@@ -35,15 +35,6 @@
         <label>残電量安全マージン</label>
         <input name="storage_margin" type="number" min="0" max="100000" step="1000"  required
                 placeholder="例: 10000" value="10000"/>
-        <!-- 追加：5分割以下のみマージン適用トグル -->
-        <label class="toggle">
-          <span class="toggle-label">5分割以下のみマージン適用</span>
-
-          <input type="checkbox" name="use_margin_under_5" checked/>
-          <span class="toggle-track" aria-hidden="true">
-            <span class="toggle-thumb"></span>
-          </span>
-        </label>
         <button type="submit">最適設定を計算</button>
       </form>
       <div id="error" class="error" hidden></div>
@@ -60,15 +51,15 @@
         <label class="muted" for="blueprintSelector">図面選択:</label>
         <select id="blueprintSelector" class="select-modern" name="blueprintId" form="calcForm">
           <!-- value を「項目ID」として扱う（= お嬢様の言う “id” の役割） -->
-          <option value="CTL_1">標準制御器(800/400/200/100/50/25/5/5/5/5/5)</option>
           <option value="CTL_3">可変周期発電(武陵小電池)</option>
           <option value="CTL_4" selected>可変周期発電(武陵中電池)</option>
+          <option value="CTL_5">可変周期発電(武陵大電池)</option>
         </select>
       </div>
 
       <div class="code-row">
         <label class="muted">
-          入力: <span id="input_freq">1.5/s</span><br> コード: <span id="codeValue">EFO01iUIAE8OIE29i72U4</span>
+          入力: <span id="input_freq">30/s 倉庫入力</span><br> コード: <span id="codeValue">EFO012O9Eo1I9o819eIOo</span>
         </label>
         <button type="button" class="copy-btn" id="copyBtn">コピー</button>
       </div>
@@ -78,7 +69,7 @@
       <div id="toast" class="toast" role="status" aria-live="polite">コピー完了しました</div>
 
       <img class="blueprint" id="blueprintImg"
-          src="/WLBatterySimulator/static/blueprint.png"
+          src="/WLBatterySimulator/static/blueprint3.png"
           alt="発電制御器 設計図" />
 
     </section>
@@ -106,7 +97,7 @@
   <script>
     document.getElementById('year').textContent = new Date().getFullYear();
   </script>
-  <!-- ?v= はブラウザに残った旧版を読ませないため。app.js の作りを変えたら上げる -->
-  <script type="module" src="/WLBatterySimulator/static/app.js?v=1"></script>
+  <!-- ?v= はブラウザに残った旧版を読ませないため。JS を変えたら、app.js・optimizer.js の import の ?v= も揃えて上げる -->
+  <script type="module" src="/WLBatterySimulator/static/app.js?v=2"></script>
 </body>
 </html>

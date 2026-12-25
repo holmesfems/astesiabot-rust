@@ -114,4 +114,4 @@
 - **wl_battery_simulator も計算をブラウザでする**（理由は EF と同じ）。計算層 `static/optimizer.js`（入口）と
   `static/battery_sim.js`、表示層 `static/render.js`（Chart.js は CDN のグローバル）、ページの処理 `static/app.js`
   （`?v=N` は EF と同じ）。`testdata/golden.json` は移す前の Rust 版の出力で、verify.mjs が突き合わせる
-  （計算を意図して変えたときだけ作り直す）。可変周期入力式標準制御器（CTL_2）は不安定なので対象外。
+  （計算を意図して変えたときだけ作り直す）。図面は可変周期発電（武陵の小・中・大電池）だけを扱う。JS どうしの import にも `?v=N` が付いているので、揃えて上げる。

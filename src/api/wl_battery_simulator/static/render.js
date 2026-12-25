@@ -32,7 +32,7 @@ function circuitParts(result) {
   li.style.marginTop = ".4em";
   li.append(img("battery.png"));
   for (const bit of result.bit_str) {
-    li.append(bit === "0" ? img("merger.png", result.merger === "right") : img("crosser.png"));
+    li.append(bit === "0" ? img("merger.png", true) : img("crosser.png"));
   }
   return li;
 }
@@ -98,8 +98,8 @@ export function renderResult(result) {
   const ul = el("ul");
   ul.append(item("要求電力", result.required_power), item("推奨発電量", result.setting_display));
   if (result.remainder !== 0) {
-    if (result.clock !== null) ul.append(el("li", `周期設定: ${result.clock}`));
     ul.append(
+      el("li", `周期設定: ${result.clock}`),
       circuitParts(result),
       item("残電最小値", result.lowest_storage),
       item("電池節約", result.save_battery, "/日")
