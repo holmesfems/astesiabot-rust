@@ -1,3 +1,4 @@
+use super::const_values::parse_const_values;
 use super::server::{load_stage_category_file, StageCategoryFile};
 use super::Error;
 use std::collections::HashMap;
@@ -21,7 +22,9 @@ pub struct StaticData {
 impl StaticData {
     pub fn load() -> Result<Self, Error> {
         Ok(Self {
-            const_values: Arc::new(load_yaml_map(CONST_VALUES_PATH)?),
+            const_values: Arc::new(parse_const_values(&std::fs::read_to_string(
+                CONST_VALUES_PATH,
+            )?)?),
             min_clear_time_injection: load_yaml_map(MIN_CLEAR_TIME_INJECTION_PATH)?,
             stage_category: load_stage_category_file()?,
         })
