@@ -33,9 +33,10 @@ import {
   saveState,
   setCatalog,
   setExpandedIdx,
-  setGlobalBuffsOpen,
+  setEnemyOpen,
   setState,
   setVerdictSuggestOpen,
+  state,
   takeStateFromSharedUrl,
 } from "./ui/store.js";
 
@@ -44,7 +45,8 @@ export async function initUi() {
   const shared = takeStateFromSharedUrl();
   const freshState = () => ({ v: 1, enemy: defaultEnemy(), rows: [], globalBuffIds: [], globalBuffLevels: {}, inspire: { sources: {} } });
   setState(shared ?? loadSavedState() ?? freshState());
-  setExpandedIdx(null);
+  setExpandedIdx(state.rows.length ? 0 : null);
+  setEnemyOpen(state.enemy.hp <= 0);
 
   const app = $("app");
   app.addEventListener("input", onAppInput);
@@ -60,12 +62,10 @@ export async function initUi() {
   };
   syncToolnavHeight();
   window.addEventListener("resize", syncToolnavHeight);
-  // <details id="global-buffs-details">をユーザーがsummary直クリックで開閉した場合、
-  // その状態をrender()後も覚えておく(toggleイベントはbubbleしないためcapture:trueで拾う)。
+  // <details>の開閉をrender()後も覚えておく(toggleイベントはbubbleしないためcapture:trueで拾う)。
   app.addEventListener(
     "toggle",
     (ev) => {
-      if (ev.target && ev.target.id === "global-buffs-details") setGlobalBuffsOpen(ev.target.open);
       if (ev.target && ev.target.id === "verdict-suggestions") setVerdictSuggestOpen(ev.target.open);
       // 行の「スキルの値」(<details data-role="row-auto">)の開閉もrender()を跨いで覚えておく。
       if (ev.target && ev.target.dataset && ev.target.dataset.role === "row-auto") {
@@ -85,6 +85,8 @@ export async function initUi() {
   } catch (e) {
     console.error("保存/共有された状態を描画できなかったため、既定の状態に戻します", e);
     setState(freshState());
+    setExpandedIdx(null);
+    setEnemyOpen(true);
     render();
     // 壊れた保存値を初期状態で上書きする（残すと次の訪問でもまた描画に失敗する）。
     saveState();

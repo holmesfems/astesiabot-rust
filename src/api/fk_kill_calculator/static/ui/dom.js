@@ -4,7 +4,7 @@ export const ENEMY_PERCENT_FIELDS = new Set(["defPct", "vulnPct"]);
 // 入力欄の表示・読み取りだけ%にする欄(状態は小数のまま。multiplierは0.5↔「50」)。
 export const ROW_PERCENT_FIELDS = new Set(["selfPct", "buffPct", "dmgMult", "multiplier"]);
 
-export const BAR_COLORS = ["#4f7cff", "#e8dcb0", "#79e2d0", "#d4794a", "#b48ef0", "#f0748a", "#7bd67b", "#f0a94e"];
+export const BAR_COLORS = ["#3fb0e6", "#f0c419", "#a98be8", "#4fc4a0", "#e57fb0", "#a9c24d", "#c9a27c", "#9fb0c0"];
 
 /* ---------------- ユーティリティ ---------------- */
 

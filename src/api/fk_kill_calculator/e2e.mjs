@@ -123,6 +123,28 @@ async function openAuto(page) {
   if (!(await d.evaluate((el) => el.open))) await d.locator('summary').click();
 }
 
+// 敵の欄は、HPが入っているときに札を押すと閉じる。閉じていると中の欄を触れないので、触る前に開く。
+async function openEnemy(page) {
+  if ((await page.getAttribute('#enemy-plate', 'aria-expanded')) !== 'true') await page.click('#enemy-plate');
+}
+
+async function fillEnemy(page, selector, value) {
+  await openEnemy(page);
+  await page.fill(selector, value);
+}
+
+async function openBuffs(page) {
+  if ((await page.locator('#global-buffs-section').count()) === 0) await page.click('#buff-tile');
+}
+
+async function openRow(page, idx) {
+  await page.locator('.op-tile').nth(idx).click();
+  await page.waitForSelector(`.row-expanded[data-idx="${idx}"]`, { timeout: 5000 });
+}
+
+const tileTitle = (page, idx) => page.locator('.op-tile').nth(idx).getAttribute('title');
+const buffTileText = (page) => page.locator('#buff-tile').innerText();
+
 async function runMainScenario(browser, baseUrl) {
   const consoleErrors = [];
   const pageErrors = [];
@@ -155,8 +177,8 @@ async function runMainScenario(browser, baseUrl) {
 
     // --- Ash を追加してS3/400%を選び、敵HPを設定すると判定が更新される ---
     await addOperator(page, 'Ash', '400%');
-    await page.fill('#enemy-hp', '5000');
-    await page.fill('#enemy-def', '0');
+    await fillEnemy(page, '#enemy-hp', '5000');
+    await fillEnemy(page, '#enemy-def', '0');
     await page.waitForTimeout(150);
     const verdict1 = await page.locator('#verdict-text').innerText();
     ok('verdict updates after enemy hp/def input', verdict1.includes('撃破できる') || verdict1.includes('足りない'), verdict1);
@@ -171,17 +193,17 @@ async function runMainScenario(browser, baseUrl) {
     // --- 実キー入力: 1打鍵ずつ打っても桁順が保たれ、途中の0も打てる ---
     // （fill()は値を一括で流し込むため、打鍵ごとの再描画でカーソルが先頭へ戻る不具合を
     // 検出できない。ここは必ず実キー入力で確認する）
-    await page.fill('#enemy-def', '');
+    await fillEnemy(page, '#enemy-def', '');
     await page.locator('#enemy-def').pressSequentially('110');
     ok('typing "110" key by key into enemy def yields 110', (await page.inputValue('#enemy-def')) === '110',
       await page.inputValue('#enemy-def'));
-    await page.fill('#enemy-hp', '');
+    await fillEnemy(page, '#enemy-hp', '');
     await page.locator('#enemy-hp').pressSequentially('100');
     ok('typing "100" key by key (containing 0s) into enemy hp yields 100', (await page.inputValue('#enemy-hp')) === '100',
       await page.inputValue('#enemy-hp'));
     await page.waitForTimeout(100);
-    ok('verdict reflects key-by-key typed hp', (await page.locator('#verdict-text').innerText()).includes('/ 100'),
-      await page.locator('#verdict-text').innerText());
+    ok('verdict reflects key-by-key typed hp', (await page.locator('#verdict-numbers').innerText()).includes('HP 100 '),
+      await page.locator('#verdict-numbers').innerText());
     // 打鍵中は読み上げ文を更新せず（デバウンス）、止まって600ms後に最新の判定(HP 100)になる
     await page.waitForTimeout(900);
     ok('verdict-live follows the final typed hp after debounce',
@@ -194,8 +216,8 @@ async function runMainScenario(browser, baseUrl) {
     ok('expanded row formula updates live while typing', (await page.locator('.row-formula').innerText()).includes('× 10Hit'),
       await page.locator('.row-formula').innerText());
     await page.locator('input[data-field="hits"]').fill('1');
-    await page.fill('#enemy-hp', '5000');
-    await page.fill('#enemy-def', '0');
+    await fillEnemy(page, '#enemy-hp', '5000');
+    await fillEnemy(page, '#enemy-def', '0');
     await page.waitForTimeout(150);
 
     // --- 手入力 基礎攻撃力+: 打鍵中にフォーミュラ行へ(atk+150)が反映される ---
@@ -213,57 +235,52 @@ async function runMainScenario(browser, baseUrl) {
 
     // --- 判定に応じた画面縁のグロー(body class) ---
     const bodyClass = () => page.evaluate(() => document.body.className);
-    await page.fill('#enemy-hp', '1');
+    await fillEnemy(page, '#enemy-hp', '1');
     await page.waitForTimeout(100);
     ok('killable verdict adds body.verdict-glow-ok (and not -ng)',
       (await bodyClass()).includes('verdict-glow-ok') && !(await bodyClass()).includes('verdict-glow-ng'), await bodyClass());
-    await page.fill('#enemy-hp', '99999999');
+    await fillEnemy(page, '#enemy-hp', '99999999');
     await page.waitForTimeout(100);
     ok('unkillable verdict adds body.verdict-glow-ng (and not -ok)',
       (await bodyClass()).includes('verdict-glow-ng') && !(await bodyClass()).includes('verdict-glow-ok'), await bodyClass());
-    await page.fill('#enemy-hp', '');
+    await fillEnemy(page, '#enemy-hp', '');
     await page.waitForTimeout(100);
     ok('pending verdict (no HP) has neither glow class', !(await bodyClass()).includes('verdict-glow'), await bodyClass());
-    await page.fill('#enemy-hp', '5000');
+    await fillEnemy(page, '#enemy-hp', '5000');
     await page.waitForTimeout(150);
 
-    // --- 展開ビュー上部の「折りたたむ」ボタン ---
-    await page.locator('.row-actions-top [data-action="collapse-row"]').click();
-    await page.waitForTimeout(100);
-    ok('top collapse button collapses the expanded row', (await page.locator('.row-expanded').count()) === 0);
-    await page.locator('[data-action="edit-row"]').first().click();
-    await page.waitForSelector('.row-expanded', { timeout: 5000 });
+    // --- 敵の行: 押すたびに、すぐ下の敵の欄が開閉する ---
+    ok('enemy drawer is open while editing the enemy', await page.locator('#enemy-hp').isVisible());
+    const plateBox = await page.locator('#enemy-plate').boundingBox();
+    const drawerBox = await page.locator('#enemy-drawer').boundingBox();
+    ok('enemy drawer opens right below the enemy plate', Math.abs(plateBox.y + plateBox.height - drawerBox.y) <= 1, JSON.stringify({ plateBox, drawerBox }));
+    await page.click('#enemy-plate');
+    ok('pressing the plate closes the drawer and the plate still shows the values',
+      !(await page.locator('#enemy-hp').isVisible()) && (await page.locator('#enemy-plate').innerText()).includes('5,000'));
+    ok('the operator panel stays open under the enemy drawer', (await page.locator('.row-expanded').count()) === 1);
 
-    // --- 折りたたんで2人目を追加 ---
-    await page.click('[data-action="collapse-row"]');
-    await page.waitForTimeout(100);
-    const firstSummary = await page.locator('.row-summary-name').first().innerText();
-    ok('first row summary mentions Ash', firstSummary.includes('Ash'), firstSummary);
-    ok('collapsed row summary uses short skill ref (S3/400%), not the skill display name',
-      firstSummary.includes('S3/400%') && !firstSummary.includes('ブリーチング弾'), firstSummary);
-
-    // --- UIラウンド2: 色ドット(凡例兼用)・ダメージ強調・編集ボタンのテキスト化 ---
-    ok('collapsed row has a color dot (legend)', (await page.locator('.row-card').first().locator('.row-color-dot').count()) === 1);
-    const firstDamageText = await page.locator('.row-summary-damage').first().innerText();
-    ok('collapsed row shows a bold damage figure, never truncated', /^[0-9,]+$/.test(firstDamageText.trim()), firstDamageText);
-    const editBtnText = await page.locator('.row-edit-btn').first().innerText();
-    ok('edit button uses clear text ("編集"), not the ✎ glyph', editBtnText.trim() === '編集' && !editBtnText.includes('✎'), editBtnText);
+    // --- 札: 名前・スキル・ダメージ。2人目を追加しても1人目の札が見えたまま ---
+    const firstTile = await page.locator('.op-tile').first().innerText();
+    ok('tile shows the name and the short skill ref (S3/400%), not the skill display name',
+      firstTile.includes('Ash') && firstTile.includes('S3/400%') && !firstTile.includes('ブリーチング弾'), firstTile);
+    const firstDamageText = await page.locator('.op-tile .tile-value').first().innerText();
+    ok('tile shows the damage of the row', /^[0-9,]+$/.test(firstDamageText.trim()), firstDamageText);
 
     await addOperator(page, 'ブレイズ', null);
-    await page.click('[data-action="collapse-row"]');
     await page.waitForTimeout(100);
 
-    ok('2 row cards after adding second operator', (await page.locator('.row-card').count()) === 2);
+    ok('2 tiles after adding second operator', (await page.locator('.op-tile').count()) === 2);
+    ok('the added operator is the selected tile',
+      (await page.locator('.op-tile[aria-pressed="true"]').innerText()).includes('ブレイズ') && (await page.locator('.tile[aria-pressed="true"]').count()) === 1);
     ok('stacked bar has 2 segments', (await page.locator('.bar-seg').count()) === 2);
-    const firstSummaryAfter = await page.locator('.row-summary-name').first().innerText();
-    ok('first row summary still shows first operator (Ash) after adding a second',
-      firstSummaryAfter.includes('Ash'), firstSummaryAfter);
-    const hpLabelText = await page.locator('.hp-line-label').innerText();
-    ok('bar has an "HP" marker label next to the HP tick', hpLabelText.trim() === 'HP', hpLabelText);
+    ok('tile color matches its bar segment (the tiles are the legend)', await page.evaluate(() => {
+      const tiles = [...document.querySelectorAll('.op-tile')].map((el) => getComputedStyle(el).borderTopColor);
+      const segs = [...document.querySelectorAll('.bar-seg')].map((el) => getComputedStyle(el).backgroundColor);
+      return tiles.length === segs.length && tiles.every((c, i) => c === segs[i]);
+    }));
 
     // --- 行を展開してフィールドを変更 -> 補正バッジ/↺リセットボタンのaria-label ---
-    await page.locator('[data-action="edit-row"]').first().click();
-    await page.waitForSelector('.row-expanded', { timeout: 5000 });
+    await openRow(page, 0);
     await openAuto(page);
     const multiplierInput = page.locator('[data-field="multiplier"]');
     await multiplierInput.fill('999'); // 倍率は%表記(999% = 9.99)
@@ -316,11 +333,10 @@ async function runMainScenario(browser, baseUrl) {
     await page.locator('[data-action="reset-field"][data-field="multiplier"]').first().click();
     await page.waitForTimeout(100);
     ok('「変更あり」 disappears after resetting to the catalog default', (await page.locator('.row-expanded [data-role="row-auto-changed"]').count()) === 0);
-    await page.click('[data-action="collapse-row"]');
     await page.waitForTimeout(100);
 
     // --- 未選択の行は名前欄だけ。展開ビューの「× この行を削除」で行が消える ---
-    const rowsBeforeBlank = await page.locator('.row-card').count();
+    const rowsBeforeBlank = await page.locator('.op-tile').count();
     await page.click('#add-row-btn');
     await page.waitForSelector('.row-expanded', { timeout: 5000 });
     ok('blank row shows only the name field (no other inputs/selects)',
@@ -330,57 +346,57 @@ async function runMainScenario(browser, baseUrl) {
     ok('blank row has no total and no 「スキルの値」', (await page.locator('.row-expanded [data-role="row-total"], .row-expanded details[data-role="row-auto"]').count()) === 0);
     await page.locator('.row-expanded .rowfoot [data-action="del-row"]').click();
     await page.waitForTimeout(100);
-    ok('「× この行を削除」 in the expanded view removes the row',
-      (await page.locator('.row-card').count()) === rowsBeforeBlank && (await page.locator('.row-expanded').count()) === 0);
+    ok('「削除」 removes the row and selects the neighbouring tile',
+      (await page.locator('.op-tile').count()) === rowsBeforeBlank && (await page.locator('.op-tile').last().getAttribute('aria-pressed')) === 'true');
 
     // --- 撃破提案の現実性キャップ: 非現実的な提案の代わりに諦めメッセージが出る ---
-    await page.fill('#enemy-hp', '99999999');
+    await fillEnemy(page, '#enemy-hp', '99999999');
     await page.waitForTimeout(150);
     const capMsg = await page.locator('#verdict-suggestions').innerText();
     ok('unrealistic deficits show the "現実的な補正では届きません" fallback instead of absurd suggestions',
       capMsg.includes('現実的な補正では届きません'), capMsg);
-    await page.fill('#enemy-hp', '5000'); // 以降のシナリオに影響しないよう戻す
+    await fillEnemy(page, '#enemy-hp', '5000'); // 以降のシナリオに影響しないよう戻す
     await page.waitForTimeout(150);
 
     // --- 撃破提案は上部固定の判定欄で既定では折りたたまれ、開いた状態は再描画後も保たれる ---
     // (与ダメ合計の1.2倍のHPにして、現実的な提案が出る状態を作る)
-    const verdictNow = await page.locator('#verdict-text').innerText();
-    const totalNow = Number((verdictNow.match(/\(([\d,]+) \//) || [])[1]?.replace(/,/g, '') || 0);
-    await page.fill('#enemy-hp', String(Math.round(totalNow * 1.2) || 5000));
+    const verdictNow = await page.locator('#verdict-numbers').innerText();
+    const totalNow = Number((verdictNow.match(/与ダメ\s*([\d,]+)/) || [])[1]?.replace(/,/g, '') || 0);
+    await fillEnemy(page, '#enemy-hp', String(Math.round(totalNow * 1.2) || 5000));
     await page.waitForTimeout(150);
     const suggestDetails = page.locator('details#verdict-suggestions');
     if (await suggestDetails.count()) {
       ok('suggestions are collapsed by default in the pinned verdict', !(await suggestDetails.evaluate((el) => el.open)));
       await suggestDetails.locator('summary').click();
       await page.waitForTimeout(100);
-      await page.fill('#enemy-hp', String(Math.round(totalNow * 1.2) + 1));
+      await fillEnemy(page, '#enemy-hp', String(Math.round(totalNow * 1.2) + 1));
       await page.waitForTimeout(150);
       ok('opened suggestions stay open after a re-render', await page.locator('details#verdict-suggestions').evaluate((el) => el.open));
     } else {
       ok('suggestions exist when HP is 1.2x the total (needed to test collapsing)', false, verdictNow);
     }
-    await page.fill('#enemy-hp', '5000');
+    await fillEnemy(page, '#enemy-hp', '5000');
     await page.waitForTimeout(150);
 
     // --- 複製して削除 ---
-    const beforeDup = await page.locator('.row-card').count();
+    const beforeDup = await page.locator('.op-tile').count();
     await page.locator('[data-action="dup-row"]').first().click();
     await page.waitForTimeout(100);
-    ok('row count +1 after duplicate', (await page.locator('.row-card').count()) === beforeDup + 1);
+    ok('row count +1 after duplicate', (await page.locator('.op-tile').count()) === beforeDup + 1);
     await page.locator('[data-action="del-row"]').first().click();
     await page.waitForTimeout(100);
-    ok('row count back to before after delete', (await page.locator('.row-card').count()) === beforeDup);
+    ok('row count back to before after delete', (await page.locator('.op-tile').count()) === beforeDup);
 
     // --- 入力しても URL は書き換わらない（状態はlocalStorageに保存） ---
     await page.waitForTimeout(500); // 保存のデバウンス(300ms)より長く待つ
     ok('URL stays without #state= while editing', (await page.evaluate(() => location.hash)) === '');
 
     // --- リロード -> localStorageから同じ状態に戻る ---
-    const rowsBefore = await page.locator('.row-card').count();
+    const rowsBefore = await page.locator('.op-tile').count();
     const verdictBefore = await page.locator('#verdict-text').innerText();
     await page.reload({ waitUntil: 'networkidle' });
     await page.waitForTimeout(200);
-    ok('row count identical after reload (localStorage)', (await page.locator('.row-card').count()) === rowsBefore);
+    ok('row count identical after reload (localStorage)', (await page.locator('.op-tile').count()) === rowsBefore);
     ok('verdict text identical after reload (localStorage)',
       (await page.locator('#verdict-text').innerText()) === verdictBefore);
 
@@ -398,7 +414,7 @@ async function runMainScenario(browser, baseUrl) {
       await other.setViewportSize({ width: 420, height: 900 });
       await other.goto(sharedUrl, { waitUntil: 'networkidle' });
       await other.waitForTimeout(300);
-      ok('shared URL restores the same rows in a fresh browser', (await other.locator('.row-card').count()) === rowsBefore);
+      ok('shared URL restores the same rows in a fresh browser', (await other.locator('.op-tile').count()) === rowsBefore);
       ok('shared URL restores the same verdict', (await other.locator('#verdict-text').innerText()) === verdictBefore);
       ok('#state= is removed from the address bar after loading a shared URL',
         (await other.evaluate(() => location.hash)) === '');
@@ -412,7 +428,7 @@ async function runMainScenario(browser, baseUrl) {
     const hasHScroll = await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth + 1);
     ok('no horizontal scroll at 420px width', !hasHScroll);
 
-    // --- 判定セクションはスクロール後も画面内に留まる(上部にsticky) ---
+    // --- 敵の行・判定・札はスクロール後も画面内に留まる(上部にsticky) ---
     // ページを確実にスクロールできる長さにするため、#appの中に一時的な余白要素を足してから検証する
     // (stickyは親の内容領域の中でだけ効くので、paddingではなく中身として足す)。
     await page.evaluate(() => {
@@ -424,15 +440,15 @@ async function runMainScenario(browser, baseUrl) {
     await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
     await page.waitForTimeout(100);
     const verdictVisible = await page.locator('#verdict-section').isVisible();
-    const box = await page.locator('#verdict-section').boundingBox();
+    const box = await page.locator('#hud').boundingBox();
     const viewportHeight = 900;
     ok('verdict section still visible after scrolling to bottom', verdictVisible);
-    ok('verdict section stays within viewport after scroll', box && box.y + box.height <= viewportHeight + 2, box);
+    ok('pinned area stays within viewport after scroll', box && box.y + box.height <= viewportHeight + 2, box);
     const navBottom = await page.evaluate(() => {
       const nav = document.querySelector('.toolnav-bar');
       return nav ? nav.getBoundingClientRect().bottom : 0;
     });
-    ok('verdict section is pinned right below the tool nav bar after scroll (not hidden behind it)',
+    ok('pinned area sits right below the tool nav bar after scroll (not hidden behind it)',
       box && Math.abs(box.y - navBottom) <= 2, JSON.stringify({ box, navBottom }));
     await page.evaluate(() => document.getElementById('e2e-scroll-spacer')?.remove());
     // 共有ボタンは判定欄ではなくページ末尾(オペレーター欄より後)にある。
@@ -442,7 +458,7 @@ async function runMainScenario(browser, baseUrl) {
       const rows = document.getElementById('add-row-btn');
       return !!share && !!rows && !!(rows.compareDocumentPosition(share) & Node.DOCUMENT_POSITION_FOLLOWING);
     });
-    ok('share button lives in the page footer (after the operator rows), not in the pinned verdict', shareInVerdict === 0 && shareAfterRows);
+    ok('share button lives in the page footer (after the tiles), not in the pinned verdict', shareInVerdict === 0 && shareAfterRows);
 
     ok('no pageerror events', pageErrors.length === 0, pageErrors.join(' | '));
     ok('no console.error events', consoleErrors.length === 0, consoleErrors.join(' | '));
@@ -490,7 +506,7 @@ async function runStaleRowScenario(browser, baseUrl) {
   try {
     await page.goto(baseUrl + '/FrameKillCalculator#' + hashValue, { waitUntil: 'networkidle' });
     await page.waitForTimeout(300);
-    ok('stale row is dropped on load', (await page.locator('.row-card').count()) === 0);
+    ok('stale row is dropped on load', (await page.locator('.op-tile').count()) === 0);
     const toastTexts = await page.locator('.toast').allTextContents();
     ok('toast is shown for the dropped stale row', toastTexts.some((t) => t.includes('取り除きました')), toastTexts);
   } catch (e) {
@@ -530,7 +546,7 @@ async function runHostileShareLinkScenario(browser, baseUrl) {
   try {
     await page.goto(baseUrl + '/FrameKillCalculator#' + hashValue, { waitUntil: 'networkidle' });
     await page.waitForTimeout(800); // 保存のデバウンス(300ms)より長く待つ
-    ok('hostile share link: page renders the row', (await page.locator('.row-card').count()) === 1);
+    ok('hostile share link: page renders the row', (await page.locator('.op-tile').count()) === 1);
     ok('hostile share link: verdict is shown', (await page.locator('#verdict-text').innerText()).length > 0);
     const saved = await page.evaluate(() => localStorage.getItem('fkc-state-v1'));
     const parsed = saved ? JSON.parse(saved) : null;
@@ -618,8 +634,8 @@ async function runBuffScenario(browser, baseUrl) {
     //     変わり、Xへ戻すとチェックボックスに戻る。 ---
     const moduleSelect = page.locator('select[data-field="moduleId"]');
     const moduleLabels = await moduleSelect.locator('option').allTextContents();
-    const yModuleIdx = moduleLabels.findIndex((l) => l.includes('（Y）'));
-    const xModuleIdx = moduleLabels.findIndex((l) => l.includes('（X）'));
+    const yModuleIdx = moduleLabels.findIndex((l) => l.startsWith('Y '));
+    const xModuleIdx = moduleLabels.findIndex((l) => l.startsWith('X '));
     ok('module select has both X and Y options for ブレイズ', yModuleIdx >= 0 && xModuleIdx >= 0, moduleLabels);
     if (yModuleIdx >= 0) {
       // moduleOptionsのoption valueはモジュールの実IDなのでindexで選ぶ(entryIdxのような
@@ -650,7 +666,6 @@ async function runBuffScenario(browser, baseUrl) {
     await durianChip1.click();
     await page.waitForTimeout(100);
     ok('no ⚠ warning yet for durian (selected on only 1 row)', (await durianChip1.locator('.chip-warn').count()) === 0);
-    await page.click('[data-action="collapse-row"]');
 
     // addOperator直後は新しい行(2人目)が展開済み(addRow()の仕様)なので、
     // 編集ボタンを押し直す必要は無い。
@@ -663,32 +678,25 @@ async function runBuffScenario(browser, baseUrl) {
       (await page.locator('.row-expanded .chip-warn').count()) === 1);
     await durianChip2.click(); // 以降のシナリオに影響しないよう元に戻す(Ash側)
     await page.waitForTimeout(100);
-    await page.click('[data-action="collapse-row"]');
-    await page.locator('[data-action="edit-row"]').first().click();
-    await page.waitForSelector('.row-expanded', { timeout: 5000 });
+    await openRow(page, 0);
     await page.locator('.row-expanded .chip[data-buff-id="durian"]').click(); // ブレイズ側も元に戻す
     await page.waitForTimeout(100);
-    await page.click('[data-action="collapse-row"]');
 
     // --- single_targetバフ(エクシア)は対象人数の拡張(max_targets_by_module)の対象:
     //     育成設定の既定(モジュールX Lv2以上)では2行選んでも⚠が出ない ---
-    await page.locator('[data-action="edit-row"]').first().click();
-    await page.waitForSelector('.row-expanded', { timeout: 5000 });
+    await openRow(page, 0);
     const exusiaiChip1 = page.locator('.row-expanded .chip[data-buff-id="exusiai"]');
     ok('single_target chip (エクシア) exists', (await exusiaiChip1.count()) === 1);
     await exusiaiChip1.click();
     await page.waitForTimeout(100);
     ok('no ⚠ warning yet (selected on only 1 row)', (await exusiaiChip1.locator('.chip-warn').count()) === 0);
-    await page.click('[data-action="collapse-row"]');
 
-    await page.locator('[data-action="edit-row"]').nth(1).click();
-    await page.waitForSelector('.row-expanded', { timeout: 5000 });
+    await openRow(page, 1);
     const exusiaiChip2 = page.locator('.row-expanded .chip[data-buff-id="exusiai"]');
     await exusiaiChip2.click();
     await page.waitForTimeout(100);
     ok('with the default growth setting (module X Lv2+), 2 rows do NOT trigger the ⚠ warning (max_targets_by_module=2)',
       (await page.locator('.row-expanded .chip-warn').count()) === 0);
-    await page.click('[data-action="collapse-row"]');
 
     // --- 3行目でエクシアを選ぶと上限(2)を超えるので⚠が出る ---
     await addOperator(page, 'ブレイズ', null);
@@ -700,62 +708,48 @@ async function runBuffScenario(browser, baseUrl) {
       (await page.locator('.row-expanded .chip-warn').count()) === 1);
     await exusiaiChip3.click(); // 3行目の選択を戻してから削除する
     await page.waitForTimeout(100);
-    await page.click('[data-action="collapse-row"]');
     await page.locator('[data-action="del-row"]').last().click(); // 3行目(検証用に追加したブレイズ)を削除
     await page.waitForTimeout(100);
-    ok('back to 2 rows after removing the 3rd', (await page.locator('.row-card').count()) === 2);
+    ok('back to 2 rows after removing the 3rd', (await page.locator('.op-tile').count()) === 2);
 
-    // --- 「個別バフの育成設定」: エクシアのモジュールを「なし」にすると対象人数の上限が
+    // --- 選んだ個別バフの育成カード(チップのすぐ下): エクシアのモジュールを「なし」にすると対象人数の上限が
     //     1に戻り、2行選択でも⚠が出るようになる ---
-    const exusiaiLevelCard = page.locator('#individual-buff-levels-section .cond-source-card[data-buff-id="exusiai"]');
+    const exusiaiLevelCard = page.locator('.row-expanded .buff-levels .cond-source-card[data-buff-id="exusiai"]');
     ok('individual buff growth settings section shows a card for エクシア (checked on 2 rows)', (await exusiaiLevelCard.count()) === 1);
     const exusiaiValueBefore = (await exusiaiLevelCard.locator('.cond-source-value').innerText()).trim();
     ok('エクシア default resolved value is +10% (E2/潜在6/モジュールXLv3)', exusiaiValueBefore === '+10%', exusiaiValueBefore);
     const exusiaiModuleSelect = exusiaiLevelCard.locator('select[data-field="moduleId"]');
     await exusiaiModuleSelect.selectOption({ label: 'なし' });
     await page.waitForTimeout(100);
-    await page.locator('[data-action="edit-row"]').nth(1).click();
-    await page.waitForSelector('.row-expanded', { timeout: 5000 });
+    await openRow(page, 1);
     ok('⚠ appears on the 2nd row once エクシア growth module is set to なし (limit falls back to 1)',
       (await page.locator('.row-expanded .chip-warn').count()) === 1);
-    await page.click('[data-action="collapse-row"]');
     await exusiaiModuleSelect.selectOption({ label: 'X' }); // 元に戻す
     await page.waitForTimeout(100);
-    await page.locator('[data-action="edit-row"]').nth(1).click();
-    await page.waitForSelector('.row-expanded', { timeout: 5000 });
+    await openRow(page, 1);
     ok('⚠ disappears again once module X is reselected', (await page.locator('.row-expanded .chip-warn').count()) === 0);
-    await page.click('[data-action="collapse-row"]');
 
     // --- 全体バフ(条件付き。Castle 近距離+20%)をON: 近距離(ブレイズ)には適用、
     //     非近距離(Ash=狙撃)には適用されない ---
-    // ②全体バフは、直前のエクシア育成設定操作(onGlobalBuffLevelChangeがglobalBuffsOpen=trueに
-    // する)で既に開いている可能性があるため、summaryクリックは「閉じている場合だけ」行う
-    // (開いている状態でクリックするとトグルで閉じてしまう)。
-    if (!(await page.locator('#global-buffs-details').evaluate((el) => el.open))) {
-      await page.click('#global-buffs-details summary');
-      await page.waitForTimeout(50);
-    }
+    await openBuffs(page);
     const castleChip = page.locator('.chip[data-buff-id="castle3"]');
     ok('global conditional buff chip (Castle) exists', (await castleChip.count()) === 1);
     await castleChip.click();
     await page.waitForTimeout(150);
-    const globalSummaryText = await page.locator('#global-buffs-details summary').innerText();
-    ok('global buffs summary shows "1件ON" after toggling Castle on', globalSummaryText.includes('1件ON'), globalSummaryText);
+    const buffTile = await buffTileText(page);
+    ok('buff tile shows "1件" after toggling Castle on', buffTile.includes('1件'), buffTile);
 
-    await page.locator('[data-action="edit-row"]').first().click();
-    await page.waitForSelector('.row-expanded', { timeout: 5000 });
+    await openRow(page, 0);
     const condBlaze = await page.locator('.row-conditional-status').innerText();
     ok('Castle applies (✓) to ブレイズ(近距離)', condBlaze.includes('✓') && condBlaze.includes('Castle'), condBlaze);
-    await page.click('[data-action="collapse-row"]');
 
-    await page.locator('[data-action="edit-row"]').nth(1).click();
-    await page.waitForSelector('.row-expanded', { timeout: 5000 });
+    await openRow(page, 1);
     const condAsh = await page.locator('.row-conditional-status').innerText();
     ok('Castle does not apply (–) to Ash(狙撃/非近距離)', condAsh.includes('–') && condAsh.includes('Castle'), condAsh);
-    await page.click('[data-action="collapse-row"]');
 
     // --- Castle(source付き。潜在のみ変化・昇進/モジュールは変わらない)は、
     //     ONにするとインラインの潜在セレクトだけが出て、選択を変えると解決値が変わる ---
+    await openBuffs(page);
     const castleCard = page.locator('.cond-source-card[data-buff-id="castle3"]');
     ok('Castle card has a potential select (potential varies)',
       (await castleCard.locator('select[data-field="potential"]').count()) === 1);
@@ -795,27 +789,23 @@ async function runBuffScenario(browser, baseUrl) {
     await page.waitForTimeout(100);
     const amiyaValueSkill = (await amiyaCard.locator('.cond-source-value').innerText()).trim();
     ok('checking the toggle doubles the resolved value', amiyaValueSkill !== amiyaValueNormal, `${amiyaValueNormal} -> ${amiyaValueSkill}`);
-    await page.locator('[data-action="edit-row"]').nth(1).click();
-    await page.waitForSelector('.row-expanded', { timeout: 5000 });
+    await openRow(page, 1);
     const condAshAmiya = await page.locator('.row-conditional-status').innerText();
     ok('前衛アーミヤ(全員) applies (✓) to Ash(狙撃)', /✓\s*前衛アーミヤ/.test(condAshAmiya), condAshAmiya);
-    await page.click('[data-action="collapse-row"]');
-    await amiyaChip.click(); // 以降の「1件ON」前提のシナリオに影響しないようOFFに戻す
+    await openBuffs(page);
+    await amiyaChip.click(); // 以降の「1件」前提のシナリオに影響しないようOFFに戻す
     await page.waitForTimeout(100);
 
-    // --- バフN件バッジが折りたたみ行に出る ---
-    const badgeTexts = await page.locator('.badge-buffcount').allTextContents();
-    ok('collapsed rows show a "バフN" badge for rows with buffs', badgeTexts.some((t) => /^バフ\d+$/.test(t.trim())), badgeTexts);
+    // --- 札のtitleにバフの件数が出る ---
+    ok('tile title shows "バフN" for rows with buffs', /バフ\d+/.test(await tileTitle(page, 0)), await tileTitle(page, 0));
 
     // --- リロードでバフ状態が保持される(localStorage) ---
     await page.waitForTimeout(500);
     await page.reload({ waitUntil: 'networkidle' });
     await page.waitForTimeout(300);
-    const summaryAfterReload = await page.locator('#global-buffs-details summary').innerText();
-    ok('global buff ON state survives reload (localStorage)', summaryAfterReload.includes('1件ON'), summaryAfterReload);
-    const badgesAfterReload = await page.locator('.badge-buffcount').allTextContents();
-    ok('row buff-count badges survive reload', badgesAfterReload.some((t) => /^バフ\d+$/.test(t.trim())), badgesAfterReload);
-    const exusiaiCardAfterReload = page.locator('#individual-buff-levels-section .cond-source-card[data-buff-id="exusiai"]');
+    ok('global buff ON state survives reload (localStorage)', (await buffTileText(page)).includes('1件'), await buffTileText(page));
+    ok('row buffs survive reload', /バフ\d+/.test(await tileTitle(page, 0)), await tileTitle(page, 0));
+    const exusiaiCardAfterReload = page.locator('.row-expanded .buff-levels .cond-source-card[data-buff-id="exusiai"]');
     ok('individual buff growth settings section persists after reload (エクシア card still shown)', (await exusiaiCardAfterReload.count()) === 1);
     ok('エクシア resolved value survives reload (+10%, module X restored)',
       (await exusiaiCardAfterReload.locator('.cond-source-value').innerText()).trim() === '+10%',
@@ -831,11 +821,9 @@ async function runBuffScenario(browser, baseUrl) {
       await other.setViewportSize({ width: 420, height: 900 });
       await other.goto(sharedUrl, { waitUntil: 'networkidle' });
       await other.waitForTimeout(300);
-      const otherSummary = await other.locator('#global-buffs-details summary').innerText();
-      ok('shared URL restores the global buff ON state', otherSummary.includes('1件ON'), otherSummary);
-      const otherBadges = await other.locator('.badge-buffcount').allTextContents();
-      ok('shared URL restores row buff-count badges', otherBadges.some((t) => /^バフ\d+$/.test(t.trim())), otherBadges);
-      const otherExusiaiCard = other.locator('#individual-buff-levels-section .cond-source-card[data-buff-id="exusiai"]');
+      ok('shared URL restores the global buff ON state', (await buffTileText(other)).includes('1件'), await buffTileText(other));
+      ok('shared URL restores the row buffs', /バフ\d+/.test(await tileTitle(other, 0)), await tileTitle(other, 0));
+      const otherExusiaiCard = other.locator('.row-expanded .buff-levels .cond-source-card[data-buff-id="exusiai"]');
       ok('shared URL restores the individual buff growth settings (エクシア card present)', (await otherExusiaiCard.count()) === 1);
     } finally {
       await otherContext.close();
@@ -869,15 +857,14 @@ async function runInspireScenario(browser, baseUrl) {
 
     // --- Ashを追加してS3/400%、敵HPを設定(鼓舞ONで撃破に変わる値にする) ---
     await addOperator(page, 'Ash', '400%');
-    await page.click('[data-action="collapse-row"]');
-    await page.fill('#enemy-hp', '7000');
-    await page.fill('#enemy-def', '0');
+    await fillEnemy(page, '#enemy-hp', '7000');
+    await fillEnemy(page, '#enemy-def', '0');
     await page.waitForTimeout(150);
     const verdictBeforeInspire = await page.locator('#verdict-text').innerText();
     ok('verdict before enabling inspire is "足りない" (7000 > Ash単体の6910)', verdictBeforeInspire.includes('足りない'), verdictBeforeInspire);
 
-    // --- ②全体バフを開き、鼓舞ソース(濁心スカジ)のトグルチップをON ---
-    await page.click('#global-buffs-details summary');
+    // --- 全体バフの札を押し、鼓舞ソース(濁心スカジ)のトグルチップをON ---
+    await openBuffs(page);
     await page.waitForTimeout(50);
     const skadiChip = page.locator('.chip[data-source-id="skadi2"]');
     ok('inspire source toggle chip (濁心スカジ) exists', (await skadiChip.count()) === 1);
@@ -893,9 +880,8 @@ async function runInspireScenario(browser, baseUrl) {
     const verdictAfterInspire = await page.locator('#verdict-text').innerText();
     ok('verdict changes after enabling inspire (still shown, value differs)', verdictAfterInspire !== verdictBeforeInspire, `${verdictBeforeInspire} -> ${verdictAfterInspire}`);
 
-    // --- 折りたたみ行に「鼓舞」バッジが出る ---
-    const inspireBadge = page.locator('.badge-inspire');
-    ok('collapsed row shows a "鼓舞" badge once inspire applies', (await inspireBadge.count()) >= 1);
+    // --- 札のtitleに「鼓舞」が出る ---
+    ok('tile title says "鼓舞" once inspire applies', (await tileTitle(page, 0)).includes('鼓舞'), await tileTitle(page, 0));
 
     // --- スキル切替(S2/S3)で鼓舞量が変わる ---
     const skillSelect = page.locator('select[data-source-id="skadi2"][data-field="skillNum"]');
@@ -910,8 +896,8 @@ async function runInspireScenario(browser, baseUrl) {
     // --- モジュール条件: X未選択では「範囲に他オペ2名以上」はヒント表示、X選択でチェックボックスに変わる ---
     const moduleSelect = page.locator('select[data-source-id="skadi2"][data-field="moduleId"]');
     const moduleLabels = await moduleSelect.locator('option').allTextContents();
-    const xIdx = moduleLabels.findIndex((l) => l.includes('（X）'));
-    const yIdx = moduleLabels.findIndex((l) => l.includes('（Y）'));
+    const xIdx = moduleLabels.findIndex((l) => l.startsWith('X '));
+    const yIdx = moduleLabels.findIndex((l) => l.startsWith('Y '));
     ok('module select has both X and Y options for 濁心スカジ', xIdx >= 0 && yIdx >= 0, moduleLabels);
     ok('condition part (module_x_two_ops) shows a hint before X is selected',
       (await page.locator('.inspire-source-card .special-hint').count()) >= 1);
@@ -937,8 +923,7 @@ async function runInspireScenario(browser, baseUrl) {
     await page.waitForTimeout(100);
 
     // --- 行の鼓舞トグル: OFFにするとその行だけ鼓舞が外れる ---
-    await page.locator('[data-action="edit-row"]').first().click();
-    await page.waitForSelector('.row-expanded', { timeout: 5000 });
+    await openRow(page, 0);
     const rowInspireCheckbox = page.locator('input[data-field="inspireOn"]');
     ok('row inspire toggle checkbox is present and checked by default', await rowInspireCheckbox.isChecked());
     const formulaWithInspire = await page.locator('.row-formula').innerText();
@@ -952,16 +937,9 @@ async function runInspireScenario(browser, baseUrl) {
     ok('row formula line drops 鼓舞 once the row toggle is OFF', !formulaWithoutInspire.includes('鼓舞'), formulaWithoutInspire);
     await rowInspireCheckbox.check();
     await page.waitForTimeout(100);
-    await page.click('[data-action="collapse-row"]');
 
-    // --- 手入力バフ+%欄: 1打鍵ずつ打っても桁順が保たれる(renderLive経由)。
-    //     ②全体バフは既にON操作で開いたままのはず(globalBuffsOpenはrender()を跨いで保持される)
-    //     なので、閉じている場合だけ開く(summaryクリックはトグルなので誤って閉じないようにする)。 ---
-    const globalBuffsDetails = page.locator('#global-buffs-details');
-    if (!(await globalBuffsDetails.evaluate((el) => el.open))) {
-      await page.click('#global-buffs-details summary');
-      await page.waitForTimeout(50);
-    }
+    // --- 手入力バフ+%欄: 1打鍵ずつ打っても桁順が保たれる(renderLive経由) ---
+    await openBuffs(page);
     const sourceBuffPctInput = page.locator('input[data-source-id="skadi2"][data-field="buffPct"]');
     await sourceBuffPctInput.fill('');
     await sourceBuffPctInput.pressSequentially('10');
@@ -997,16 +975,18 @@ async function runInspireScenario(browser, baseUrl) {
     await sourceDurianChip.click();
     await page.waitForTimeout(100);
     ok('no ⚠ yet (durian selected only on the inspire source)', (await sourceDurianChip.locator('.chip-warn').count()) === 0);
-    await page.locator('[data-action="edit-row"]').first().click();
-    await page.waitForSelector('.row-expanded', { timeout: 5000 });
+    await openRow(page, 0);
     const rowDurianChip = page.locator('.row-expanded .chip[data-buff-id="durian"]');
     await rowDurianChip.click();
     await page.waitForTimeout(100);
     ok('⚠ appears on the row once the same single_target buff is also selected on the inspire source',
       (await page.locator('.row-expanded .chip-warn').count()) === 1);
+    await openBuffs(page);
     ok('⚠ also appears on the inspire source chip', (await sourceDurianChip.locator('.chip-warn').count()) === 1);
+    await openRow(page, 0);
     await rowDurianChip.click(); // 元に戻す
     await page.waitForTimeout(100);
+    await openBuffs(page);
     await sourceDurianChip.click();
     await page.waitForTimeout(100);
 
@@ -1015,25 +995,32 @@ async function runInspireScenario(browser, baseUrl) {
     const sourceExusiaiChip = page.locator('.inspire-source-card .chip[data-buff-id="exusiai"]');
     await sourceExusiaiChip.click();
     await page.waitForTimeout(100);
+    ok('the growth card appears on the inspire source card, right where the buff was chosen',
+      (await page.locator('.inspire-source-card .buff-levels .cond-source-card[data-buff-id="exusiai"]').count()) === 1);
+    await openRow(page, 0);
     const rowExusiaiChip = page.locator('.row-expanded .chip[data-buff-id="exusiai"]');
     await rowExusiaiChip.click();
     await page.waitForTimeout(100);
     ok('no ⚠ for エクシア with source+row=2 selections (max_targets_by_module=2 by default)',
-      (await page.locator('.row-expanded .chip-warn').count()) === 0 && (await sourceExusiaiChip.locator('.chip-warn').count()) === 0);
+      (await page.locator('.row-expanded .chip-warn').count()) === 0);
+    await openBuffs(page);
+    ok('no ⚠ for エクシア on the inspire source either', (await sourceExusiaiChip.locator('.chip-warn').count()) === 0);
+    await openRow(page, 0);
     await rowExusiaiChip.click(); // 元に戻す
     await page.waitForTimeout(100);
+    await openBuffs(page);
     await sourceExusiaiChip.click();
     await page.waitForTimeout(100);
-    await page.click('[data-action="collapse-row"]');
 
     // --- リロードで鼓舞の設定が保持される(localStorage) ---
     await page.waitForTimeout(500);
-    const summaryBeforeReload = await page.locator('#global-buffs-details summary').innerText();
+    const summaryBeforeReload = await buffTileText(page);
     await page.reload({ waitUntil: 'networkidle' });
     await page.waitForTimeout(300);
-    const summaryAfterReload = await page.locator('#global-buffs-details summary').innerText();
+    const summaryAfterReload = await buffTileText(page);
+    await openBuffs(page);
     ok('inspire ON state survives reload (localStorage)', summaryAfterReload === summaryBeforeReload, `${summaryBeforeReload} / ${summaryAfterReload}`);
-    ok('inspire source card is still expanded after reload',
+    ok('inspire source settings are still there after reload',
       (await page.locator('select[data-source-id="skadi2"][data-field="skillNum"]').count()) === 1);
 
     // --- 共有URLにも鼓舞の設定が含まれる ---
@@ -1046,7 +1033,8 @@ async function runInspireScenario(browser, baseUrl) {
       await other.setViewportSize({ width: 420, height: 900 });
       await other.goto(sharedUrl, { waitUntil: 'networkidle' });
       await other.waitForTimeout(300);
-      const otherSummary = await other.locator('#global-buffs-details summary').innerText();
+      const otherSummary = await buffTileText(other);
+      await openBuffs(other);
       ok('shared URL restores the inspire ON state', otherSummary.includes('鼓舞'), otherSummary);
       ok('shared URL restores the expanded inspire source card',
         (await other.locator('select[data-source-id="skadi2"][data-field="skillNum"]').count()) === 1);
@@ -1078,7 +1066,7 @@ async function runConditionalSourceScenario(browser, baseUrl) {
     await page.setViewportSize({ width: 420, height: 900 });
     await page.goto(baseUrl + '/FrameKillCalculator', { waitUntil: 'networkidle' });
     await page.waitForSelector('#add-row-btn', { timeout: 5000 });
-    await page.click('#global-buffs-details summary');
+    await openBuffs(page);
     await page.waitForTimeout(50);
 
     // --- スズラン: デフォルト(最大成長)はモジュールX Lv3が最初から選ばれた状態で+9%。
@@ -1134,10 +1122,7 @@ async function runConditionalSourceScenario(browser, baseUrl) {
     await page.waitForTimeout(500);
     await page.reload({ waitUntil: 'networkidle' });
     await page.waitForTimeout(300);
-    if (!(await page.locator('#global-buffs-details').evaluate((el) => el.open))) {
-      await page.click('#global-buffs-details summary');
-      await page.waitForTimeout(50);
-    }
+    await openBuffs(page);
     const suzuranValueReloaded = (await page.locator('.cond-source-card[data-buff-id="suzuran"] .cond-source-value').innerText()).trim();
     ok('suzuran module Lv2 selection survives reload (localStorage)', suzuranValueReloaded === '+6%', suzuranValueReloaded);
     const zimaValueReloaded = (await page.locator('.cond-source-card[data-buff-id="zima"] .cond-source-value').innerText()).trim();
@@ -1157,8 +1142,8 @@ async function runConditionalSourceScenario(browser, baseUrl) {
   }
 }
 
-// 個別バフの動的値解決(talent×scale/base_pct×scale/stage)と「個別バフの育成設定」
-// セクションの表現層テスト。何も選んでいない間はヒントのみ、行でバフを選ぶとカードが
+// 個別バフの動的値解決(talent×scale/base_pct×scale/stage)と育成カードの
+// 表現層テスト。何も選んでいない間は無く、行でバフを選ぶとチップの下にカードが
 // 現れること・軸の表示/非表示(scaleのvaries)・段階セレクト・トグル(装置2台)・
 // リロードでの永続化を検証する。
 async function runIndividualBuffLevelsScenario(browser, baseUrl) {
@@ -1169,10 +1154,10 @@ async function runIndividualBuffLevelsScenario(browser, baseUrl) {
     await page.goto(baseUrl + '/FrameKillCalculator', { waitUntil: 'networkidle' });
     await page.waitForSelector('#add-row-btn', { timeout: 5000 });
 
-    // --- 何も選んでいない間はヒントのみ(カード無し) ---
-    const section = page.locator('#individual-buff-levels-section');
-    ok('individual buff growth settings section shows only a hint when nothing is checked',
-      (await section.locator('.cond-source-card').count()) === 0 && (await section.innerText()).includes('育成状況'));
+    // --- 何も選んでいない間は育成カードが無い ---
+    const section = page.locator('.row-expanded .buff-levels');
+    ok('no growth cards while no individual buff is checked',
+      (await section.count()) === 0);
 
     // --- ステインレスS1をチェックするとカードが現れ、トグル(装置2台)で解決値が変わる ---
     await addOperator(page, 'Ash', '400%');
@@ -1197,19 +1182,19 @@ async function runIndividualBuffLevelsScenario(browser, baseUrl) {
     //     data-fieldの別カードへ飛んでスクロールしていた不具合の回帰テスト) ---
     await stainlessCard.scrollIntoViewIfNeeded();
     const scrollResult = await page.evaluate(async () => {
-      const el = document.querySelector('#individual-buff-levels-section .cond-source-card[data-buff-id="stainless_s1"] input[data-field="toggleOn"]');
+      const el = document.querySelector('.row-expanded .buff-levels .cond-source-card[data-buff-id="stainless_s1"] input[data-field="toggleOn"]');
       const before = window.scrollY;
       el.focus({ preventScroll: true });
       el.click();
       await new Promise((r) => setTimeout(r, 200));
-      el.ownerDocument.querySelector('#individual-buff-levels-section .cond-source-card[data-buff-id="stainless_s1"] input[data-field="toggleOn"]').click();
+      el.ownerDocument.querySelector('.row-expanded .buff-levels .cond-source-card[data-buff-id="stainless_s1"] input[data-field="toggleOn"]').click();
       await new Promise((r) => setTimeout(r, 200));
       return { before, after: window.scrollY, activeBuff: document.activeElement && document.activeElement.dataset.buffId };
     });
     ok('toggling a growth setting keeps the scroll position and focus on the same card',
       scrollResult.before === scrollResult.after && scrollResult.activeBuff === 'stainless_s1', JSON.stringify(scrollResult));
-    ok('changing an individual growth setting does not expand the global buff panel',
-      !(await page.locator('#global-buffs-details').evaluate((el) => el.open)));
+    ok('changing an individual growth setting does not switch to the global buff panel',
+      (await page.locator('#global-buffs-section').count()) === 0 && (await page.locator('.row-expanded').count()) === 1);
 
     // --- スワイヤーS1(scale固定値なのでスキルLv軸は非表示)/S2(scaleが変化するので表示) ---
     await page.locator('.row-expanded .chip[data-buff-id="swire_s1"]').click();
@@ -1249,11 +1234,11 @@ async function runIndividualBuffLevelsScenario(browser, baseUrl) {
     await page.waitForTimeout(500);
     await page.reload({ waitUntil: 'networkidle' });
     await page.waitForTimeout(300);
-    const stainlessValueReloaded = (await page.locator('#individual-buff-levels-section .cond-source-card[data-buff-id="stainless_s1"] .cond-source-value').innerText()).trim();
+    const stainlessValueReloaded = (await page.locator('.row-expanded .buff-levels .cond-source-card[data-buff-id="stainless_s1"] .cond-source-value').innerText()).trim();
     ok('stainless_s1 toggle survives reload (+96%)', stainlessValueReloaded === '+96%', stainlessValueReloaded);
-    const swireS2ValueReloaded = (await page.locator('#individual-buff-levels-section .cond-source-card[data-buff-id="swire_s2"] .cond-source-value').innerText()).trim();
+    const swireS2ValueReloaded = (await page.locator('.row-expanded .buff-levels .cond-source-card[data-buff-id="swire_s2"] .cond-source-value').innerText()).trim();
     ok('swire_s2 skill level selection survives reload (+25%)', swireS2ValueReloaded === '+25%', swireS2ValueReloaded);
-    const nastyValueReloaded = (await page.locator('#individual-buff-levels-section .cond-source-card[data-buff-id="nasty_s3"] .cond-source-value').innerText()).trim();
+    const nastyValueReloaded = (await page.locator('.row-expanded .buff-levels .cond-source-card[data-buff-id="nasty_s3"] .cond-source-value').innerText()).trim();
     ok('nasty_s3 stage selection survives reload (+20%)', nastyValueReloaded === '+20%', nastyValueReloaded);
   } catch (e) {
     fail++;
@@ -1290,15 +1275,14 @@ async function runOldShapeLocalStorageScenario(browser, baseUrl) {
     });
     await page.reload({ waitUntil: 'networkidle' });
     await page.waitForTimeout(300);
-    ok('old-shaped localStorage state loads without error (1 row)', (await page.locator('.row-card').count()) === 1);
+    ok('old-shaped localStorage state loads without error (1 row)', (await page.locator('.op-tile').count()) === 1);
     const verdictText = await page.locator('#verdict-text').innerText();
     ok('old-shaped localStorage state computes a verdict',
       verdictText.includes('撃破できる') || verdictText.includes('足りない'), verdictText);
 
     // --- boolean形式のpotential(true)は移行せず既定値(5=潜在6)へ
     //     リセットされる(詳細はengine.jsのdropStaleRowsコメント参照) ---
-    await page.locator('[data-action="edit-row"]').first().click();
-    await page.waitForSelector('.row-expanded', { timeout: 5000 });
+    await openRow(page, 0);
     const potentialSelect = page.locator('select[data-field="potential"][data-idx="0"]');
     ok('old boolean potential falls back to the default 潜在6(rank5)', (await potentialSelect.inputValue()) === '5', await potentialSelect.inputValue());
   } catch (e) {
@@ -1335,25 +1319,20 @@ async function runPotentialScenario(browser, baseUrl) {
     ok('changing the potential select updates the row damage total', formulaAfter !== formulaBefore, `${formulaBefore} -> ${formulaAfter}`);
     await potentialSelect.selectOption('5'); // 元に戻す
     await page.waitForTimeout(100);
-    await page.click('[data-action="collapse-row"]');
 
     // --- ATK潜在を持たないオペレーター(Fuze)は潜在セレクト自体が出ない(隠す仕様) ---
     await addOperator(page, 'Fuze', null);
     await page.waitForSelector('.row-expanded', { timeout: 5000 });
     const noPotentialSelect = page.locator('select[data-field="potential"][data-idx="1"]');
     ok('row potential select is hidden for an operator without ATK potential (Fuze)', (await noPotentialSelect.count()) === 0);
-    await page.click('[data-action="collapse-row"]');
 
     // --- リロード/共有URLでも選択が保持される ---
-    await page.locator('[data-action="edit-row"]').first().click();
-    await page.waitForSelector('.row-expanded', { timeout: 5000 });
+    await openRow(page, 0);
     await page.locator('select[data-field="potential"][data-idx="0"]').selectOption('2');
     await page.waitForTimeout(500);
-    await page.click('[data-action="collapse-row"]');
     await page.reload({ waitUntil: 'networkidle' });
     await page.waitForTimeout(300);
-    await page.locator('[data-action="edit-row"]').first().click();
-    await page.waitForSelector('.row-expanded', { timeout: 5000 });
+    await openRow(page, 0);
     ok('potential selection survives reload (localStorage)',
       (await page.locator('select[data-field="potential"][data-idx="0"]').inputValue()) === '2');
   } catch (e) {
@@ -1521,29 +1500,27 @@ async function runEliteLevelTrustScenario(browser, baseUrl) {
     await trustInput.pressSequentially('100');
     await page.waitForTimeout(150);
 
-    // --- 折りたたみ時のサマリーラベル ("E2 Lv60"。信頼度100%は省略) ---
-    await page.click('[data-action="collapse-row"]');
+    // --- 札のtitle ("E2 Lv60"。信頼度100%は省略) ---
     await page.waitForTimeout(100);
-    const eliteBadgeText = (await page.locator('.badge-elite').first().innerText()).trim();
-    ok('collapsed row summary shows "E2 Lv60" (trust 100% omitted)', eliteBadgeText === 'E2 Lv60', eliteBadgeText);
+    const eliteBadgeText = await tileTitle(page, 0);
+    ok('tile title shows "E2 Lv60" (trust 100% omitted)', eliteBadgeText.includes(' E2 Lv60 S3'), eliteBadgeText);
 
     // --- 信頼度が100%でない時はラベルに付け足される ---
-    await page.locator('[data-action="edit-row"]').first().click();
+    await openRow(page, 0);
     await page.waitForTimeout(100);
     await page.locator('.row-expanded input[data-field="trust"]').fill('');
     await page.locator('.row-expanded input[data-field="trust"]').pressSequentially('60');
     await page.waitForTimeout(150);
-    await page.click('[data-action="collapse-row"]');
     await page.waitForTimeout(100);
-    const eliteBadgeTrust = (await page.locator('.badge-elite').first().innerText()).trim();
-    ok('collapsed row summary appends trust when it is not 100%', eliteBadgeTrust === 'E2 Lv60 信頼60%', eliteBadgeTrust);
+    const eliteBadgeTrust = await tileTitle(page, 0);
+    ok('tile title appends trust when it is not 100%', eliteBadgeTrust.includes(' E2 Lv60 信頼60% S3'), eliteBadgeTrust);
 
     // --- リロードしても昇進/レベル/信頼度が保持される(localStorage) ---
     await page.waitForTimeout(500);
     await page.reload({ waitUntil: 'networkidle' });
     await page.waitForTimeout(300);
-    const eliteBadgeReloaded = (await page.locator('.badge-elite').first().innerText()).trim();
-    ok('elite/level/trust survive reload', eliteBadgeReloaded === 'E2 Lv60 信頼60%', eliteBadgeReloaded);
+    const eliteBadgeReloaded = await tileTitle(page, 0);
+    ok('elite/level/trust survive reload', eliteBadgeReloaded.includes(' E2 Lv60 信頼60% S3'), eliteBadgeReloaded);
 
     // --- 共有URLでも同じ状態が復元される ---
     await page.click('[data-action="share"]');
@@ -1552,12 +1529,12 @@ async function runEliteLevelTrustScenario(browser, baseUrl) {
     const page2 = await context.newPage();
     await page2.goto(shareUrl, { waitUntil: 'networkidle' });
     await page2.waitForTimeout(300);
-    const eliteBadgeShared = (await page2.locator('.badge-elite').first().innerText()).trim();
-    ok('shared URL restores elite/level/trust', eliteBadgeShared === 'E2 Lv60 信頼60%', eliteBadgeShared);
+    const eliteBadgeShared = await tileTitle(page2, 0);
+    ok('shared URL restores elite/level/trust', eliteBadgeShared.includes(' E2 Lv60 信頼60% S3'), eliteBadgeShared);
     await page2.close();
 
     // --- 鼓舞ソース(濁心スカジ)にも同じ昇進/レベル/信頼度コントロールがある ---
-    await page.locator('#global-buffs-details summary').click();
+    await openBuffs(page);
     await page.waitForTimeout(100);
     await page.locator('.chip[data-action="toggle-inspire-source"][data-source-id="skadi2"]').click();
     await page.waitForTimeout(100);
@@ -1644,18 +1621,17 @@ async function runSkillLevelScenario(browser, baseUrl) {
     await skillLevelSelect.selectOption('7');
     await page.waitForTimeout(100);
 
-    // --- 折りたたみ時のサマリーに非既定のスキルLvが付け足される ---
-    await page.click('[data-action="collapse-row"]');
+    // --- 札のtitleに非既定のスキルLvが付け足される ---
     await page.waitForTimeout(100);
-    const eliteBadgeText = (await page.locator('.badge-elite').first().innerText()).trim();
-    ok('collapsed row summary appends skill level when not 特化3 (e.g. "SLv7")', eliteBadgeText.endsWith('SLv7'), eliteBadgeText);
+    const eliteBadgeText = await tileTitle(page, 0);
+    ok('tile title appends skill level when not 特化3 (e.g. "SLv7")', eliteBadgeText.includes(' SLv7 '), eliteBadgeText);
 
     // --- リロードしてもスキルLvが保持される ---
     await page.waitForTimeout(500);
     await page.reload({ waitUntil: 'networkidle' });
     await page.waitForTimeout(300);
-    const eliteBadgeReloaded = (await page.locator('.badge-elite').first().innerText()).trim();
-    ok('skill level survives reload', eliteBadgeReloaded.endsWith('SLv7'), eliteBadgeReloaded);
+    const eliteBadgeReloaded = await tileTitle(page, 0);
+    ok('skill level survives reload', eliteBadgeReloaded.includes(' SLv7 '), eliteBadgeReloaded);
 
     // --- 共有URLでも同じ状態が復元される ---
     await page.click('[data-action="share"]');
@@ -1664,12 +1640,12 @@ async function runSkillLevelScenario(browser, baseUrl) {
     const page2 = await context.newPage();
     await page2.goto(shareUrl, { waitUntil: 'networkidle' });
     await page2.waitForTimeout(300);
-    const eliteBadgeShared = (await page2.locator('.badge-elite').first().innerText()).trim();
-    ok('shared URL restores skill level', eliteBadgeShared.endsWith('SLv7'), eliteBadgeShared);
+    const eliteBadgeShared = await tileTitle(page2, 0);
+    ok('shared URL restores skill level', eliteBadgeShared.includes(' SLv7 '), eliteBadgeShared);
     await page2.close();
 
     // --- 鼓舞ソース(濁心スカジ)にもスキルLvセレクトがある ---
-    await page.locator('#global-buffs-details summary').click();
+    await openBuffs(page);
     await page.waitForTimeout(100);
     await page.locator('.chip[data-action="toggle-inspire-source"][data-source-id="skadi2"]').click();
     await page.waitForTimeout(100);
@@ -1760,8 +1736,7 @@ async function runStoneBoardScenario(browser, baseUrl) {
     // リロードしても盤面が残る
     await page.waitForTimeout(600);
     await page.reload({ waitUntil: 'networkidle' });
-    await page.waitForSelector('.row-collapsed, .row-expanded, [data-action="edit-row"]', { timeout: 5000 });
-    if ((await page.locator('.row-expanded').count()) === 0) await page.locator('[data-action="edit-row"]').first().click();
+    await page.waitForSelector('.row-expanded', { timeout: 5000 });
     ok('board survives reload', (await page.locator('.row-expanded .stone-fire').count()) === 1);
 
     // S2には盤面が出ない
@@ -1795,32 +1770,27 @@ async function runLinkedBuffScenario(browser, baseUrl) {
     await page.goto(baseUrl + '/FrameKillCalculator', { waitUntil: 'networkidle' });
     await page.waitForSelector('#add-row-btn', { timeout: 5000 });
 
-    const openGlobalBuffs = async () => {
-      if (!(await page.locator('#global-buffs-details').evaluate((el) => el.open))) {
-        await page.click('#global-buffs-details summary');
-        await page.waitForTimeout(50);
-      }
-    };
     const selectRowModuleByType = async (typeSuffix) => {
-      const select = page.locator('.row-card select[data-field="moduleId"]');
+      await openRow(page, 0);
+      const select = page.locator('.row-expanded select[data-field="moduleId"]');
       const options = await select.locator('option').all();
       for (const opt of options) {
         const label = (await opt.innerText()).trim();
-        if (label.endsWith(`（${typeSuffix}）`)) {
+        if (label.startsWith(`${typeSuffix} `)) {
           await select.selectOption(await opt.getAttribute('value'));
           return;
         }
       }
-      throw new Error(`module option ending with (${typeSuffix}) not found`);
+      throw new Error(`module option starting with ${typeSuffix} not found`);
     };
 
     // --- ホルンを追加すると「ホルン」バフが自動でONになる(行は追加直後から展開状態) ---
     await addOperator(page, 'ホルン', null);
     await page.waitForSelector('.row-expanded', { timeout: 5000 });
-    await page.fill('#enemy-hp', '100');
-    await page.fill('#enemy-def', '0');
+    await fillEnemy(page, '#enemy-hp', '100');
+    await fillEnemy(page, '#enemy-def', '0');
     await page.waitForTimeout(150);
-    await openGlobalBuffs();
+    await openBuffs(page);
     const hornChip = page.locator('.chip[data-buff-id="horn"]');
     ok('adding a ホルン row auto-enables the ホルン buff chip',
       (await hornChip.getAttribute('aria-pressed')) === 'true');
@@ -1838,22 +1808,23 @@ async function runLinkedBuffScenario(browser, baseUrl) {
       hornValueDefault === '+31%', hornValueDefault);
 
     // --- 行のモジュールをYへ切り替えると、素質「軍事要塞」は強化されず+23%になる ---
-    const totalAtModuleX = (await page.locator('#verdict-text').innerText()).trim();
+    const totalAtModuleX = (await page.locator('#verdict-numbers').innerText()).trim();
     await selectRowModuleByType('Y');
     await page.waitForTimeout(150);
-    await openGlobalBuffs();
+    await openBuffs(page);
     const hornValueModuleY = (await hornCard.locator('.cond-source-value').innerText()).trim();
     ok('switching the row module to Y changes the linked buff value to +23%', hornValueModuleY === '+23%', hornValueModuleY);
-    const totalAtModuleY = (await page.locator('#verdict-text').innerText()).trim();
+    const totalAtModuleY = (await page.locator('#verdict-numbers').innerText()).trim();
     ok('switching the row module also changes the overall verdict total',
       totalAtModuleX !== totalAtModuleY, { totalAtModuleX, totalAtModuleY });
     await selectRowModuleByType('X');
     await page.waitForTimeout(150);
 
     // --- 行の昇進をE1に落とすと、モジュール未装備扱い(昇進2未満)になりベースE1の値(+13%)になる ---
-    await page.locator('.row-card select[data-field="elite"]').selectOption('1'); // E1
+    await openRow(page, 0);
+    await page.locator('.row-expanded select[data-field="elite"]').selectOption('1'); // E1
     await page.waitForTimeout(150);
-    await openGlobalBuffs();
+    await openBuffs(page);
     const hornValueE1 = (await hornCard.locator('.cond-source-value').innerText()).trim();
     ok('dropping the row elite to E1 changes the linked buff value to +13% (module unusable below E2)',
       hornValueE1 === '+13%', hornValueE1);
@@ -1862,19 +1833,21 @@ async function runLinkedBuffScenario(browser, baseUrl) {
     await hornChip.click();
     await page.waitForTimeout(100);
     ok('turning the buff off manually works', (await hornChip.getAttribute('aria-pressed')) === 'false');
-    await page.locator('.row-card select[data-field="elite"]').selectOption('2'); // 昇進を戻す
+    await openRow(page, 0);
+    await page.locator('.row-expanded select[data-field="elite"]').selectOption('2'); // 昇進を戻す
     await page.waitForTimeout(150);
+    await openBuffs(page);
     ok('changing a row field again does not re-enable the manually-disabled buff (auto-on fires once)',
       (await hornChip.getAttribute('aria-pressed')) === 'false');
 
     // --- 行を削除すると、カードは自分のセレクトに戻る(リンク解除) ---
     await hornChip.click(); // 再度ON(削除後の比較用)
     await page.waitForTimeout(100);
-    await page.click('[data-action="collapse-row"]');
     await page.waitForTimeout(100);
-    await page.locator('[data-action="del-row"]').first().click();
+    await openRow(page, 0);
+    await page.locator('[data-action="del-row"]').click();
     await page.waitForTimeout(100);
-    await openGlobalBuffs();
+    await openBuffs(page);
     const hornCardAfterRemove = page.locator('.cond-source-card[data-buff-id="horn"]');
     ok('after removing the ホルン row, the card no longer shows the linked hint',
       (await hornCardAfterRemove.locator('.special-hint').count()) === 0);
@@ -1887,7 +1860,7 @@ async function runLinkedBuffScenario(browser, baseUrl) {
     await page.waitForTimeout(500); // 保存のデバウンス(300ms)より長く待つ
     await page.reload({ waitUntil: 'networkidle' });
     await page.waitForTimeout(300);
-    await openGlobalBuffs();
+    await openBuffs(page);
     const hornCardReloaded = page.locator('.cond-source-card[data-buff-id="horn"]');
     const hornHintReloaded = (await hornCardReloaded.locator('.special-hint').innerText()).trim();
     ok('after reload, the ホルン row + linked buff are both restored',
@@ -1961,8 +1934,8 @@ async function runMixedSkillPartsScenario(browser, baseUrl) {
     ok('Horn S2 has exactly one FK target option (merged 物理+術, not two separate variants)',
       s2Labels.length === 1 && s2Labels[0].includes('物理+術'), entryLabels);
 
-    await page.fill('#enemy-hp', '100');
-    await page.fill('#enemy-def', '0');
+    await fillEnemy(page, '#enemy-hp', '100');
+    await fillEnemy(page, '#enemy-def', '0');
     await page.waitForTimeout(150);
 
     // --- パーツ欄が2ブロック(見出し=物理/術)出る。倍率候補セレクトは出ない ---
@@ -2050,7 +2023,7 @@ async function runStagePickerScenario(browser, baseUrl) {
     ok('stage: bosses are listed first', (await enemies.first().innerText()).includes('ボス'));
 
     // --- 敵を選ぶ → 難度を変える ---
-    await page.fill('#enemy-hp', '1');
+    await fillEnemy(page, '#enemy-hp', '1');
     await page.locator('#enemy-debuffs summary').click();
     await page.fill('[data-role="enemy"][data-field="defFlat"]', '100');
     await enemies.filter({ hasText: 'メフィスト' }).click();
@@ -2060,11 +2033,13 @@ async function runStagePickerScenario(browser, baseUrl) {
     await page.locator('[data-action="stage-difficulty"]', { hasText: '強襲' }).click();
     await picked.getByText('HP×1.5×3').waitFor();
     ok('stage: changing difficulty keeps the enemy and swaps the values', (await enemyValues()) === '126000/500/60', await enemyValues());
-    ok('stage: verdict uses the picked hp', (await page.locator('#verdict-text').innerText()).includes('126,000'));
+    ok('stage: verdict uses the picked hp', (await page.locator('#verdict-numbers').innerText()).includes('126,000'));
+
+    ok('stage: the enemy plate shows the stage and the enemy name', (await page.locator('.plate-name').innerText()) === '5-10 メフィスト', await page.locator('.plate-name').innerText());
 
     // --- 手で直す → 戻す ---
     ok('stage: no edited badge right after picking', (await picked.locator('.badge-changed').count()) === 0);
-    await page.fill('#enemy-hp', '');
+    await fillEnemy(page, '#enemy-hp', '');
     await page.locator('#enemy-hp').pressSequentially('100000');
     ok('stage: editing shows the badge without breaking typing',
       (await picked.locator('.badge-changed').count()) === 1 && (await page.inputValue('#enemy-hp')) === '100000');
@@ -2076,6 +2051,7 @@ async function runStagePickerScenario(browser, baseUrl) {
     const url = await page.evaluate(() => navigator.clipboard.readText());
     const other = await context.newPage();
     await other.goto(url, { waitUntil: 'networkidle' });
+    await openEnemy(other);
     await other.locator('#stage-picked').getByText('メフィスト').waitFor();
     ok('stage: shared url restores the enemy name and the difficulty',
       (await other.locator('[data-action="stage-difficulty"][aria-pressed="true"]').innerText()) === '強襲');
@@ -2085,6 +2061,7 @@ async function runStagePickerScenario(browser, baseUrl) {
     await page.reload({ waitUntil: 'networkidle' });
     ok('stage: values survive even if the stage cannot be fetched', (await enemyValues()) === '126000/500/60', await enemyValues());
     await page.unroute('**/stage.json*');
+    await openEnemy(page);
 
     // --- 同じ番号・名前で中身の違うステージ、敵が多いステージ ---
     await page.fill('#stage-query', 'TN-4 理念の戦');

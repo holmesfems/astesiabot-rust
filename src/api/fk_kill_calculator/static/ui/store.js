@@ -13,14 +13,14 @@ import { showToast } from "./dom.js";
 export let catalog = null;
 export let state = null;
 export let expandedIdx = null;
-// 「② 全体バフ」の<details>開閉状態。render()は#app丸ごと作り直すため、
-// <details>のネイティブなopen状態はDOM要素ごと消える。ここに覚えておいて
-// renderGlobalBuffs()が毎回復元する(expandedIdxと同じ考え方)。
-export let globalBuffsOpen = false;
+// 敵の欄(敵の行のすぐ下に開く)を開いているか。
+export let enemyOpen = false;
+// 札の下に、選んだオペレーターの代わりに全体バフの欄を出しているか。
+export let buffPanelOpen = false;
 // 判定欄(上部固定)の「撃破するには」を開いているか。render()を跨いで保持する。
 export let verdictSuggestOpen = false;
 // 特殊強化のⓘ説明文が展開されている行のインデックス集合。
-// render()は#app丸ごと作り直すため、ここに覚えておいて復元する(globalBuffsOpenと同じ考え方)。
+// render()は#app丸ごと作り直すため、ここに覚えておいて復元する。
 export const specialDescOpenIdx = new Set();
 // 行の「スキルの値(自動入力)」<details>を開いている行のインデックス集合(render()を跨いで保持。
 // specialDescOpenIdxと同じ考え方で、行の削除・複製によるidxのずれは追従しない)。
@@ -49,8 +49,11 @@ export function setState(v) {
 export function setExpandedIdx(v) {
   expandedIdx = v;
 }
-export function setGlobalBuffsOpen(v) {
-  globalBuffsOpen = v;
+export function setEnemyOpen(v) {
+  enemyOpen = v;
+}
+export function setBuffPanelOpen(v) {
+  buffPanelOpen = v;
 }
 export function setVerdictSuggestOpen(v) {
   verdictSuggestOpen = v;

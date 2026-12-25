@@ -30,7 +30,7 @@ const STATIC_DIR: &str = "src/api/fk_kill_calculator/static";
 /// （例: 入力欄の単位）をしたら上げる。templates/fkc_index.html の参照も同じ値にそろえること。
 /// モジュールは相対 import なので、入口(ui.js)の URL が変われば配下も全部新しい URL になり、
 /// 古いキャッシュの JS と新しい JS が混ざらない。
-const STATIC_VERSION: &str = "v2";
+const STATIC_VERSION: &str = "v3";
 
 #[derive(Template)]
 #[template(path = "fkc_index.html")]
@@ -61,7 +61,7 @@ pub fn page_router<S>() -> Router<S>
 where
     S: Clone + Send + Sync + 'static,
 {
-    // 版つき(/static/v2)と従来(/static。外部参照・既存テスト用)の両方に載せ、毎回サーバーに確かめさせる
+    // 版つき(/static/v3)と従来(/static。外部参照・既存テスト用)の両方に載せ、毎回サーバーに確かめさせる
     // (no-cache。変わっていなければ 304 なので軽い)。
     let versioned = format!("/static/{STATIC_VERSION}");
     let statics = Router::new()
@@ -134,19 +134,19 @@ mod tests {
         assert!(html.contains("toolnav-bar"));
         assert!(html.contains(r#"href="/FrameKillCalculator" aria-current="page""#));
         // 古いキャッシュの JS/CSS が混ざらないよう、版つきの URL を読む。
-        assert!(html.contains("/FrameKillCalculator/static/v2/style.css"));
-        assert!(html.contains("/FrameKillCalculator/static/v2/lz-string.min.js"));
-        assert!(html.contains("/FrameKillCalculator/static/v2/ui.js"));
+        assert!(html.contains("/FrameKillCalculator/static/v3/style.css"));
+        assert!(html.contains("/FrameKillCalculator/static/v3/lz-string.min.js"));
+        assert!(html.contains("/FrameKillCalculator/static/v3/ui.js"));
         assert!(!html.contains("/FrameKillCalculator/static/ui.js"));
     }
 
     #[tokio::test]
     async fn static_files_are_served_with_no_cache_on_both_paths() {
         for uri in [
-            "/static/v2/ui.js",
+            "/static/v3/ui.js",
             "/static/ui.js",
-            "/static/v2/ui/row_view.js",
-            "/static/v2/style.css",
+            "/static/v3/ui/row_view.js",
+            "/static/v3/style.css",
         ] {
             let app = page_router::<()>();
             let response = app

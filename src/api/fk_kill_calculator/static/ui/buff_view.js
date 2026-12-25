@@ -191,8 +191,7 @@ export function renderConditionalSourceCard(b) {
   </div>`;
 }
 
-// `source`を持つ個別バフ1件分の「育成設定」カード。individualバフはconditionalと
-// 違いスコープ自体のON/OFFチップを持たない(行/鼓舞ソースのチップで選ぶため)ので、
+// `source`を持つ個別バフ1件分の「育成設定」カード。ON/OFFは行/鼓舞ソースのチップで選ぶので、
 // トグルチップの代わりに名前をそのまま見出しにする。
 function renderIndividualBuffLevelCard(b) {
   const levels = buffLevels(b);
@@ -206,32 +205,9 @@ function renderIndividualBuffLevelCard(b) {
   </div>`;
 }
 
-// 行(row.buffIds)/鼓舞ソース(ONのcfg.buffIds)のどちらかで現在選ばれている
-// バフidの集合(育成設定カードの表示対象を絞るために使う)。
-function usedIndividualBuffIds() {
-  const used = new Set();
-  for (const row of state.rows) for (const id of row.buffIds || []) used.add(id);
-  const sources = (state.inspire && state.inspire.sources) || {};
-  for (const cfg of Object.values(sources)) {
-    if (!cfg || !cfg.on) continue;
-    for (const id of cfg.buffIds || []) used.add(id);
-  }
-  return used;
-}
-
-// 「個別バフの育成設定」セクション。sourceを持つ個別バフのうち、行または鼓舞ソースで
-// 現在チェックされているものだけをカード表示する(オーナー方針:
-// 「チェックしたやつの育成状況を設定出来るようにすればOK」)。1件も無ければヒントのみ。
-export function renderIndividualBuffLevelsSection() {
-  const sourced = (catalog.buffers || []).filter((b) => b.scope.type === "individual" && b.source);
-  if (!sourced.length) return "";
-  const usedIds = usedIndividualBuffIds();
-  const relevant = sourced.filter((b) => usedIds.has(b.id));
-  const body = relevant.length
-    ? relevant.map((b) => renderIndividualBuffLevelCard(b)).join("")
-    : `<p class="section-empty-hint">行やソースで個別バフを選ぶと、ここで育成状況(昇進・潜在・モジュール・スキルLv等)を設定できます。</p>`;
-  return `<section class="card" id="individual-buff-levels-section">
-    <h2>個別バフの育成設定</h2>
-    ${body}
-  </section>`;
+/** 選んでいる個別バフ(`buffIds`)のうち、育成で値が変わるものの設定カード。チップのすぐ下に出す。
+ *  設定はバフごとに1つで、同じバフを選んだ他の行にも効く。 */
+export function renderIndividualBuffLevels(buffIds) {
+  const selected = (catalog.buffers || []).filter((b) => b.scope.type === "individual" && b.source && (buffIds || []).includes(b.id));
+  return selected.length ? `<div class="buff-levels">${selected.map(renderIndividualBuffLevelCard).join("")}</div>` : "";
 }
