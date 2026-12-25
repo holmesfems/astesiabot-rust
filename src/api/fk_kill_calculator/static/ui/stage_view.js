@@ -57,14 +57,24 @@ function renderDifficulties(stage) {
     .join("")}</div>`;
 }
 
+function lastMark(stage, e) {
+  if (!e.last) return "";
+  const label = stage.waves > 1 ? `Wave ${e.last.map((l) => l.wave).join("・")} の最後` : "最後に出る敵";
+  return `<span class="last-mark">${label}${e.last.some((l) => l.varies) ? "（変動あり）" : ""}</span>`;
+}
+
+// Wave の最後に出る敵は、倒すと次へ進む(ステージが終わる)ので先頭にまとめ、「もっと見る」で隠さない。
 function renderEnemyList(stage) {
-  const enemies = stagePicker.showAll ? stage.enemies : stage.enemies.slice(0, MAX_ENEMIES);
-  const rest = stage.enemies.length - enemies.length;
+  const lasts = stage.enemies.filter((e) => e.last).sort((a, b) => a.last[0].wave - b.last[0].wave);
+  const others = stage.enemies.filter((e) => !e.last);
+  const shown = stagePicker.showAll ? others : others.slice(0, MAX_ENEMIES);
+  const rest = others.length - shown.length;
+  const enemies = [...lasts, ...shown];
   const rows = enemies
     .map((e) => {
       const sub = [LEVEL_TYPE_LABELS[e.level_type], countLabel(e)].filter(Boolean).join(" ");
-      return `<li><button type="button" class="pick-item" data-action="pick-enemy" data-enemy-id="${escapeHtml(e.id)}">
-        <span>${escapeHtml(e.name)} <span class="pick-sub">${escapeHtml(sub)}</span></span>
+      return `<li${e.last ? ' class="is-last"' : ""}><button type="button" class="pick-item" data-action="pick-enemy" data-enemy-id="${escapeHtml(e.id)}">
+        <span>${lastMark(stage, e)}${escapeHtml(e.name)} <span class="pick-sub">${escapeHtml(sub)}</span></span>
         <span class="pick-sub">HP ${fmtInt(e.hp)} / 防 ${fmtInt(e.def)} / 術 ${Number(e.res)}</span></button></li>`;
     })
     .join("");
