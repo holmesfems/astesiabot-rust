@@ -1,0 +1,152 @@
+// 星図の物語（/HomeStory）を実ブラウザで確かめる。serve_web は自分で起動して、最後に止める。
+// & "C:\Program Files\nodejs\node.exe" src/api/home/e2e.mjs [スクリーンショットの置き場]
+import assert from "node:assert/strict";
+import { execSync, spawn } from "node:child_process";
+import net from "node:net";
+import { fileURLToPath } from "node:url";
+import { resolvePlaywright } from "../e2e_playwright.mjs";
+import { SCENES } from "./static/story/scenes.js";
+
+const found = resolvePlaywright(), { chromium } = found.pw ?? found;
+const port = await new Promise((ok) => { const s = net.createServer().listen(0, "127.0.0.1", () => { const p = s.address().port; s.close(() => ok(p)); }); });
+const server = spawn("cargo", ["run", "--quiet", "--bin", "serve_web"], {
+  cwd: fileURLToPath(new URL("../../../", import.meta.url)), env: { ...process.env, WEB_UI_PORT: String(port) }, stdio: "inherit",
+});
+process.on("exit", () => { try { execSync(`taskkill /pid ${server.pid} /T /F`, { stdio: "ignore" }); } catch { /* もう止まっている */ } });
+for (let k = 0; ; k++) {
+  try { if ((await fetch(`http://127.0.0.1:${port}/health`)).ok) { break; } } catch { /* まだ起動中 */ }
+  assert.ok(k < 480, "serve_web が240秒で起動しない");
+  await new Promise((ok) => setTimeout(ok, 500));
+}
+
+const IDS = SCENES.map((s) => s.id);
+const out = process.argv[2], URL_ = `http://127.0.0.1:${port}/HomeStory`;
+const browser = await chromium.launch(), errors = [];
+
+async function open(opts, hash = "") {
+  const ctx = await browser.newContext(opts), page = await ctx.newPage();
+  // ReadPixels の警告はスクリーンショットの読み戻しで出る（ページは readPixels を使わない）
+  page.on("console", (m) => { if (["error", "warning"].includes(m.type()) && !m.text().includes("GPU stall due to ReadPixels")) { errors.push(m.text()); } });
+  page.on("pageerror", (e) => errors.push(e.message));
+  await page.goto(URL_ + hash);
+  if (opts.reducedMotion !== "reduce") { await page.waitForSelector("html.gl", { state: "attached", timeout: 8000 }); }
+  await page.waitForTimeout(700); return page;
+}
+const now = (p) => p.evaluate(() => ({ on: [...document.querySelectorAll(".scene.on")].map((s) => s.id), rot: parseFloat(document.querySelector("#dial svg").style.rotate), hash: location.hash }));
+// 並列で重いと切り替えが遅れるので、環が止まるまで（最大6秒）待ってから比べる
+const still = async (p) => { let s = await now(p); for (let k = 0; k < 30; k++) { await p.waitForTimeout(200); const n = await now(p); if (n.rot === s.rot && n.on.length === 1) { return n; } s = n; } return s; };
+const at = async (p, id, base) => { const s = await still(p); assert.deepEqual(s.on, [id]); assert.equal(s.rot, base - 30 * IDS.indexOf(id)); };
+const next = IDS[IDS.indexOf("bearer") + 1];
+const tocHits = (p, id) => p.evaluate(([i, stars]) => {
+  // WebGL で描いている間 .plate は隠れていて大きさが取れないので、指定値を読む
+  const s = document.querySelector(`#${i} .plate`).style, art = { left: parseFloat(s.left), top: parseFloat(s.top) }, k = parseFloat(s.width) / 1024, near = 12;
+  if (!(k > 0)) { return ["挿絵の位置が読めない"]; }
+  const star = (b) => stars.some(([x, y]) => { const X = art.left + x * k, Y = art.top + y * k; return X > b.left - near && X < b.right + near && Y > b.top - near && Y < b.bottom + near; });
+  const w = document.querySelector(`#${i} .words`).getBoundingClientRect();
+  const all = [...document.querySelectorAll("#toc a")], ink = (a) => { const b = a.getBoundingClientRect(); return { l: b.left + 4, r: b.right - 6, t: b.top + 7, b: b.bottom - 7 }; };
+  const pile = all.filter((a, n) => { if (!n || !a.offsetWidth) { return false; } const p = ink(all[n - 1]), q = ink(a); return p.r > q.l && p.l < q.r && p.b > q.t; });
+  return [...pile, ...all].filter((a) => pile.includes(a) || hit(a)).map((a) => a.textContent);
+  function hit(a) { const b = a.getBoundingClientRect(); return b.width && (star(b) || (b.right > w.left && b.left < w.right && b.bottom > w.top && b.top < w.bottom)); }
+}, [id, SCENES[IDS.indexOf(id)].stars]);
+const shot = (p, n) => out ? p.screenshot({ path: `${out}/${n}.png` }) : null;
+
+const jobs = [];
+// オープニング: 再生のあと最初の星座が組み上がり、同じタブの2回目には出ない
+for (const [name, opts] of [["pc", { viewport: { width: 1440, height: 810 } }], ["sp", { viewport: { width: 390, height: 780 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true }]]) {
+  jobs.push((async () => {
+    const p = await open(opts), has = (c) => p.evaluate((x) => document.documentElement.classList.contains(x), c);
+    assert.ok(await has("opening")); await shot(p, `${name}_open0`);
+    await p.waitForSelector("html.opening-done", { state: "attached", timeout: 8000 });
+    for (let k = 1; k <= 5; k++) { await shot(p, `${name}_open${k}`); await p.waitForTimeout(200); }
+    await p.waitForFunction(() => document.querySelector(".scene.on .words").style.opacity === "1", null, { timeout: 8000 });
+    assert.equal(await has("opening"), false); assert.equal(await p.locator("#opening").count(), 0);
+    await at(p, IDS[0], name === "pc" ? 90 : 0); await shot(p, `${name}_open9`);
+    await p.reload(); assert.equal(await has("opening"), false);
+    await p.context().close();
+  })());
+}
+jobs.push((async () => { // 飛ばすと、その場で本来の姿になる。飛ばしたキーで場面は動かない
+  const p = await open({ viewport: { width: 1440, height: 810 } });
+  await p.keyboard.press("ArrowDown"); await p.waitForTimeout(300);
+  assert.equal(await p.evaluate(() => document.documentElement.className.includes("opening")), false);
+  assert.equal(await p.evaluate(() => document.querySelector(".scene.on .words").style.opacity), "1");
+  await at(p, IDS[0], 90); await p.context().close();
+})());
+// ここまでは再生中の数秒を狙って測るので、ほかの画面と同時に動かして遅らせない
+await Promise.all(jobs.splice(0));
+
+for (const [name, opts, base] of [["pc", { viewport: { width: 1440, height: 810 } }, 90], ["sp", { viewport: { width: 390, height: 780 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true }, 0]]) {
+  jobs.push((async () => {
+  const p = await open(opts, "#bearer");
+  await at(p, "bearer", base);
+  if (name === "pc") {
+    await p.mouse.move(700, 400); await p.mouse.wheel(0, 100); await p.waitForTimeout(1400); await at(p, next, base);
+    // 決めた時刻に測ると重いときに終わっているので、間の角度を通ったところで返す
+    const lo = base - 30 * IDS.indexOf(next), mid = p.waitForFunction(([a, b]) => { const r = parseFloat(document.querySelector("#dial svg").style.rotate); return r > a && r < b; }, [lo, lo + 30], { timeout: 5000 });
+    await p.mouse.wheel(0, -100); await mid;
+    await p.mouse.wheel(0, 120); await p.waitForTimeout(1400); await at(p, next, base);   // 途中で引き返す
+    await p.keyboard.press("ArrowUp"); await p.waitForTimeout(1200); await at(p, "bearer", base);
+    await p.keyboard.press("End"); await p.waitForTimeout(1600); await at(p, IDS.at(-1), base);
+    await p.mouse.wheel(0, 100); await p.waitForTimeout(1200); await at(p, IDS.at(-1), base);   // 端で止まる
+    await p.click("#scribe .label"); await p.waitForTimeout(200); await shot(p, "pc_credits"); assert.ok(await p.isVisible("#credits"));
+    await p.keyboard.press("ArrowUp"); await p.mouse.wheel(0, -100); await p.waitForTimeout(1200); await at(p, IDS.at(-1), base);   // 開いている間は動かない
+    await p.keyboard.press("Escape"); assert.equal(await p.isVisible("#credits"), false);
+    await p.click(`#toc a[href="#${IDS.at(-3)}"]`); await p.waitForTimeout(1400); await at(p, IDS.at(-3), base);
+    assert.equal((await now(p)).hash, `#${IDS.at(-3)}`);
+    assert.equal(await p.evaluate(() => document.activeElement.closest(".scene")?.id), IDS.at(-3));   // 読み上げの位置も移る
+    for (let k = 0; k < 3; k++) { await p.keyboard.press("ArrowUp"); }   // 続けて押すと3つ戻る
+    await p.waitForTimeout(3000); await at(p, IDS.at(-6), base);
+  } else {
+    await p.click("#toc-open"); await p.waitForTimeout(200); await shot(p, "sp_list");
+    await p.click(`#toc-dialog a[href="#${IDS[0]}"]`); await p.waitForTimeout(1600); await at(p, IDS[0], base);
+    const cdp = await p.context().newCDPSession(p), T = (type, y) => cdp.send("Input.dispatchTouchEvent", { type, touchPoints: y === null ? [] : [{ x: 195, y }] });
+    const swipe = async (a, b) => { await T("touchStart", a); for (let k = 1; k <= 8; k++) { await T("touchMove", a + (b - a) * k / 8); await p.waitForTimeout(16); } await T("touchEnd", null); await p.waitForTimeout(1900); };
+    await swipe(480, 300); await at(p, IDS[1], base); await swipe(300, 480); await at(p, IDS[0], base);
+    await p.evaluate(() => { location.hash = "scribe"; }); await p.waitForTimeout(1900); await p.click("#scribe .label"); await p.waitForTimeout(200); await shot(p, "sp_credits");
+    await p.click("#credits > button"); assert.equal(await p.isVisible("#credits"), false);
+  }
+  assert.equal(await p.evaluate(() => document.documentElement.scrollWidth > innerWidth), false);
+  await p.context().close(); })());
+
+  // 切り替えの途中のコマ（時計を止めて撮る）
+  if (out) { jobs.push((async () => {
+    const ctx = await browser.newContext(opts), q = await ctx.newPage(); await q.clock.install(); await q.goto(`${URL_}#bearer`);
+    await q.waitForSelector("html.gl", { state: "attached", timeout: 8000 }); await q.clock.runFor(1000);
+    await q.clock.pauseAt(new Date(Date.now() + 60000));
+    await q.keyboard.press("ArrowDown");
+    for (let k = 1; k <= 6; k++) { await q.clock.runFor(135); await shot(q, `${name}_mid${k}`); }
+    await ctx.close(); })());
+  }
+}
+// 全場面の見た目。文字が挿絵の範囲や画面からはみ出していないかも見る
+for (const [name, opts] of [["pc", { viewport: { width: 1440, height: 810 } }], ["mid", { viewport: { width: 1055, height: 735 } }], ["sp", { viewport: { width: 390, height: 780 }, deviceScaleFactor: 2 }]]) {
+  for (const half of [0, 1]) {
+    jobs.push((async () => {
+      const mine = IDS.filter((_, i) => i % 2 === half), p = await open(opts, `#${mine[0]}`);
+      for (const id of mine) {
+        await p.evaluate((h) => { location.hash = h; }, id); await p.waitForTimeout(1900);
+        assert.deepEqual((await still(p)).on, [id]); await shot(p, `all_${name}_${id}`);
+        const r = await p.evaluate((i) => { const b = document.querySelector(`#${i} .words`).getBoundingClientRect(); return b.left >= 0 && b.right <= innerWidth && b.top >= 0 && b.bottom <= innerHeight; }, id);
+        assert.ok(r, `${name} ${id}: 文字が画面からはみ出している`);
+        assert.deepEqual(await tocHits(p, id), [], `${name} ${id}: 目次がほかの名前・文字・星に重なっている`);
+      }
+      await p.context().close();
+    })());
+  }
+}
+for (const [w, h] of [[320, 568], [1024, 700], [1920, 1080], [844, 390], [768, 1024]]) {
+  jobs.push((async () => { const p = await open({ viewport: { width: w, height: h } }, `#${IDS[5]}`); await at(p, IDS[5], w >= 900 || w > h * 1.3 ? 90 : 0); assert.deepEqual(await tocHits(p, IDS[5]), [], `幅${w}: 目次が文字に重なっている`); await shot(p, `size_${w}`); await p.context().close(); })());
+}
+jobs.push((async () => { // JS が動かなくても、全部の場面とリンクが見える
+  const ctx = await browser.newContext({ viewport: { width: 1200, height: 800 }, javaScriptEnabled: false }), p = await ctx.newPage(); await p.goto(URL_);
+  for (const id of IDS) { assert.ok(await p.isVisible(`#${id} .label`), id); assert.ok(await p.isVisible(`#${id} .about`), id); }
+  await ctx.close();
+})());
+jobs.push((async () => { const p = await open({ viewport: { width: 1200, height: 800 }, reducedMotion: "reduce" });
+  assert.equal(await p.evaluate(() => document.documentElement.classList.contains("story")), false);
+  assert.ok(await p.isVisible(`#${IDS[0]} h2`) && await p.isVisible(`#${IDS.at(-1)} h2`)); 
+  if (out) { await p.screenshot({ path: `${out}/reduced.png`, fullPage: true }); } })());
+await Promise.all(jobs);
+await browser.close();
+assert.deepEqual([...new Set(errors)], []);
+console.log("ok"); process.exit(0);

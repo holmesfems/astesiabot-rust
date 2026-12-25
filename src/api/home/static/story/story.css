@@ -1,0 +1,132 @@
+:root{
+  --night:#070a1c; --ink:#0c1232; --gold:#E3C67B; --gold-dim:#a08a55; --ivory:#F1E9D2; --text:#dfe0e2;
+  --mincho:"Shippori Mincho B1","Hiragino Mincho ProN","Yu Mincho",serif;
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0}
+body{background:var(--night);color:var(--text);font-family:var(--mincho);font-weight:500;font-size:17px;line-height:1.8}
+a,button{color:inherit;font:inherit}
+:focus-visible{outline:2px solid var(--gold);outline-offset:5px}
+
+/* ---- 文字 ---- */
+.words h2{margin:0;color:var(--ivory);font-weight:500;line-height:1.1;letter-spacing:.2em;margin-right:-.2em;
+  font-size:calc(clamp(34px,4.7vw,92px)*min(1,4/var(--n)));white-space:nowrap}
+.words .tool{margin:12px 0 0;word-break:keep-all;color:var(--gold);font-size:17px;letter-spacing:.06em}
+.words .omen{margin:20px 0 0;color:var(--text);font-size:clamp(17px,1.4vw,21px);line-height:1.9;word-break:keep-all;overflow-wrap:anywhere}
+/* 星図の隅にある題の札: 角を内側にえぐった二重線 */
+.label{display:inline-block;margin-top:26px;padding:4px 18px;text-decoration:none;color:var(--ivory);letter-spacing:.12em;font-size:16px;
+  background:linear-gradient(var(--ink),var(--ink)) center/calc(100% - 16px) calc(100% - 16px) no-repeat;
+  border:12px solid transparent;
+  border-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='48' height='48' fill='none' stroke='%23E3C67B'%3E%3Cpath d='M9 .7H39A8.3 8.3 0 0 0 47.3 9V39A8.3 8.3 0 0 0 39 47.3H9A8.3 8.3 0 0 0 .7 39V9A8.3 8.3 0 0 0 9 .7Z' fill='%230c1232' stroke-width='1.3'/%3E%3Cpath d='M12.500 4.500H35.500A9 9 0 0 0 43.500 12.500V35.500A9 9 0 0 0 35.500 43.500H12.500A9 9 0 0 0 4.500 35.500V12.500A9 9 0 0 0 12.500 4.500Z' stroke-width='.6'/%3E%3C/svg%3E") 14 fill / 14px;
+  transition:color .18s,filter .18s}
+button.label{cursor:pointer}
+.label:hover{color:#fff;filter:brightness(1.25)}
+
+.sub{display:block;word-break:keep-all;width:fit-content;margin-top:12px;color:var(--gold);font-size:14px;line-height:1.6;text-underline-offset:4px;text-decoration-color:rgba(227,198,123,.45)}
+
+/* ---- 既定: ふつうの縦の一覧（JS なし・動きを減らす設定） ---- */
+#sky,#dial,#pointer,#figures,#toc-open{display:none}
+main{max-width:1040px;margin:0 auto;padding:24px}
+.scene{display:grid;grid-template-columns:1fr 1.2fr;align-items:center;gap:32px;padding:48px 0;border-bottom:1px solid rgba(227,198,123,.25)}
+.scene .words{order:-1}
+.plate{position:relative}
+.plate img{display:block;width:100%;height:auto}
+.plate svg{position:absolute;inset:0;width:100%;height:100%}
+#toc{max-width:1040px;margin:0 auto;padding:28px 24px 0;display:flex;flex-wrap:wrap;gap:4px 28px}
+#toc a{color:var(--gold);text-decoration:none;padding:8px 0}
+header{max-width:1040px;margin:0 auto;padding:36px 24px 0}
+header h1{margin:0;color:var(--ivory);font-weight:500;font-size:clamp(28px,6vw,42px);letter-spacing:.12em;line-height:1.3}
+header p{margin:6px 0 0}
+.words .about{margin:12px 0 0;font-size:15px}
+.words h2:focus{outline:none}
+.waiting:not(.story) :is(header,main,#toc){visibility:hidden}
+/* 題は場面の中に無いので、読み上げと検索のために残して見た目だけ隠す */
+.story header{position:absolute;width:1px;height:1px;padding:0;overflow:hidden;clip-path:inset(50%)}
+.story .words .about{display:none}
+
+/* ---- 物語: 画面は固定で、スクロール量だけ使う ---- */
+.story #sky,.story #dial,.story #pointer,.story #figures{display:block;position:fixed;pointer-events:none}
+.story #sky{will-change:rotate}
+.story #dial{border-radius:50%;background:radial-gradient(#0f1638 40%,#0a0f2a)}
+.story #dial svg{display:block;width:100%;height:100%;will-change:rotate}
+.story .slot{stroke-width:1.3;opacity:.6;transition:opacity .3s}
+.story .slot.on{opacity:1;stroke:#FFF0C4;stroke-width:1.6}
+.story .slot.blank path{fill:var(--gold);stroke:none;opacity:.6}
+/* 絵が文字に少しかぶるので、文字のまわりだけ線を沈める */
+.story .words{z-index:1;text-shadow:0 0 3px #0a0f2a,0 0 6px #0a0f2a,0 0 10px #0a0f2a,0 0 14px #0a0f2a}
+.story #pointer{width:15px;height:18px;background:var(--gold);clip-path:polygon(100% 0,0 50%,100% 100%)}
+.story #figures{left:0;top:0}
+.story main{max-width:none;margin:0;padding:0}
+/* 場面を自分のスクロール位置に置く。#id で開いたときのブラウザの位置合わせがそのまま使える */
+.story .scene{display:block;position:absolute;left:0;top:calc(var(--i)*100vh);top:calc(var(--i)*100lvh);padding:0;border:0;visibility:hidden}
+.story .scene.on{visibility:visible}
+.story .plate,.story .words{position:fixed}
+.story.gl .plate{display:none}
+.story:has(#toc-dialog[open]),.story:has(#credits:popover-open){overflow:hidden}
+.story .beat{height:100vh;height:100lvh}
+.story #toc{position:fixed;left:0;top:0;margin:0;padding:0;max-width:none;display:block}
+.story #toc a{position:absolute;white-space:nowrap;font-size:15px;line-height:1;padding:7px 6px 7px 4px;color:var(--gold-dim);letter-spacing:.03em;
+  transition:color .3s;left:0;top:0}
+.story #toc a:hover,.story #toc a[aria-current]{color:var(--ivory)}
+
+@media (max-width:899px) and (max-aspect-ratio:13/10){
+  .scene{grid-template-columns:1fr;gap:8px}
+  .scene .words{order:0}
+  .story #toc{display:none}
+  .story #toc-open{display:block;position:fixed;left:50%;translate:-50% 0;bottom:max(14px,env(safe-area-inset-bottom));z-index:2;
+    min-width:112px;padding:9px 20px;background:var(--ink);color:var(--ivory);border:1px solid var(--gold);letter-spacing:.2em;text-indent:.2em;cursor:pointer}
+  .story #pointer{width:18px;height:14px;clip-path:polygon(0 0,100% 0,50% 100%)}
+  .story .words{text-align:center}
+  .words h2{font-size:calc(clamp(38px,12vw,56px)*min(1,4.6/var(--n)))}
+  .sub{margin:8px auto 0}
+  .words .tool{margin-top:8px;font-size:15px}
+  .words .omen{margin-top:10px;font-size:16px;line-height:1.7}
+  .label{margin-top:12px;font-size:15px}
+}
+@media (max-height:600px){
+  .words .tool{margin-top:6px;font-size:14px}
+  .words .omen{margin-top:6px;font-size:14.5px;line-height:1.65}
+  .label{margin-top:8px;padding:0 12px;font-size:14px}
+  .story #toc-open{bottom:8px;padding:5px 16px;min-width:96px;font-size:15px;min-height:44px}
+}
+#toc-dialog{color:var(--text);background:var(--ink);border:1px solid var(--gold);padding:20px 14px;width:min(420px,94vw);text-align:center}
+#toc-dialog::backdrop{background:rgba(4,6,18,.72)}
+#toc-dialog h2{margin:0;font-size:16px;font-weight:500;color:var(--gold);letter-spacing:.1em}
+#toc-dialog ul{list-style:none;margin:14px 0;padding:0;display:grid;grid-template-columns:1fr 1fr;gap:2px 10px}
+#toc-dialog li a{display:block;padding:10px 0;text-decoration:none;color:var(--ivory);font-size:19px;letter-spacing:.1em;line-height:1.4}
+#toc-dialog li a small{display:block;font-size:11.5px;letter-spacing:0;color:var(--gold)}
+#toc-dialog li a span{display:block;font-size:11.5px;letter-spacing:0;line-height:1.5;color:var(--text)}
+#toc-dialog li a[aria-current]{background:rgba(227,198,123,.1)}
+#toc-dialog button{min-height:44px;padding:0 20px;background:none;border:0;color:var(--text);cursor:pointer}
+#toc-dialog form{position:sticky;bottom:-20px;margin:0 -14px -20px;padding:4px 0 8px;background:var(--ink);border-top:1px solid rgba(143,122,72,.35)}
+#credits{color:var(--text);background:var(--ink);border:1px solid var(--gold);padding:22px 24px 10px;width:min(560px,94vw);max-height:92vh;overflow:auto;font-size:15px;line-height:1.7}
+#credits::backdrop{background:rgba(4,6,18,.72)}
+#credits h2{margin:0;font-size:18px;font-weight:500;color:var(--ivory);letter-spacing:.1em}
+#credits p{margin:10px 0 0}
+#credits dl{margin:14px 0 0}
+#credits dt{margin-top:10px;color:var(--gold);font-size:14px}
+#credits dd{margin:0;overflow-wrap:anywhere}
+#credits a{text-underline-offset:4px;text-decoration-color:rgba(227,198,123,.6)}
+#credits>button{display:block;margin:8px auto 0;min-height:44px;padding:0 20px;background:none;border:0;color:var(--text);cursor:pointer}
+
+/* ---- オープニング（home_opening.html と /static/opening.js） ----
+   再生中（html.opening）は、隠した環と空をエンブレムの位置に置いておく。終わると opening.js が
+   html.opening-done を付けるので、エンブレムが消えながら環が現れ、本来の位置へ滑る。
+   長さは opening.js の T.HANDOFF（750ms）に収める。飛ばしたときはクラスが外れるだけで、その場で本来の姿になる */
+#opening{display:none}
+.opening #opening{display:flex;align-items:center;justify-content:center;position:fixed;inset:0;z-index:100;cursor:pointer;transition:opacity .35s}
+.opening #opening:not(.playing){visibility:hidden}
+.opening-stage{width:min(80vw,70vh,480px);aspect-ratio:1}
+#emblem{display:block;width:100%;height:100%;overflow:visible;transform-origin:50% 50%}
+.opening{scrollbar-gutter:stable}
+.opening body{overflow:hidden}
+.opening :is(main,#toc,#toc-open,#pointer,#figures,#dial){opacity:0;pointer-events:none}
+.opening:not(.opening-done) #dial{translate:var(--open-tx,0) var(--open-ty,0);scale:var(--open-s,1)}
+.opening:not(.opening-done) #sky{translate:var(--open-tx,0) var(--open-ty,0)}
+.opening-done #opening{opacity:0;pointer-events:none}
+.opening-done :is(main,#toc,#toc-open,#pointer,#figures,#dial){opacity:1}
+.opening-done #dial{transition:translate .7s ease-in-out,scale .7s ease-in-out,opacity .35s}
+.opening-done #sky{transition:translate .7s ease-in-out}
+.opening-done #figures{transition:opacity .4s .3s}
+/* 環がまだ動いているうちに出すと重なって読めない */
+.opening-done :is(#toc,#toc-open,#pointer){transition:opacity .2s .53s}

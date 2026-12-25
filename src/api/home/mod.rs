@@ -18,6 +18,8 @@ use axum::routing::get;
 use axum::Router;
 use tower_http::services::ServeDir;
 
+mod story;
+
 const STATIC_DIR: &str = "src/api/home/static";
 
 #[derive(Template)]
@@ -46,6 +48,7 @@ where
     Router::new()
         .route("/", get(index))
         .nest_service("/static", ServeDir::new(STATIC_DIR))
+        .merge(story::router())
 }
 
 #[cfg(test)]

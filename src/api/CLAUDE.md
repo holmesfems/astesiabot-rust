@@ -112,6 +112,11 @@
   オープニング（`opening.js`）の再生中は、ダイヤルと北極をエンブレム（`.opening-stage`）に重ねて置く（`--open-tx/ty/s` の FLIP）。
   自然に終わると `html.opening-done` で CSS がダイヤルと空を本来の位置へ滑らせ、スキップ（クリック・キー）はクラスを外すだけでその場で最終状態になる。
   両 JS は `window` の `home-opening-end` イベントで緩く連携する。
+- **home の星図の物語（`/HomeStory`）は確認用ページ**（トップの差し替え候補。noindex・sitemap なし）。文章とリンクは
+  `home/story.rs` の `SCENES` だけに書き、場面・目次・一覧・Web フォントの文字はそこから作る（JS なしでも全部読める）。
+  挿絵の星の座標は `static/story/scenes.js`（同じ並び）。JS・CSS・挿絵は中身から作った版つきの URL
+  （`/home-story/<版>/`）で配るので、`?v=N` は要らない。挿絵は生成物: `assets/home_figures/src/` の線画から
+  `make_figures.py` で作る（手で編集しない）。動きの計算 `motion.js` は DOM に触らない（verify.mjs が確かめる）。
 - **ef_recipe_calculator は計算をブラウザでする**（サーバーは計算しない。認証なしの公開ページで重い計算をサーバーに任せない）。計算層 `static/solver.js`
   （アルゴリズムは `EFRecipeCalculator.md` §4）、表示層 `static/render.js`、エディタ `static/app.js`。
   ページは `app.js?v=N` で読む（旧版のキャッシュ対策。app.js の作りを変えたら N を上げる）。
