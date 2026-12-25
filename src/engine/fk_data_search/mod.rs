@@ -13,7 +13,7 @@ use std::sync::Arc;
 use tokio::sync::{Mutex, RwLock};
 
 /// FK情報スプレッドシートの鮮度管理（TTLチェック付き）。
-/// `OuterSourceRegistry::refresh_all`（日次バッチ）とは別軸で、読み取り駆動で1時間毎に
+/// `ExternalSourceRegistry::refresh_all`（日次バッチ）とは別軸で、読み取り駆動で1時間毎に
 /// 再fetchする。
 pub struct FkDataSearchEngine {
     last_checked: Arc<RwLock<DateTime<Utc>>>,
