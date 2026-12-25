@@ -1,5 +1,5 @@
 import { SCENES, ART } from "./scenes.js";
-import { Journey, ScrollIntent, Swipe, smooth } from "./motion.js";
+import { Journey, mod, nearest, ScrollIntent, smooth, Swipe } from "./motion.js";
 import { Morph } from "./morph.js";
 import { drawSky, ringSvg, constellationSvg } from "./chart.js";
 
@@ -24,14 +24,16 @@ function startStory() {
   const ring = dial.firstElementChild;
   const slots = [...ring.querySelectorAll(".slot")], tocLinks = [...toc.children];
   const beats = $("#beats"), dialog = $("#toc-dialog"), list = dialog.querySelector("ul");
-  beats.innerHTML = '<div class="beat"></div>'.repeat(SCENES.length);
+  const N = SCENES.length, sceneOf = (i) => mod(i, N);
+  // 両端に1つずつ余分に置く。最後の次（最初）と最初の前（最後）へもスクロールで行け、止まったら本来の位置へ移す
+  beats.innerHTML = '<div class="beat"></div>'.repeat(N + 2);
   const listLinks = [...list.querySelectorAll("a")];
 
-  sections.forEach((s, i) => { s.style.setProperty("--i", i); });
+  sections.forEach((s, i) => { s.style.setProperty("--i", i + 1); });
 
   const fromHash = () => SCENES.findIndex((s) => `#${s.id}` === location.hash);
   const first = Math.max(0, fromHash());
-  const trip = new Journey(first), intent = new ScrollIntent(SCENES.length, first);
+  const trip = new Journey(first), intent = new ScrollIntent(N + 2, first + 1);
   let stars = null, zodiac = null, G = null, morph = null, last = 0, frame = 0, shown = -1;
   // オープニングのあと、最初の星座が星くずから組み上がる度合い（1 で完成）
   let birth = root.classList.contains("opening") ? 0 : 1;
@@ -90,29 +92,33 @@ function startStory() {
   }
 
   function render() {
-    const pos = trip.pos, f = trip.f;
+    const pos = trip.pos, f = trip.f, lo = sceneOf(trip.lo), hi = sceneOf(trip.hi);
     // 反時計回り: 次の場面の印は、横では下から、縦では右から目印に来る
     const rot = `${(G.wide ? 90 : 0) - 30 * pos}deg`;
     ring.style.rotate = rot; sky.style.rotate = rot;
     sections.forEach((s, i) => {
-      const o = !trip.moving ? Number(i === trip.lo) : i === trip.lo ? 1 - smooth(.02, .3, f) : i === trip.hi ? smooth(.68, .98, f) : 0;
+      const o = !trip.moving ? Number(i === lo) : i === lo ? 1 - smooth(.02, .3, f) : i === hi ? smooth(.68, .98, f) : 0;
       s.classList.toggle("on", o > 0);
       words[i].style.opacity = o * smooth(.6, .95, birth); if (!morph) { plates[i].style.opacity = o; }
     });
     tocLinks.forEach((a, i) => {
       // 角度で等分すると端の名前どうしが重なるので、縦の間隔をそろえて環の縁に沿わせる
-      const d = G.r + 24, y = (i - pos) * Math.max(24, Math.min(.085 * d, (G.vh / 2 - 14) / (SCENES.length - 1)));
+      // 名前も輪にして、今の場面の上に5つ、下に6つ並べる。回る途中で反対の端へ移る名前は、その間だけ消す
+      const at = mod(i - pos + 5.5, N) - 5.5;
+      const d = G.r + 24, y = at * Math.max(24, Math.min(.085 * d, (G.vh / 2 - 14) / 6));
+      a.style.opacity = Math.min(1, 2 * Math.min(at + 5.5, 6.5 - at));
       a.style.transform = `translate(${G.cx + Math.sqrt(Math.max(0, d * d - y * y))}px,${G.cy + y}px) translateY(-50%)`;
     });
     if (shown !== trip.target) {
       shown = trip.target;
-      slots.forEach((g, i) => { g.classList.toggle("on", i === shown); });
+      const now = sceneOf(shown);
+      slots.forEach((g, i) => { g.classList.toggle("on", i === now); });
       for (const links of [tocLinks, listLinks]) {
-        links.forEach((a, i) => { if (i === shown) { a.setAttribute("aria-current", "true"); } else { a.removeAttribute("aria-current"); } });
+        links.forEach((a, i) => { if (i === now) { a.setAttribute("aria-current", "true"); } else { a.removeAttribute("aria-current"); } });
       }
     }
-    morph?.draw(trip.lo, trip.hi, trip.moving ? f : birth < 1 ? birth : 0);
-    if (landing === trip.lo && !trip.moving) { landing = -1; sections[trip.lo].querySelector("h2").focus({ preventScroll: true }); }
+    morph?.draw(lo, hi, trip.moving ? f : birth < 1 ? birth : 0);
+    if (landing === lo && !trip.moving) { landing = -1; sections[lo].querySelector("h2").focus({ preventScroll: true }); }
   }
 
   function tick(now) {
@@ -124,7 +130,7 @@ function startStory() {
   // 挿絵は近い場面だけ持つ。1枚の GPU メモリが約 5MB あるため
   const loading = new Map();
   function load(i) {
-    if (!morph || !SCENES[i]) { return Promise.resolve(); }
+    if (!morph) { return Promise.resolve(); }
     if (!loading.has(i)) {
       const img = new Image(); img.src = new URL(`figures/${SCENES[i].id}.webp`, import.meta.url);
       loading.set(i, img.decode().then(() => { morph?.add(i, img); if (G) { render(); } }, () => { loading.delete(i); }));
@@ -133,31 +139,36 @@ function startStory() {
   }
   function arrange(i) {
     if (!morph) { return; }
-    for (const k of [i, i + 1, i - 1]) { load(k); }
-    const keep = new Set([i - 2, i - 1, i, i + 1, i + 2, trip.lo, trip.hi]);
+    for (const k of [i, i + 1, i - 1]) { load(sceneOf(k)); }
+    const keep = new Set([i - 2, i - 1, i, i + 1, i + 2, trip.lo, trip.hi].map(sceneOf));
     for (const k of loading.keys()) { if (!keep.has(k)) { loading.delete(k); morph.drop(k); } }
   }
 
   let wanted = first;
   async function travel(i) {
     if (i === wanted) { return; }
+    // キーを押しっぱなしにすると環が追いつく前に1周以上先を頼まれるので、回り残しを1周未満にする
+    const from = trip.goal ? trip.hi : trip.lo;
+    i = from + (i - from) % N;
     wanted = i;
     // 遠い場面へ飛ぶときは挿絵を待ってから動き出す。遅い回線では待たずに星だけで進む
-    await Promise.race([load(i), new Promise((ok) => setTimeout(ok, 600))]);
+    await Promise.race([load(sceneOf(i)), new Promise((ok) => setTimeout(ok, 600))]);
     if (i !== wanted || i === trip.target) { return; }
-    birth = 1; trip.go(i); arrange(i); history.replaceState(null, "", `#${SCENES[i].id}`);
+    birth = 1; trip.go(i); arrange(i); history.replaceState(null, "", `#${SCENES[sceneOf(i)].id}`);
     if (!frame && trip.moving) { last = 0; frame = requestAnimationFrame(tick); }
   }
 
   // スクロール: 画面は固定なので、止まったあとに位置を合わせ直しても見た目は動かない
   const beat = () => beats.firstElementChild.offsetHeight;
   let idle = 0;
-  function align() { intent.settle(wanted); scrollTo({ top: wanted * beat(), behavior: "instant" }); }
-  const goto = (i) => { travel(Math.min(SCENES.length - 1, Math.max(0, i))); align(); };
-  const settle = () => { if (Math.abs(scrollY - wanted * beat()) > 1) { align(); } };
+  const home = () => sceneOf(wanted) + 1;
+  function align() { intent.settle(home()); scrollTo({ top: home() * beat(), behavior: "instant" }); }
+  const goto = (i) => { travel(i); align(); };
+  const visit = (i) => goto(nearest(wanted, i, N));
+  const settle = () => { if (Math.abs(scrollY - home() * beat()) > 1) { align(); } };
   addEventListener("scroll", () => {
     if (root.classList.contains("opening")) { return; }
-    if (Math.abs(scrollY - intent.anchor * beat()) > 1) { travel(intent.read(scrollY / beat(), Math.min(48 / beat(), .08))); }
+    if (Math.abs(scrollY - intent.anchor * beat()) > 1) { const was = intent.at; travel(wanted + intent.read(scrollY / beat(), Math.min(48 / beat(), .08)) - was); }
     // 動いている途中で合わせるとスクロールと取り合いになるので、止まるまで待つ
     clearTimeout(idle); idle = setTimeout(settle, 180);
   }, { passive: true });
@@ -172,8 +183,6 @@ function startStory() {
   addEventListener("touchmove", (e) => {
     if (!mine) { return; }
     const { clientX: x, clientY: y } = e.touches[0];
-    // 先頭で下へ引くのは「引っぱって更新」に残す
-    if (wanted === 0 && swipe.from !== null && y - swipe.from.y > Math.abs(x - swipe.from.x)) { mine = false; swipe.cancel(); return; }
     if (e.cancelable) { e.preventDefault(); }
     const way = swipe.move(x, y);
     if (way) { goto(wanted + way); }
@@ -183,19 +192,25 @@ function startStory() {
     if (root.classList.contains("opening")) { return; }
     if (dialog.open || $("#credits").matches(":popover-open") || e.ctrlKey || e.altKey || e.metaKey) { return; }
     if (e.key === " " && e.target.closest("a,button")) { return; }
-    const to = { ArrowDown: wanted + 1, PageDown: wanted + 1, " ": wanted + (e.shiftKey ? -1 : 1), ArrowUp: wanted - 1, PageUp: wanted - 1, Home: 0, End: SCENES.length - 1 }[e.key];
+    const to = { ArrowDown: wanted + 1, PageDown: wanted + 1, " ": wanted + (e.shiftKey ? -1 : 1), ArrowUp: wanted - 1, PageUp: wanted - 1, Home: nearest(wanted, 0, N), End: nearest(wanted, N - 1, N) }[e.key];
     if (to !== undefined) { e.preventDefault(); goto(to); }
   }, true);
 
   // 目次
   for (const links of [tocLinks, listLinks]) {
     links.forEach((a, i) => {
-      a.addEventListener("click", (e) => { e.preventDefault(); if (dialog.open) { dialog.close(); } landing = i; goto(i); render(); });
+      a.addEventListener("click", (e) => { e.preventDefault(); if (dialog.open) { dialog.close(); } landing = i; visit(i); render(); });
     });
   }
+  // 環の印。キーボードと読み上げでは同じことが目次と一覧でできるので、マウスと指だけの近道にする
+  slots.forEach((g, i) => {
+    const name = document.createElementNS("http://www.w3.org/2000/svg", "title");
+    name.textContent = tocLinks[i].textContent; g.prepend(name);
+    g.addEventListener("click", () => { if (!root.classList.contains("opening")) { visit(i); } });
+  });
   $("#toc-open").addEventListener("click", () => dialog.showModal());
   if (!("closedBy" in HTMLDialogElement.prototype)) { dialog.addEventListener("click", (e) => { if (e.target === dialog) { dialog.close(); } }); }
-  addEventListener("hashchange", () => { const i = fromHash(); if (i >= 0) { goto(i); } });
+  addEventListener("hashchange", () => { const i = fromHash(); if (i >= 0) { visit(i); } });
   history.scrollRestoration = "manual";
 
   async function startMorph() {

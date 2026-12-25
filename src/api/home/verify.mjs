@@ -1,7 +1,7 @@
 // 星図の物語（/HomeStory）の、DOM に触らない計算と挿絵のデータを確かめる。
 // & "C:\Program Files\nodejs\node.exe" src/api/home/verify.mjs
 import assert from "node:assert/strict";
-import { DURATION, Journey, ScrollIntent, Swipe } from "./static/story/motion.js";
+import { DURATION, Journey, mod, nearest, ScrollIntent, Swipe } from "./static/story/motion.js";
 import { SCENES } from "./static/story/scenes.js";
 
 const run = (j, sec) => { const seen = []; for (let t = 0; t < sec - 1e-9; t += 1 / 60) { j.step(1 / 60); seen.push(j.pos); } return seen; };
@@ -23,6 +23,11 @@ const maxJump = (a) => Math.max(...a.slice(1).map((x, i) => Math.abs(x - a[i])))
 }
 { const s = new ScrollIntent(12); assert.equal(s.read(.03, .06), 0); assert.equal(s.read(.08, .06), 1); assert.equal(s.read(.3, .06), 1);
   assert.equal(s.read(.2, .06), 1); assert.equal(s.read(.0, .06), 0); }
+{ // 輪: 近いほうへ回る。真向かいは次の向きへ。何周していても同じ
+  assert.equal(nearest(11, 0, 12), 12); assert.equal(nearest(0, 11, 12), -1); assert.equal(nearest(3, 3, 12), 3); assert.equal(nearest(0, 6, 12), 6);
+  for (const from of [-25, -1, 0, 7, 30]) { for (let i = 0; i < 12; i++) { const to = nearest(from, i, 12); assert.equal(mod(to, 12), i); assert.ok(Math.abs(to - from) <= 6); } }
+  const j = new Journey(11); j.go(12); const a = run(j, 1); assert.equal(j.pos, 12); assert.ok(a.every((x) => x >= 11 && x <= 12));
+}
 { const s = new ScrollIntent(2, 1); assert.equal(s.read(1.4, .06), 1); assert.equal(s.read(1.2, .06), 0); }
 { const s = new ScrollIntent(12); assert.equal(s.read(7.2, .06), 7); s.settle(7); assert.equal(s.read(6.9, .06), 6); }
 { // どれだけ長く払っても1回の指で1場面。指を置き直せば次へ行ける

@@ -35,7 +35,7 @@ async function open(opts, hash = "") {
 const now = (p) => p.evaluate(() => ({ on: [...document.querySelectorAll(".scene.on")].map((s) => s.id), rot: parseFloat(document.querySelector("#dial svg").style.rotate), hash: location.hash }));
 // 並列で重いと切り替えが遅れるので、環が止まるまで（最大6秒）待ってから比べる
 const still = async (p) => { let s = await now(p); for (let k = 0; k < 30; k++) { await p.waitForTimeout(200); const n = await now(p); if (n.rot === s.rot && n.on.length === 1) { return n; } s = n; } return s; };
-const at = async (p, id, base) => { const s = await still(p); assert.deepEqual(s.on, [id]); assert.equal(s.rot, base - 30 * IDS.indexOf(id)); };
+const at = async (p, id, base) => { const s = await still(p); assert.deepEqual(s.on, [id]); assert.equal((((s.rot - base + 30 * IDS.indexOf(id)) % 360) + 360) % 360, 0); };   // 何周していても、印は目印の所
 const next = IDS[IDS.indexOf("bearer") + 1];
 const tocHits = (p, id) => p.evaluate(([i, stars]) => {
   // WebGL で描いている間 .plate は隠れていて大きさが取れないので、指定値を読む
@@ -44,7 +44,7 @@ const tocHits = (p, id) => p.evaluate(([i, stars]) => {
   const star = (b) => stars.some(([x, y]) => { const X = art.left + x * k, Y = art.top + y * k; return X > b.left - near && X < b.right + near && Y > b.top - near && Y < b.bottom + near; });
   const w = document.querySelector(`#${i} .words`).getBoundingClientRect();
   const all = [...document.querySelectorAll("#toc a")], ink = (a) => { const b = a.getBoundingClientRect(); return { l: b.left + 4, r: b.right - 6, t: b.top + 7, b: b.bottom - 7 }; };
-  const pile = all.filter((a, n) => { if (!n || !a.offsetWidth) { return false; } const p = ink(all[n - 1]), q = ink(a); return p.r > q.l && p.l < q.r && p.b > q.t; });
+  const pile = all.filter((a, n) => a.offsetWidth && all.slice(0, n).some((o) => { const p = ink(o), q = ink(a); return p.r > q.l && p.l < q.r && p.b > q.t && p.t < q.b; }));
   return [...pile, ...all].filter((a) => pile.includes(a) || hit(a)).map((a) => a.textContent);
   function hit(a) { const b = a.getBoundingClientRect(); return b.width && (star(b) || (b.right > w.left && b.left < w.right && b.bottom > w.top && b.top < w.bottom)); }
 }, [id, SCENES[IDS.indexOf(id)].stars]);
@@ -87,7 +87,18 @@ for (const [name, opts, base] of [["pc", { viewport: { width: 1440, height: 810 
     await p.mouse.wheel(0, 120); await p.waitForTimeout(1400); await at(p, next, base);   // 途中で引き返す
     await p.keyboard.press("ArrowUp"); await p.waitForTimeout(1200); await at(p, "bearer", base);
     await p.keyboard.press("End"); await p.waitForTimeout(1600); await at(p, IDS.at(-1), base);
-    await p.mouse.wheel(0, 100); await p.waitForTimeout(1200); await at(p, IDS.at(-1), base);   // 端で止まる
+    // 最後の次は最初、最初の前は最後。環は逆戻りせず30°だけ回る
+    const spin = async (go, id, by) => { const a = (await still(p)).rot; await go(); await p.waitForTimeout(1200); await at(p, id, base); assert.equal((await now(p)).rot - a, by); };
+    await spin(() => p.mouse.wheel(0, 100), IDS[0], -30); await spin(() => p.mouse.wheel(0, 100), IDS[1], -30);
+    await spin(() => p.keyboard.press("ArrowUp"), IDS[0], 30); await spin(() => p.mouse.wheel(0, -100), IDS.at(-1), 30);
+    await spin(() => p.keyboard.press("ArrowDown"), IDS[0], -30); await spin(() => p.click(`#toc a[href="#${IDS.at(-1)}"]`), IDS.at(-1), 30);
+    // 環の印を押すとその場面へ
+    const slot = async (i) => { const b = await p.locator("#dial .slot .up").nth(i).boundingBox(); await p.mouse.click(b.x + b.width / 2, b.y + b.height / 2); };
+    await spin(() => slot(1), IDS[1], -60); await spin(() => slot(IDS.length - 1), IDS.at(-1), 60);
+    assert.equal(await p.locator("#dial .slot title").nth(3).textContent(), await p.locator("#toc a").nth(3).textContent());
+    await p.keyboard.down("ArrowDown"); for (let k = 0; k < 29; k++) { await p.keyboard.down("ArrowDown"); } await p.keyboard.up("ArrowDown");   // 押しっぱなしで2周以上
+    await p.waitForTimeout(1500); await still(p); assert.equal((await now(p)).on.length, 1);
+    await p.keyboard.press("End"); await p.waitForTimeout(1600); await at(p, IDS.at(-1), base);
     await p.click("#scribe .label"); await p.waitForTimeout(200); await shot(p, "pc_credits"); assert.ok(await p.isVisible("#credits"));
     await p.keyboard.press("ArrowUp"); await p.mouse.wheel(0, -100); await p.waitForTimeout(1200); await at(p, IDS.at(-1), base);   // 開いている間は動かない
     await p.keyboard.press("Escape"); assert.equal(await p.isVisible("#credits"), false);
@@ -108,7 +119,7 @@ for (const [name, opts, base] of [["pc", { viewport: { width: 1440, height: 810 
     await flick(700, 60); await at(p, IDS[1], base); await flick(700, 60); await at(p, IDS[2], base); await flick(60, 700); await at(p, IDS[1], base);
     await flick(700, 60); await flick(700, 60); await flick(700, 60); await at(p, IDS[4], base);   // 続けて払ったぶんだけ進む
     assert.equal(await p.evaluate(() => free), 0);
-    // 左へ払うと次、右へ払うと前（上下に少しずれても）。環も指と同じ向きに動く。端の場面では止まる
+    // 左へ払うと次、右へ払うと前（上下に少しずれても）。環も指と同じ向きに動く。最後と最初もつながる
     const side = async (dx, dy = 0) => { const t = (type, k) => cdp.send("Input.dispatchTouchEvent", { type, touchPoints: k === null ? [] : [{ x: 195 + dx * (k - .5), y: 500 + dy * k }] }); await t("touchStart", 0); for (let k = 1; k <= 3; k++) { await t("touchMove", k / 3); } await t("touchEnd", null); };
     const jump = async (i) => { await p.evaluate((h) => { location.hash = h; }, IDS[i]); await at(p, IDS[i], base); };
     const mark = (i) => p.evaluate((n) => { const r = document.querySelectorAll("#dial .slot")[n].getBoundingClientRect(); return r.left + r.width / 2; }, i);
@@ -116,8 +127,9 @@ for (const [name, opts, base] of [["pc", { viewport: { width: 1440, height: 810 
       const x = await mark(4); await side(-260, dy); await at(p, IDS[5], base); assert.ok(await mark(4) < x);
       const y = await mark(5); await side(260, dy); await at(p, IDS[4], base); assert.ok(await mark(5) > y);
     }
-    await jump(0); await side(260); await at(p, IDS[0], base); await side(-260); await at(p, IDS[1], base);
-    await jump(IDS.length - 1); await side(-260); await at(p, IDS.at(-1), base); await side(260); await at(p, IDS.at(-2), base);
+    await jump(0); await side(260); await at(p, IDS.at(-1), base); await side(-260); await at(p, IDS[0], base); await flick(60, 700); await at(p, IDS.at(-1), base);
+    await side(-260); await side(-260); await at(p, IDS[1], base);
+    await p.locator("#dial .slot .up").nth(2).tap(); await at(p, IDS[2], base);   // 環の印
     await jump(4); assert.equal(await p.evaluate(() => free), 0);
     await p.click("#toc-open"); await flick(500, 300); assert.ok(await p.evaluate(() => free) > 0); await p.click("#toc-dialog form button"); await at(p, IDS[4], base);   // 一覧の中は普通にスクロールできる
     await p.evaluate(() => { location.hash = "scribe"; }); await p.waitForTimeout(1900); await p.click("#scribe .label"); await p.waitForTimeout(200); await shot(p, "sp_credits");
