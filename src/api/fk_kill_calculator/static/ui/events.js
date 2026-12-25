@@ -26,11 +26,13 @@ import {
 import {
   blankRow,
   catalog,
+  enemyOpen,
   expandedIdx,
   inspireDescOpenIds,
   setBuffLevels,
+  setBuffPanelOpen,
+  setEnemyOpen,
   setExpandedIdx,
-  setGlobalBuffsOpen,
   setSourceCfg,
   shareUrlForState,
   sourceCfg,
@@ -257,7 +259,6 @@ function toggleGlobalBuff(buffId) {
     }
   }
   state.globalBuffIds = Array.from(set);
-  setGlobalBuffsOpen(true); // チップを操作した=開いて見ている最中なので、再描画後も開いたままにする
   render();
 }
 
@@ -273,9 +274,6 @@ function onGlobalBuffLevelChange(el) {
   } else {
     setBuffLevels(buffId, { [field]: Number(el.value) });
   }
-  // 全体バフの欄の中で操作した=開いて見ている最中なので、再描画後も開いたままにする。
-  // 「個別バフの育成設定」の欄から操作した場合は全体バフの開閉に触らない。
-  if (el.closest("#global-buffs-details")) setGlobalBuffsOpen(true);
   render();
 }
 
@@ -286,7 +284,6 @@ function toggleInspireSource(sourceId) {
   if (!source) return;
   const cfg = sourceCfg(source);
   setSourceCfg(sourceId, { on: !cfg.on });
-  setGlobalBuffsOpen(true); // チップを操作した=開いて見ている最中なので、再描画後も開いたままにする
   render();
 }
 
@@ -366,33 +363,37 @@ function onInspireFieldChange(el) {
   }
 }
 
+// 札の下の欄を切り替える。欄は常に札のすぐ下から見せるので、ページの先頭へ戻す。
+// 敵のHPが入っていれば敵の欄は閉じる(開いたままだと、選んだ欄が画面の外へ押し出される)。
+function showPanel({ row = expandedIdx, buffs = false }) {
+  setExpandedIdx(row);
+  setBuffPanelOpen(buffs);
+  if (state.enemy.hp > 0) setEnemyOpen(false);
+  render();
+  window.scrollTo(0, 0);
+}
+
 function addRow() {
   state.rows.push(blankRow());
-  setExpandedIdx(state.rows.length - 1);
-  render();
+  showPanel({ row: state.rows.length - 1 });
+  document.querySelector('.row-expanded [data-field="opName"]').focus({ preventScroll: true });
 }
 
 function dupRow(idx) {
   const copy = JSON.parse(JSON.stringify(state.rows[idx]));
   state.rows.splice(idx + 1, 0, copy);
-  render();
+  showPanel({ row: idx + 1 });
 }
 
 function delRow(idx) {
   state.rows.splice(idx, 1);
-  if (expandedIdx === idx) setExpandedIdx(null);
-  else if (expandedIdx != null && expandedIdx > idx) setExpandedIdx(expandedIdx - 1);
-  render();
+  showPanel({ row: state.rows.length ? Math.min(idx, state.rows.length - 1) : null });
 }
 
-function editRow(idx) {
-  setExpandedIdx(idx);
+function toggleEnemy() {
+  setEnemyOpen(!enemyOpen);
   render();
-}
-
-function collapseRow() {
-  setExpandedIdx(null);
-  render();
+  window.scrollTo(0, 0);
 }
 
 async function shareUrl() {
@@ -450,7 +451,7 @@ export function onAppClick(ev) {
       addRow();
       break;
     case "edit-row":
-      editRow(idx);
+      showPanel({ row: idx });
       break;
     case "dup-row":
       dupRow(idx);
@@ -458,8 +459,11 @@ export function onAppClick(ev) {
     case "del-row":
       delRow(idx);
       break;
-    case "collapse-row":
-      collapseRow();
+    case "open-buffs":
+      showPanel({ buffs: true });
+      break;
+    case "toggle-enemy":
+      toggleEnemy();
       break;
     case "reset-field":
       onResetField(idx, btn.dataset.field, btn.dataset.part ? Number(btn.dataset.part) : 0);

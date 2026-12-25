@@ -6,7 +6,7 @@ import {
   maxLevelForElite,
   resolveConditionalValue,
 } from "../engine.js";
-import { renderInspirePotentialSelect } from "./buff_view.js";
+import { renderIndividualBuffLevels, renderInspirePotentialSelect } from "./buff_view.js";
 import { escapeHtml, fmtInt, fmtPct, trimNum } from "./dom.js";
 import {
   eliteOptions,
@@ -74,7 +74,7 @@ function renderSourceIndividualBuffChips(source, cfg, singleConflicts) {
       return `<button type="button" class="chip" data-action="toggle-source-buff" data-source-id="${escapeHtml(source.id)}" data-buff-id="${escapeHtml(b.id)}" aria-pressed="${on}">${warn}${escapeHtml(b.name)} ${pctLabel}</button>`;
     })
     .join("");
-  return `<div class="row-field"><label>個別バフ</label><div class="chip-row">${chips}</div></div>`;
+  return `<div class="row-field"><label>個別バフ</label><div class="chip-row">${chips}</div>${renderIndividualBuffLevels(cfg.buffIds)}</div>`;
 }
 
 // ⓘ内訳の1行: `480 ×(1 + 素質9% + X8% + 個別0% + 条件付き0% + 手入力0%) × 110% = 618`。
