@@ -89,6 +89,12 @@ function partTarget(row, el) {
   return row.extraParts[partIndex - 1];
 }
 
+// 行の値(混合スキルのパーツ1以降も)を、今のスキルLvでのentryのカタログ既定値へ戻す。
+function snapRowToEntry(row, entry) {
+  if (entry) Object.assign(row, resolveEntryValues(entry, row.skillLevel));
+  row.extraParts = makeDefaultExtraParts(entry, row.skillLevel);
+}
+
 function onRowFieldChange(el) {
   const idx = Number(el.dataset.idx);
   const field = el.dataset.field;
@@ -106,16 +112,7 @@ function onRowFieldChange(el) {
     row.entryIdx = newIdx;
     // FK対象を選び直しても、選んでいたスキルLvはそのまま保つ(育成状況はスキル間で
     // 揃っていることが多いため)。Lv数の少ないスキルでは値の解決時にクランプされる。
-    if (entry) {
-      const values = resolveEntryValues(entry, row.skillLevel);
-      row.multiplier = values.multiplier;
-      row.selfPct = values.selfPct;
-      row.hits = values.hits;
-      row.dmgType = values.dmgType;
-      row.dmgMult = values.dmgMult;
-    }
-    // 混合スキル: パーツ1以降も新しいentryのカタログ既定値へ作り直す。
-    row.extraParts = makeDefaultExtraParts(entry, row.skillLevel);
+    snapRowToEntry(row, entry);
     render();
     return;
   }
@@ -125,16 +122,7 @@ function onRowFieldChange(el) {
     const op = findOperator(catalog, row.opId);
     const entry = op ? findEntry(op, row.entryIdx) : null;
     row.skillLevel = Number(el.value);
-    if (entry) {
-      const values = resolveEntryValues(entry, row.skillLevel);
-      row.multiplier = values.multiplier;
-      row.selfPct = values.selfPct;
-      row.hits = values.hits;
-      row.dmgType = values.dmgType;
-      row.dmgMult = values.dmgMult;
-    }
-    // 混合スキル: パーツ1以降もこの時点のカタログ既定値へ再スナップする。
-    row.extraParts = makeDefaultExtraParts(entry, row.skillLevel);
+    snapRowToEntry(row, entry);
     render();
     return;
   }
