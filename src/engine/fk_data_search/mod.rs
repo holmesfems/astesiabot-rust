@@ -38,13 +38,16 @@ impl FkDataSearchEngine {
     /// 最新のスナップショットを返す。前回チェックから1時間以上経っていれば裏で取り直しを始めるが、
     /// 待たずに直前の値で答える。再fetchに失敗した場合は`Source::refresh`の方針どおり直前のメモリを
     /// 保持し続ける。
-    pub async fn snapshot(&self, outer_source: &Arc<ExternalSourceRegistry>) -> Arc<FkSheetData> {
-        let source = outer_source.clone();
+    pub async fn snapshot(
+        &self,
+        external_source: &Arc<ExternalSourceRegistry>,
+    ) -> Arc<FkSheetData> {
+        let source = external_source.clone();
         self.refresh_in_background_if_stale(async move {
             source.fk_data.refresh().await;
         })
         .await;
-        outer_source.fk_data.get().await
+        external_source.fk_data.get().await
     }
 
     /// 古ければ、取り直しが走っていないときだけ `refresh` を裏のタスクで走らせる。ロックは
@@ -70,12 +73,12 @@ impl FkDataSearchEngine {
     }
 
     /// 検索1回分の材料（FKの表は [`Self::snapshot`] と同じく鮮度を確かめてから読む）。
-    pub async fn view(&self, outer_source: &Arc<ExternalSourceRegistry>) -> FkDataView {
+    pub async fn view(&self, external_source: &Arc<ExternalSourceRegistry>) -> FkDataView {
         FkDataView {
-            fk_data: self.snapshot(outer_source).await,
-            operator_data: outer_source.operator_data.get().await,
-            operator_combat: outer_source.operator_combat.get().await,
-            skill_data: outer_source.skill_data.get().await,
+            fk_data: self.snapshot(external_source).await,
+            operator_data: external_source.operator_data.get().await,
+            operator_combat: external_source.operator_combat.get().await,
+            skill_data: external_source.skill_data.get().await,
         }
     }
 }

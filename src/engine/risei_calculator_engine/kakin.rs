@@ -342,8 +342,8 @@ mod tests {
             &std::fs::read_to_string(ZERO_VALUE_ITEMS_PATH).expect("zero_value_items.yamlを読める"),
         )
         .expect("zero_value_items.yamlは文字列のリスト");
-        let outer_source = ExternalSourceRegistry::load(true).await;
-        let engine = RiseiCalculatorEngine::load(&outer_source)
+        let external_source = ExternalSourceRegistry::load(true).await;
+        let engine = RiseiCalculatorEngine::load(&external_source)
             .await
             .expect("seedから理性価値表を計算できる");
         let values = engine.snapshot(Server::Global).await.values;

@@ -16,15 +16,15 @@ async fn state() -> RiseiApiState {
     static STATE: OnceCell<RiseiApiState> = OnceCell::const_new();
     STATE
         .get_or_init(|| async {
-            let outer_source = Arc::new(ExternalSourceRegistry::load(true).await);
+            let external_source = Arc::new(ExternalSourceRegistry::load(true).await);
             let risei = Arc::new(
-                RiseiCalculatorEngine::load(&outer_source)
+                RiseiCalculatorEngine::load(&external_source)
                     .await
                     .expect("seedから理性価値表を計算できる"),
             );
             RiseiApiState {
                 risei,
-                external_source: outer_source,
+                external_source,
             }
         })
         .await

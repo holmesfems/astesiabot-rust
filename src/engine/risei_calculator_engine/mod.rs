@@ -50,10 +50,10 @@ pub struct RiseiCalculatorEngine {
 
 impl RiseiCalculatorEngine {
     /// 起動時に一度だけ両サーバ分をロード＆計算する。
-    pub async fn load(outer_source: &ExternalSourceRegistry) -> Result<Self, Error> {
+    pub async fn load(external_source: &ExternalSourceRegistry) -> Result<Self, Error> {
         let static_data = StaticData::load()?;
-        let global = build_calculator(Server::Global, outer_source, &static_data).await?;
-        let mainland = build_calculator(Server::Mainland, outer_source, &static_data).await?;
+        let global = build_calculator(Server::Global, external_source, &static_data).await?;
+        let mainland = build_calculator(Server::Mainland, external_source, &static_data).await?;
         Ok(Self {
             static_data,
             global: RwLock::new(global),
@@ -84,15 +84,15 @@ impl RiseiCalculatorEngine {
 
     /// ark_stages/ark_matrix を再fetchしてから両サーバ分を丸ごと再計算する
     /// （main.rsの定期ループから[`REFRESH_INTERVAL`]毎に呼ぶ）。
-    /// 再計算に失敗したサーバは既存の値を保持したまま継続する（`outer_source::Source::refresh`と
+    /// 再計算に失敗したサーバは既存の値を保持したまま継続する（`external_source::Source::refresh`と
     /// 同じ方針）。計算中もリクエストは旧スナップショットを読み続け、完成後に一瞬で差し替える。
-    pub async fn refresh(&self, outer_source: &ExternalSourceRegistry) {
+    pub async fn refresh(&self, external_source: &ExternalSourceRegistry) {
         tokio::join!(
-            outer_source.ark_stages.refresh(),
-            outer_source.ark_matrix.refresh()
+            external_source.ark_stages.refresh(),
+            external_source.ark_matrix.refresh()
         );
         for server in [Server::Global, Server::Mainland] {
-            match build_calculator(server, outer_source, &self.static_data).await {
+            match build_calculator(server, external_source, &self.static_data).await {
                 Ok(new_calc) => {
                     *self.lock_for(server).write().await = new_calc;
                 }
@@ -135,14 +135,14 @@ impl RiseiCalculatorEngine {
 
 async fn build_calculator(
     server: Server,
-    outer_source: &ExternalSourceRegistry,
+    external_source: &ExternalSourceRegistry,
     static_data: &StaticData,
 ) -> Result<Calculator, Error> {
-    let item_names = outer_source.item_names.get().await;
-    let zones = outer_source.zones.get().await;
-    let ark_stages = outer_source.ark_stages.get().await;
-    let ark_matrix = outer_source.ark_matrix.get().await;
-    let formulas = outer_source.formulas.get().await;
+    let item_names = external_source.item_names.get().await;
+    let zones = external_source.zones.get().await;
+    let ark_stages = external_source.ark_stages.get().await;
+    let ark_matrix = external_source.ark_matrix.get().await;
+    let formulas = external_source.formulas.get().await;
     Calculator::build(
         server,
         &static_data.stage_category,
@@ -460,11 +460,11 @@ mod tests {
     #[tokio::test]
     #[ignore = "実ネットワークから取得する"]
     async fn load_and_solve_against_real_network() {
-        let outer_source = ExternalSourceRegistry::load(false).await;
-        let engine = RiseiCalculatorEngine::load(&outer_source)
+        let external_source = ExternalSourceRegistry::load(false).await;
+        let engine = RiseiCalculatorEngine::load(&external_source)
             .await
             .expect("engine should build against real network data");
-        assert_invariants(&engine, &outer_source).await;
+        assert_invariants(&engine, &external_source).await;
 
         for server in SERVERS {
             let snapshot = engine.snapshot(server).await;

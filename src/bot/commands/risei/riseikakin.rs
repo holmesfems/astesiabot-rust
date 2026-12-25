@@ -395,9 +395,9 @@ mod tests {
     }
 
     async fn compare(debug: bool) {
-        let outer_source = Arc::new(ExternalSourceRegistry::load(debug).await);
+        let external_source = Arc::new(ExternalSourceRegistry::load(debug).await);
         let engine = Arc::new(
-            RiseiCalculatorEngine::load(&outer_source)
+            RiseiCalculatorEngine::load(&external_source)
                 .await
                 .expect("理性価値表を計算できる"),
         );
@@ -413,7 +413,7 @@ mod tests {
         // API側: curlと同じくHTTPで叩く
         let response = crate::api::risei::router::<()>(crate::api::risei::RiseiApiState {
             risei: engine.clone(),
-            external_source: outer_source.clone(),
+            external_source: external_source.clone(),
         })
         .oneshot(
             Request::builder()
