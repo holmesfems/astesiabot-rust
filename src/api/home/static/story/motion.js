@@ -4,6 +4,9 @@ export const DURATION = 0.9;   // 1場面の切り替えにかける秒
 
 export const clamp01 = (x) => Math.min(1, Math.max(0, x));
 export const smooth = (a, b, x) => { const t = clamp01((x - a) / (b - a)); return t * t * (3 - 2 * t); };
+export const mod = (n, m) => ((n % m) + m) % m;
+/** 場面は輪になっていて、番号は何周でも増減する（0 と count は同じ場面）。場面 i のうち、from から近いほうの番号 */
+export const nearest = (from, i, count) => { const d = mod(i - from, count); return from + (d > count / 2 ? d - count : d); };
 export const ease = (f) => f * f * f * (f * (6 * f - 15) + 10);
 
 /** いまは場面 lo と hi の間の f（0=lo, 1=hi）にいる。逆戻りは f を減らすだけなので、同じ道をそのまま戻る */

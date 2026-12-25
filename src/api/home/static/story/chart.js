@@ -78,11 +78,13 @@ export function ringSvg(scenes) {
     const a = k * 7.5;
     scroll += `M${polar(170, a)}C${polar(172, a + 5)} ${polar(188, a + 5)} ${polar(187, a + 1)}C${polar(186, a - 2)} ${polar(177, a - 1)} ${polar(179, a + 2)}`;
   }
+  // 印は小さくて押しにくいので、区切り1つぶんをまるごと押せるようにする
+  const hit = `M${polar(194, -15)}A194 194 0 0 1 ${polar(194, 15)}L${polar(250, 15)}A250 250 0 0 0 ${polar(250, -15)}Z`;
   let icons = "";
   for (let i = 0; i < SLOTS; i++) {
     const s = scenes[i];
     icons += s
-      ? `<g class="slot" data-i="${i}" transform="rotate(${30 * i}) translate(0 -213)"><g class="up"><path transform="translate(-12 -12)" d="${s.icon}"/></g></g>`
+      ? `<g class="slot" data-i="${i}" transform="rotate(${30 * i})"><path class="hit" d="${hit}"/><g transform="translate(0 -213)"><g class="up"><path transform="translate(-12 -12)" d="${s.icon}"/></g></g></g>`
       : `<g class="slot blank" transform="rotate(${30 * i}) translate(0 -213)"><path d="M0-4 1-1 4 0 1 1 0 4-1 1-4 0-1-1Z"/></g>`;
   }
   return `<svg viewBox="-256 -256 512 512" fill="none" stroke="#E3C67B" stroke-linecap="round" stroke-linejoin="round">
