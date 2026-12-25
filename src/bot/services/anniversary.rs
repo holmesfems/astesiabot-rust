@@ -1,10 +1,7 @@
 use crate::bot::data::Error;
-use chrono::{Datelike, FixedOffset, Utc};
+use chrono::{Datelike, Utc};
+use chrono_tz::Asia::Tokyo;
 use poise::serenity_prelude as serenity;
-
-fn jst() -> FixedOffset {
-    FixedOffset::east_opt(9 * 3600).expect("valid JST offset")
-}
 
 fn anni_role_id_env() -> serenity::RoleId {
     std::env::var("ANNIROLEID")
@@ -36,9 +33,8 @@ pub async fn handle(ctx: &serenity::Context, msg: &serenity::Message) -> Result<
         return Ok(());
     };
 
-    let jst_offset = jst();
-    let now_jst = Utc::now().with_timezone(&jst_offset);
-    let joined_jst = joined_at.with_timezone(&jst_offset);
+    let now_jst = Utc::now().with_timezone(&Tokyo);
+    let joined_jst = joined_at.with_timezone(&Tokyo);
 
     let can_get_role = (now_jst.year() - joined_jst.year() >= 2)
         || (now_jst.year() - joined_jst.year() >= 1 && now_jst.month() >= joined_jst.month());

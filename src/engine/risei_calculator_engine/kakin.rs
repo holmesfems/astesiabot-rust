@@ -11,7 +11,8 @@
 //! グローバル版のみ対応。Mainland版の課金パックは使用頻度が低いため対応していない。
 
 use super::values::RiseiValues;
-use chrono::{Duration, FixedOffset, NaiveDateTime, Utc};
+use chrono::{Duration, NaiveDateTime, Utc};
+use chrono_tz::Asia::Tokyo;
 use indexmap::IndexMap;
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
@@ -69,9 +70,7 @@ impl KakinPackDef {
 
 /// 販売期間の判定に使う今の日本時間。
 pub fn jst_now() -> NaiveDateTime {
-    Utc::now()
-        .with_timezone(&FixedOffset::east_opt(9 * 3600).expect("valid JST offset"))
-        .naive_local()
+    Utc::now().with_timezone(&Tokyo).naive_local()
 }
 
 /// 軽量な価格表のみ依存。起動時ロードのStaticDataとは別に、初回アクセス時に一度だけ読み込む

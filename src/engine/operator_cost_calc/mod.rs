@@ -11,7 +11,8 @@ use crate::engine::external_source::ExternalSourceRegistry;
 use crate::engine::risei_calculator_engine::server::Server;
 use crate::engine::risei_calculator_engine::values::RiseiValues;
 use crate::engine::risei_calculator_engine::RiseiCalculatorEngine;
-use chrono::{FixedOffset, NaiveDate, Utc};
+use chrono::{NaiveDate, Utc};
+use chrono_tz::Asia::Tokyo;
 use model::{build_formula_map, FormulaMap, ItemCost};
 use std::sync::Arc;
 
@@ -117,9 +118,7 @@ impl AllOperatorsInfo {
         let skill_data = external_source.skill_data.get().await;
         let formulas_raw = external_source.formulas.get().await;
         let formulas = build_formula_map(&formulas_raw.formulas, &item_names);
-        let today_jst = Utc::now()
-            .with_timezone(&FixedOffset::east_opt(9 * 3600).expect("valid JST offset"))
-            .date_naive();
+        let today_jst = Utc::now().with_timezone(&Tokyo).date_naive();
         let recent_since = today_jst - chrono::Duration::days(RECENT_DAYS);
         let info = AllOperatorsInfo {
             data,
