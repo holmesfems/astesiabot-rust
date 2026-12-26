@@ -7,7 +7,7 @@ import {
   resolveConditionalValue,
 } from "../engine.js";
 import { renderIndividualBuffLevels, renderInspirePotentialSelect } from "./buff_view.js";
-import { escapeHtml, fmtInt, fmtPct, trimNum } from "./dom.js";
+import { escapeHtml, fmtInt, fmtPct, pctFactor, trimNum } from "./dom.js";
 import {
   eliteOptions,
   moduleOptions,
@@ -77,14 +77,15 @@ function renderSourceIndividualBuffChips(source, cfg, singleConflicts) {
   return `<div class="row-field"><label>個別バフ</label><div class="chip-row">${chips}</div>${renderIndividualBuffLevels(cfg.buffIds)}</div>`;
 }
 
-// ⓘ内訳の1行: `480 ×(1 + 素質9% + X8% + 個別0% + 条件付き0% + 手入力0%) × 110% = 618`。
+// ⓘ内訳の1行: `480 ×(1 + 素質9% + X8%) × 110% = 618`。効いていない(0の)項は出さない。
 function describeInspireBreakdown(result) {
-  const partsText = result.selfParts.applied.map((p) => `${p.shortLabel}${fmtPct(p.value)}%`).join(" + ") || "素質0%";
-  const individualText = `個別${fmtPct(result.breakdown.individualPct)}%`;
-  const conditionalText = `条件付き${fmtPct(result.breakdown.conditionalPct)}%`;
-  const manualText = `その他${fmtPct(result.manualPct)}%`;
-  const ratioText = `${fmtPct(result.ratio)}%`;
-  return `${fmtInt(result.atk)} ×(1 + ${partsText} + ${individualText} + ${conditionalText} + ${manualText}) × ${ratioText} = ${fmtInt(result.amount)}`;
+  const pctPart = pctFactor([
+    ...result.selfParts.applied.map((p) => [p.shortLabel, p.value]),
+    ["個別", result.breakdown.individualPct],
+    ["条件付き", result.breakdown.conditionalPct],
+    ["その他", result.manualPct],
+  ]);
+  return `${fmtInt(result.atk)}${pctPart} × ${fmtPct(result.ratio)}% = ${fmtInt(result.amount)}`;
 }
 
 // 結果行(→ 鼓舞 +314)+ⓘ展開ブロック。renderLiveが手入力バフ+%の打鍵中に

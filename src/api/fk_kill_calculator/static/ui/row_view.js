@@ -32,6 +32,7 @@ import {
   inspireStates,
   specialDescOpenIdx,
   autoOpenIdx,
+  sourceCfg,
   state,
 } from "./store.js";
 
@@ -151,16 +152,12 @@ function renderIndividualBuffChips(row, idx, singleConflicts) {
   return `<div class="row-field"><span class="group-label" id="${labelId}">この行だけに掛けるバフ</span><div class="chip-row" role="group" aria-labelledby="${labelId}">${chips}</div>${renderIndividualBuffLevels(row.buffIds)}</div>`;
 }
 
-// 全体でONの条件付きバフが、このエントリに適用されるか(✓)/されないか(–)の一覧。
-// ON中の条件付きバフが1件も無ければ何も出さない。
+// 全体でONの条件付きバフのうち、このエントリに効いているもの。1件も無ければ何も出さない。
 function renderConditionalStatusLine(r) {
   if (!r || !r.breakdown) return "";
-  const { appliedConditional, notAppliedConditional } = r.breakdown;
-  if (!appliedConditional.length && !notAppliedConditional.length) return "";
-  const parts = [
-    ...appliedConditional.map((c) => `<span class="cond-applies">✓ ${escapeHtml(c.name)}</span>`),
-    ...notAppliedConditional.map((c) => `<span class="cond-not-applies">– ${escapeHtml(c.name)}</span>`),
-  ];
+  const { appliedConditional } = r.breakdown;
+  if (!appliedConditional.length) return "";
+  const parts = appliedConditional.map((c) => `<span class="cond-applies">✓ ${escapeHtml(c.name)}</span>`);
   return `<p class="row-conditional-status">条件付き: ${parts.join(" ")}</p>`;
 }
 
@@ -234,26 +231,24 @@ function renderSpecialCheckbox(op, entry, row, idx) {
     return `<div class="row-field"><p class="special-hint">${escapeHtml(specialHintText(op, entry, row))}${infoBtn}</p>${descBlock}</div>`;
   }
   return `<div class="row-field">
-    <label class="check-label">
+    <div class="special-line"><label class="check-label">
       <input type="checkbox" data-role="row" data-field="specialOn" data-idx="${idx}" ${row.specialOn !== false ? "checked" : ""}>
       特殊強化: ${escapeHtml(sp.label)}
-    </label>${infoBtn}
+    </label>${infoBtn}</div>
     ${descBlock}
   </div>`;
 }
 
-// 行の鼓舞トグル。鼓舞ソースが1件も無ければ何も出さない(specialのentry.special有無と
-// 同じ考え方)。実際に適用中のソースがあればその名前をtitleで示す。
+// 行の鼓舞トグル。ONの鼓舞ソースが無ければ、切り替えても何も変わらないので出さない。
+// 実際に適用中のソースがあればその名前をtitleで示す。
 function renderRowInspireToggle(r, row, idx) {
-  const sources = catalog.inspireSources || [];
-  if (!sources.length) return "";
+  if (!(catalog.inspireSources || []).some((s) => sourceCfg(s).on)) return "";
   const applied = r && r.inspireApplied;
-  const amountText = applied ? `+${fmtInt(applied.amount)}` : "±0";
-  const title = applied ? `${escapeHtml(applied.sourceName)}の鼓舞` : "現在ONになっている鼓舞ソースがありません";
+  const title = applied ? ` title="${escapeHtml(applied.sourceName)}の鼓舞"` : "";
   return `<div class="row-field">
-    <label class="check-label" title="${title}">
+    <label class="check-label"${title}>
       <input type="checkbox" data-role="row" data-field="inspireOn" data-idx="${idx}" ${row.inspireOn !== false ? "checked" : ""}>
-      鼓舞: ${amountText} をこの行に適用
+      ${applied ? `鼓舞: +${fmtInt(applied.amount)} をこの行に適用` : "鼓舞をこの行に適用"}
     </label>
   </div>`;
 }
@@ -500,7 +495,7 @@ function renderAutoValues(entry, row, idx) {
   const open = autoOpenIdx.has(idx) ? " open" : "";
   return `
     <details class="auto" data-role="row-auto" data-idx="${idx}"${open}>
-      <summary>スキルの値 <span class="badge-auto">自動入力</span>${renderAutoSummaryDynamic(entry, row, idx)}</summary>
+      <summary>スキルの値${renderAutoSummaryDynamic(entry, row, idx)}</summary>
       <div class="auto-body">
         <p class="field-hint">FK対象とスキルLvから自動で入ります。実測と違うときだけ直してください。</p>
         ${renderDamagePartsSection(entry, row, idx)}
@@ -538,12 +533,11 @@ export function renderRowExpanded(row, idx, singleConflicts) {
     : "";
 
   const head = `
-    <div class="rowhead">
-      <label class="rowhead-name">オペレーター
+    <div class="row-field">
+      <label>オペレーター
         <input type="text" list="operator-datalist" data-role="row" data-field="opName" data-idx="${idx}"
                value="${escapeHtml(op ? op.name : "")}" placeholder="名前を入力…">
       </label>
-      ${op && r ? `<div class="rowhead-total"><small>この行のダメージ</small><b data-role="row-total" data-idx="${idx}">${fmtInt(r.rowDamage)}</b></div>` : ""}
     </div>`;
   const foot = `
     <div class="rowfoot">

@@ -1,10 +1,10 @@
 // フレームキル計算機 — 計算式の表示。
 
 import { computeTotal, findEntry, resolveStoneBoardValues } from "../engine.js";
-import { escapeHtml, fmtInt, fmtPct, trimNum } from "./dom.js";
+import { escapeHtml, fmtInt, fmtPct, pctFactor, trimNum } from "./dom.js";
 import { buffLevelsState, catalog, inspireStates, state } from "./store.js";
 
-// フォーミュラ行: `691 ×(1 + セルフ0% + 個別150% + 条件0% + 手入力0%) × 400% = 6,910 /hit`。
+// フォーミュラ行: `691 ×(1 + 個別150%) × 400% = 6,910 /hit`。効いていない(0の)項は出さない。
 // 鼓舞(flat種バフ + 鼓舞ソースからの加算の合計)は0でない時だけ足す(仕様どおり)。
 // 混合スキル: パーツごとに1行ずつ式を組み立て、パーツが2つ以上ある時だけ
 // 最後に合計行を足す(パーツを持たない通常行は従来通り1行のまま)。
@@ -19,10 +19,13 @@ export function renderFormulaLine(op, row) {
     buffLevelsState(),
   ).results[0];
   const specialLabel = entry && entry.special ? entry.special.label : "";
-  const selfPart = specialAddPct > 0 ? `セルフ${fmtPct(row.selfPct)}%+${specialLabel}${fmtPct(specialAddPct)}%` : `セルフ${fmtPct(row.selfPct)}%`;
-  const individualPart = `個別${fmtPct(breakdown.individualPct)}%`;
-  const conditionalPart = `条件${fmtPct(breakdown.conditionalPct)}%`;
-  const manualPart = `その他${fmtPct(row.buffPct)}%`;
+  const pctPart = pctFactor([
+    ["セルフ", row.selfPct],
+    [specialLabel, specialAddPct],
+    ["個別", breakdown.individualPct],
+    ["条件", breakdown.conditionalPct],
+    ["その他", row.buffPct],
+  ]);
   const flatTotal = breakdown.individualFlat + breakdown.conditionalFlat + (inspireApplied ? inspireApplied.amount : 0);
   const inspirePart = flatTotal !== 0 ? ` + 鼓舞${fmtInt(flatTotal)}` : "";
   const buffFlat = row.buffFlat || 0;
@@ -41,12 +44,12 @@ export function renderFormulaLine(op, row) {
     const stackPart = stoneValues ? ` ×(1 + ${d.stacks}×${fmtPct(stoneValues.damagePerStack)}%)` : "";
     const multiplierPart =
       specialMulFactor !== 1
-        ? `${fmtPct(partMultiplier)}%${stackPart} × ×${trimNum(specialMulFactor)}(${specialLabel})`
+        ? `${fmtPct(partMultiplier)}%${stackPart} × ${trimNum(specialMulFactor)}(${specialLabel})`
         : `${fmtPct(partMultiplier)}%${stackPart}`;
     // 鼓舞(固定値)は%適用後・倍率の前に足すので、鼓舞がある時は外側を括弧で囲んで
     // 「鼓舞にだけ倍率が掛かる」ように読めないようにする。
     const atkText = buffFlat !== 0 ? `(${fmtInt(d.atk)}${buffFlat > 0 ? "+" : "-"}${fmtInt(Math.abs(buffFlat))})` : fmtInt(d.atk);
-    const atkPart = `${atkText} ×(1 + ${selfPart} + ${individualPart} + ${conditionalPart} + ${manualPart})`;
+    const atkPart = `${atkText}${pctPart}`;
     const beforeMultiplier = inspirePart ? `(${atkPart}${inspirePart})` : atkPart;
     const unit = stoneValues ? "個" : "hit";
     const line1 = `${partLabel}${beforeMultiplier} × ${multiplierPart} = ${fmtInt(d.final)} /${unit}`;
