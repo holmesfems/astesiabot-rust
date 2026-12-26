@@ -211,3 +211,56 @@ async fn base_skills_bad_arguments_are_400() {
     let (status, _) = get(&base_uri("room=x")).await;
     assert_eq!(status, StatusCode::BAD_REQUEST);
 }
+
+#[tokio::test]
+async fn base_skills_accept_a_roster_of_every_operator() {
+    let combat = registry().await.operator_combat.get().await;
+    let ids: Vec<&str> = combat.operators.keys().map(String::as_str).collect();
+    let (status, body) = get(&base_uri(&format!("operators={}", ids.join(",")))).await;
+    assert_eq!(status, StatusCode::OK, "{body}");
+    assert!(body["operator_count"].as_u64().unwrap() > 0);
+}
+
+#[tokio::test]
+async fn base_skills_reject_more_names_than_there_are_operators() {
+    let count = registry().await.operator_combat.get().await.operators.len();
+    let names: Vec<String> = (0..=count).map(|i| format!("zz{i}")).collect();
+    let (status, body) = get(&base_uri(&format!("operators={}", names.join(",")))).await;
+    assert_eq!(status, StatusCode::BAD_REQUEST, "{body}");
+    assert!(body.get("unknown").is_none(), "{body}");
+    assert!(body["usage"].is_object(), "{body}");
+}
+
+#[tokio::test]
+async fn base_skills_look_up_a_repeated_name_once() {
+    let repeated = vec![enc("エクシアア"); 1000].join(",");
+    let (status, body) = get(&base_uri(&format!("operators={repeated}"))).await;
+    assert_eq!(status, StatusCode::BAD_REQUEST, "{body}");
+    assert_eq!(body["unknown"].as_array().unwrap().len(), 1, "{body}");
+
+    let repeated = vec![enc("アーミヤ"); 1000].join(",");
+    let (status, body) = get(&base_uri(&format!("operators={repeated}"))).await;
+    assert_eq!(status, StatusCode::OK, "{body}");
+    assert_eq!(body["ambiguous"].as_array().unwrap().len(), 1, "{body}");
+}
+
+#[tokio::test]
+async fn base_skills_suggest_only_for_the_first_unknown_names() {
+    for (count, suggested) in [
+        (MAX_SUGGESTED_NAMES, MAX_SUGGESTED_NAMES),
+        (MAX_SUGGESTED_NAMES + 2, MAX_SUGGESTED_NAMES),
+    ] {
+        let names: Vec<String> = (0..count).map(|i| format!("zz{i}")).collect();
+        let (status, body) = get(&base_uri(&format!("operators={}", names.join(",")))).await;
+        assert_eq!(status, StatusCode::BAD_REQUEST, "{body}");
+        let unknown = body["unknown"].as_array().unwrap();
+        let inputs: Vec<&str> = unknown
+            .iter()
+            .map(|u| u["input"].as_str().unwrap())
+            .collect();
+        assert_eq!(inputs, names, "見つからない名前は全部返す");
+        for (i, u) in unknown.iter().enumerate() {
+            assert_eq!(u.get("did_you_mean").is_some(), i < suggested, "{u}");
+        }
+    }
+}
