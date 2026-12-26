@@ -22,6 +22,12 @@ export function fmtPct(fraction, digits = 0) {
   return (Math.round(v * 10 ** digits) / 10 ** digits).toString();
 }
 
+/** 計算式の `×(1 + A% + B%)`。0 の項は省き、全部 0 なら空文字。`terms` は [ラベル, 割合(小数)] の配列。 */
+export function pctFactor(terms) {
+  const shown = terms.filter(([, value]) => value !== 0).map(([label, value]) => `${label}${fmtPct(value)}%`);
+  return shown.length ? ` ×(1 + ${shown.join(" + ")})` : "";
+}
+
 // 数値inputに詰める値。浮動小数の誤差(0.30000000000000004等)を丸めて見た目を整える。
 export function trimNum(n) {
   return Math.round(n * 1e6) / 1e6;

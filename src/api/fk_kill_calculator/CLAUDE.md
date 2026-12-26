@@ -81,7 +81,7 @@ final = ((atk + buffFlat) × (1 + pct) + inspireFlat) × multiplier × ...
   ソース自身の行には乗らない。`鼓舞 = ソースATK × (1 + 自己%パーツ + 個別% + 条件付き% + 手入力%) × スキル比率`
   （`computeInspireSource`）。バフの判定は行と同じ `computeBuffBreakdown` をソースの `tags` 込みで使う。
 - **`row.buffFlat`**（手入力の基礎攻撃力+）: 行自身の%バフ前に足す。鼓舞ソースの ATK には乗らない。
-  式表示は `(691+150)` のように出す。
+  式表示は `(691+150)` のように出す。式では、効いていない（0の）項を出さない（`pctFactor`）。
 - **混合スキル**: 行のトップレベル（multiplier / dmgType / dmgMult）が常にパーツ0、2番目以降は
   `row.extraParts`（トップレベルへのミラーは作らない）。Hit 数は全パーツ共通（オーナー指示）。
   `expandRowParts(row)` が疑似行の配列を返し、`computeTotal` はパーツごとに `computeRowDamage` して
@@ -143,5 +143,5 @@ final = ((atk + buffFlat) × (1 + pct) + inspireFlat) × multiplier × ...
 - 「スキルの値」（`details.auto`）は倍率・ダメージ種別・セルフ・防御無視など自動で埋まる欄。開閉は `store.js` の `autoOpenIdx`
   （`ui.js` の toggle リスナーが更新、描画時に `open`。`specialDescOpenIdx` と同じく行の削除・複製による idx のずれは追わない）。
   e2e で中の欄を触るときは先に開く（`openAuto`）。敵の欄・全体バフも同じ（`openEnemy` / `openBuffs`）。
-- `renderLive` は敵の行・判定・札と、開いている行の式・バッジ・モジュールヒント・行の合計（`[data-role="row-total"]`）・
+- `renderLive` は敵の行・判定・札と、開いている行の式・バッジ・モジュールヒント・
   summary の「今の値」（`row-auto-now`）・「変更あり」（`renderAutoSummaryDynamic`）を差し替える。

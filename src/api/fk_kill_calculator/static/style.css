@@ -79,8 +79,7 @@ summary{cursor:pointer;color:var(--faint);font-size:12px}
 .pick-sub{font-size:11px;color:var(--faint)}
 .pick-item .pick-sub:last-child{flex-shrink:0;max-width:55%;text-align:right}
 /* Wave の最後に出る敵 */
-.is-last{background:rgba(240,196,25,.13);box-shadow:inset 4px 0 0 var(--gold)}
-.is-last .pick-item{padding-left:14px}
+.is-last{background:rgba(240,196,25,.13)}
 .last-mark{display:block;color:var(--gold);font-size:11.5px;font-weight:700}
 .pick-tag{color:var(--gold)}
 .stage-name{margin:8px 0 0;font-size:12.5px}
@@ -127,13 +126,7 @@ summary{cursor:pointer;color:var(--faint);font-size:12px}
 .row-formula{font-size:11.5px;color:var(--faint);background:rgba(127,127,127,.08);border-radius:5px;padding:6px 8px;margin:8px 0}
 .row-formula b{color:var(--text)}
 .floor-note{color:var(--ng)}
-/* ---- 行の頭・組(育成/バフ)・自動入力の組・行フッター ---- */
-/* 行の先頭: 名前欄の右に、その行のダメージを大きく出す */
-.rowhead{display:flex;align-items:flex-end;gap:10px;margin-bottom:10px}
-.rowhead .rowhead-name{flex:1;min-width:0}
-.rowhead .rowhead-total{flex-shrink:0;text-align:right;line-height:1.15;padding-bottom:3px}
-.rowhead .rowhead-total small{display:block;font-size:10.5px;color:var(--faint)}
-.rowhead .rowhead-total b{font-size:26px;font-family:var(--num);font-variant-numeric:tabular-nums}
+/* ---- 組(育成/バフ)・自動入力の組・行フッター ---- */
 /* 組ごとの小見出し */
 .group{border-top:1px solid var(--card-border);padding-top:10px;margin-top:10px}
 .group-title{margin:0 0 8px;font-size:12px;font-weight:700;color:var(--text);
@@ -155,7 +148,6 @@ details.auto[open] > summary::before{content:"▾"}
 details.auto .auto-now{font-weight:400;font-size:11.5px;color:var(--faint)}
 details.auto[open] .auto-now{display:none}
 details.auto .auto-body{margin-top:8px}
-.badge-auto{font-size:10px;font-weight:400;color:var(--gold);border:1px solid rgba(240,196,25,.4);border-radius:999px;padding:0 6px}
 .badge-changed{font-size:10px;font-weight:400;color:var(--accent);border:1px solid var(--accent);border-radius:999px;padding:0 6px}
 .empty-hint{font-size:12px;color:var(--faint);margin:8px 0 2px}
 .rowfoot{display:flex;gap:8px;margin-top:10px}
@@ -197,7 +189,6 @@ details.auto .auto-body{margin-top:8px}
 .cond-toggle-label input{width:auto;margin:0}
 .row-conditional-status{font-size:11px;color:var(--faint);margin:2px 0 8px}
 .cond-applies{color:var(--ok);margin-right:8px}
-.cond-not-applies{color:var(--faint);margin-right:8px;opacity:.6}
 /* ---- 鼓舞(インスパイア)ソース ---- */
 .inspire-block{margin-top:16px}
 .inspire-heading{font-size:13px;font-weight:700;margin:0 0 6px}
@@ -210,6 +201,8 @@ details.auto .auto-body{margin-top:8px}
 .inspire-result-wrap .special-desc{margin-top:4px}
 
 /* ---- 特殊強化: チェックボックス/ヒント/ⓘ説明文 ---- */
+.special-line{display:flex;align-items:center;gap:6px;margin-top:10px}
+.special-line .check-label{margin:0}
 .special-hint{font-size:11.5px;color:var(--faint);margin:0;display:flex;align-items:center;gap:4px}
 .special-info-btn{
   width:auto;padding:0 5px;margin-left:2px;font-size:11px;line-height:1.6;cursor:pointer;

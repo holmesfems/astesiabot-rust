@@ -233,14 +233,15 @@ async function runMainScenario(browser, baseUrl) {
 
     // --- 展開ビューの組み替え: 行の合計・スキルの値(自動入力)・倍率の%表記 ---
     const autoDetails = page.locator('.row-expanded details[data-role="row-auto"]');
-    ok('「スキルの値」details exists, with the 自動入力 badge', (await autoDetails.count()) === 1 && (await autoDetails.locator('.badge-auto').innerText()).includes('自動入力'));
+    ok('「スキルの値」details exists, without 「変更あり」 at the catalog defaults',
+      (await autoDetails.count()) === 1 && (await autoDetails.locator('[data-role="row-auto-changed"]').count()) === 0);
     ok('個別バフ chips are a labelled group (not an orphan <label>)',
       (await page.locator('.row-expanded [role="group"][aria-labelledby]').count()) === 1 && (await page.locator('.row-expanded label:text-is("個別バフ（この行だけに掛けるもの）")').count()) === 0);
-    const totalEl = page.locator('.row-expanded [data-role="row-total"]');
-    ok('row total is shown at the head of the expanded row',
+    const totalEl = page.locator('.op-tile[aria-pressed="true"] .tile-value');
+    ok('row total is shown on the selected tile',
       (await totalEl.count()) === 1 && /^[0-9,]+$/.test((await totalEl.innerText()).trim()), await totalEl.innerText());
     const totalBefore = await totalEl.innerText();
-    // 開いたまま値を打つ: 倍率230%がそのまま式に出て、行の合計・今の値・「変更あり」が打鍵で追従する
+    // 開いたまま値を打つ: 倍率230%がそのまま式に出て、札の合計・今の値・「変更あり」が打鍵で追従する
     const multInput = page.locator('.row-expanded input[data-field="multiplier"]'); // ↺ボタンも同じdata-fieldを持つのでinputに絞る
     await multInput.fill('');
     await multInput.pressSequentially('230');
@@ -280,7 +281,7 @@ async function runMainScenario(browser, baseUrl) {
       (await page.locator('.row-expanded input, .row-expanded select').count()) === 1
         && (await page.locator('.row-expanded input[data-field="opName"]').count()) === 1);
     ok('blank row shows the empty hint', (await page.locator('.row-expanded .empty-hint').innerText()).includes('オペレーターを選ぶと'));
-    ok('blank row has no total and no 「スキルの値」', (await page.locator('.row-expanded [data-role="row-total"], .row-expanded details[data-role="row-auto"]').count()) === 0);
+    ok('blank row has no total and no 「スキルの値」', (await page.locator('.op-tile[aria-pressed="true"] .tile-value, .row-expanded details[data-role="row-auto"]').count()) === 0);
     await page.locator('.row-expanded .rowfoot [data-action="del-row"]').click();
     await page.waitForTimeout(100);
     ok('「削除」 removes the row and selects the neighbouring tile',
@@ -512,7 +513,7 @@ async function runHostileShareLinkScenario(browser, baseUrl) {
 // 個別バフ/条件付きバフ/特殊強化トグルの表現層テスト。
 // ブレイズ(S3のみのFKエントリ。特殊強化「待機ボーナス」を持つ)とAsh(S3/400%、狙撃=非近距離)を
 // 使い、個別バフチップ・全体バフ(条件付き)チップ・特殊強化チェックボックス・single_target警告
-// ・条件付き適用状況の✓/–表示・buffN件バッジ・localStorage/共有URLでの永続化を検証する。
+// ・効いている条件付きバフの✓表示・buffN件バッジ・localStorage/共有URLでの永続化を検証する。
 async function runBuffScenario(browser, baseUrl) {
   const context = await browser.newContext({ permissions: ['clipboard-read', 'clipboard-write'] });
   const page = await context.newPage();
@@ -681,8 +682,7 @@ async function runBuffScenario(browser, baseUrl) {
     ok('Castle applies (✓) to ブレイズ(近距離)', condBlaze.includes('✓') && condBlaze.includes('Castle'), condBlaze);
 
     await openRow(page, 1);
-    const condAsh = await page.locator('.row-conditional-status').innerText();
-    ok('Castle does not apply (–) to Ash(狙撃/非近距離)', condAsh.includes('–') && condAsh.includes('Castle'), condAsh);
+    ok('Castle is not listed for Ash(狙撃/非近距離), which it does not apply to', (await page.locator('.row-conditional-status').count()) === 0);
 
     // --- Castle(source付き。潜在のみ変化・昇進/モジュールは変わらない)は、
     //     ONにするとインラインの潜在セレクトだけが出て、選択を変えると解決値が変わる ---
@@ -800,6 +800,11 @@ async function runInspireScenario(browser, baseUrl) {
     const verdictBeforeInspire = await page.locator('#verdict-text').innerText();
     ok('verdict before enabling inspire is "足りない" (7000 > Ash単体の6910)', verdictBeforeInspire.includes('足りない'), verdictBeforeInspire);
 
+    // --- 効いていないものは出さない: 式の0の項と、鼓舞ソースが無い間の鼓舞トグル ---
+    const formulaPlain = await page.locator('.row-formula').innerText();
+    ok('formula line has no zero terms when no buff applies', /^\d[\d,]* × 400% = /.test(formulaPlain), formulaPlain);
+    ok('row inspire toggle is hidden while no inspire source is ON', (await page.locator('input[data-field="inspireOn"]').count()) === 0);
+
     // --- 全体バフの札を押し、鼓舞ソース(濁心スカジ)のトグルチップをON ---
     await openBuffs(page);
     await page.waitForTimeout(50);
@@ -867,11 +872,12 @@ async function runInspireScenario(browser, baseUrl) {
     ok('row formula line includes 鼓舞 while row inspire toggle is ON', formulaWithInspire.includes('鼓舞'), formulaWithInspire);
     // 鼓舞は倍率の前に足すので「(ATK×(1+…) + 鼓舞N) × 倍率」と外側を括弧で囲む
     ok('row formula wraps "ATK×(…) + 鼓舞" in parentheses before the multiplier',
-      /^\(\d[\d,]* ×\(1 \+ .*\) \+ 鼓舞[\d,]+\) × /.test(formulaWithInspire), formulaWithInspire);
+      /^\(\d[\d,]*( ×\(1 \+ .*\))? \+ 鼓舞[\d,]+\) × /.test(formulaWithInspire), formulaWithInspire);
     await rowInspireCheckbox.uncheck();
     await page.waitForTimeout(100);
     const formulaWithoutInspire = await page.locator('.row-formula').innerText();
     ok('row formula line drops 鼓舞 once the row toggle is OFF', !formulaWithoutInspire.includes('鼓舞'), formulaWithoutInspire);
+    ok('row inspire toggle stays while a source is ON, so it can be turned back on', await rowInspireCheckbox.isVisible());
     await rowInspireCheckbox.check();
     await page.waitForTimeout(100);
 

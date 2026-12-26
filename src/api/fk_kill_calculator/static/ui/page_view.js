@@ -98,7 +98,7 @@ function renderGlobalBuffs() {
 function renderSelectedRow() {
   const row = expandedIdx != null ? state.rows[expandedIdx] : null;
   if (!row) {
-    return `<section class="panel" id="empty-panel"><p class="empty-hint">${state.enemy.hp > 0 ? "" : "敵のHPを入れて、"}FKするオペレーターを追加すると、撃破できるかが出ます。</p></section>`;
+    return `<section class="panel" id="empty-panel"><p class="empty-hint">FKするオペレーターを追加すると、撃破できるかが出ます。</p></section>`;
   }
   const singleConflicts = findSingleTargetConflicts(catalog, state.rows, inspireStates(), buffLevelsState());
   return `<section class="panel row-expanded" data-idx="${expandedIdx}" aria-label="オペレーターの設定">${renderRowExpanded(row, expandedIdx, singleConflicts)}</section>`;
@@ -233,13 +233,8 @@ function renderSelectedRowLive(card, row, idx) {
   const entry = op ? findEntry(op, row.entryIdx) : null;
   const formula = card.querySelector(".row-formula");
   if (formula) formula.innerHTML = op && entry ? renderFormulaLine(op, row) : "";
-  // 行の頭の合計と「スキルの値」summaryの今の値/「変更あり」も打鍵のたびに追従させる
+  // 「スキルの値」summaryの今の値/「変更あり」も打鍵のたびに追従させる
   // (開いたまま値を打って閉じたとき、古い値が見えないように)。
-  const total = card.querySelector('[data-role="row-total"]');
-  if (total && op) {
-    const r = computeTotal(catalog, [row], state.enemy, state.globalBuffIds, inspireStates(), buffLevelsState()).results[0];
-    total.textContent = fmtInt(r.rowDamage);
-  }
   const autoNow = card.querySelector('[data-role="row-auto-now"]');
   if (autoNow) {
     card.querySelector('[data-role="row-auto-changed"]')?.remove();
