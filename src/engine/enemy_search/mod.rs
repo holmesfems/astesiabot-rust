@@ -200,6 +200,24 @@ impl EnemySearch {
             .collect()
     }
 
+    /// [`Self::find_by_name`] と同じ探し方で、サーバーで絞る。件数で切る前の数と、`limit` 件までの中身を返す。
+    pub fn find(
+        &self,
+        query: &str,
+        server: Option<EnemyServer>,
+        limit: usize,
+    ) -> (usize, Vec<EnemyView>) {
+        let mut found = self.matching(query);
+        found.retain(|e| server.is_none_or(|s| e.server == s));
+        let total = found.len();
+        let views = found
+            .into_iter()
+            .take(limit)
+            .map(|e| self.view(e))
+            .collect();
+        (total, views)
+    }
+
     fn matching(&self, query: &str) -> Vec<&'static Enemy> {
         let q = normalize(query);
         if q.is_empty() {

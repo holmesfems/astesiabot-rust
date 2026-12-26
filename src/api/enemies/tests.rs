@@ -86,6 +86,28 @@ async fn find_unknown_name_is_404_with_usage() {
 }
 
 #[tokio::test]
+async fn find_caps_the_number_of_enemies() {
+    // 全部の敵の id に当たる語。
+    let (status, body) = get("/api/enemies/find?name=enemy_&limit=50").await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(body["enemies"].as_array().unwrap().len(), 50);
+    assert_eq!(
+        body["total"].as_u64().unwrap(),
+        EnemySearch::embedded().len() as u64
+    );
+
+    let (_, body) = get("/api/enemies/find?name=enemy_").await;
+    assert_eq!(body["enemies"].as_array().unwrap().len(), 10);
+
+    for limit in ["51", "999999"] {
+        let (status, body) = get(&format!("/api/enemies/find?name=enemy_&limit={limit}")).await;
+        assert_eq!(status, StatusCode::BAD_REQUEST, "{limit}");
+        assert_eq!(body["usage"]["path"], "/api/enemies/find", "{limit}");
+        assert!(body.get("enemies").is_none(), "{limit}");
+    }
+}
+
+#[tokio::test]
 async fn detail_by_id_and_name_hint() {
     let (status, body) = get("/api/enemies/enemy_1306_mhtrtl").await;
     assert_eq!(status, StatusCode::OK);
