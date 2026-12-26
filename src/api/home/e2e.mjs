@@ -5,6 +5,7 @@ import { execSync, spawn } from "node:child_process";
 import net from "node:net";
 import { fileURLToPath } from "node:url";
 import { resolvePlaywright } from "../e2e_playwright.mjs";
+import { FPS, herd, LEAD, STAGES } from "./static/story/omikuji_rules.js";
 import { SCENES } from "./static/story/scenes.js";
 
 const found = resolvePlaywright(), { chromium } = found.pw ?? found;
@@ -176,6 +177,30 @@ jobs.push((async () => { const p = await open({ viewport: { width: 1200, height:
   assert.equal(await p.evaluate(() => document.documentElement.classList.contains("story")), false);
   assert.ok(await p.isVisible(`#${IDS[0]} h2`) && await p.isVisible(`#${IDS.at(-1)} h2`)); 
   if (out) { await p.screenshot({ path: `${out}/reduced.png`, fullPage: true }); } })());
+// 未座おみくじ: 入口が文字や目次に重ならず、マウスでも指でも、押したフレームどおりの運勢が出る
+for (const [name, opts] of [["pc", { viewport: { width: 1440, height: 810 } }], ["sp", { viewport: { width: 390, height: 780 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true }], ["se", { viewport: { width: 320, height: 568 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true }], ["land", { viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true }]]) {
+  jobs.push((async () => {
+    const p = await open(opts, `?omikuji#${IDS[1]}`); await still(p); await shot(p, `omikuji_${name}_door`);
+    assert.deepEqual(await p.evaluate(() => {
+      const box = (q) => [...document.querySelectorAll(q)].map((e) => e.getBoundingClientRect()).filter((b) => b.width), [a] = box("#omikuji");
+      const over = box(".scene.on .words, #toc a, #toc-open").filter((b) => a.right > b.left && a.left < b.right && a.bottom > b.top && a.top < b.bottom);
+      return [a.left >= 0 && a.right <= innerWidth && a.bottom <= innerHeight, over.length];
+    }), [true, 0], `${name}: 入口が重なるか、はみ出している`);
+    // 羊の間隔を決めて、時計を手で進める
+    await p.addInitScript(() => { Math.random = () => .5; }); await p.clock.install();
+    await p.click("#omikuji"); await p.waitForSelector("#act:not([disabled])");
+    const fits = () => p.evaluate(() => document.documentElement.scrollWidth <= innerWidth);
+    const tap = (q) => opts.hasTouch ? p.tap(q) : p.click(q);
+    assert.ok(await fits()); await shot(p, `omikuji_${name}_ready`);
+    const best = herd(STAGES[0], () => .5).spawns.at(-1) - LEAD, frame = 1000 / FPS;
+    for (const [late, grade] of [[-30, "凶"], [20, "小吉"]]) {
+      await tap(late < 0 ? "#act" : "#again"); await p.clock.runFor((best + late) * frame); await shot(p, `omikuji_${name}_${late}_press`);
+      await tap("#act"); await p.clock.runFor((LEAD + 10) * frame); await shot(p, `omikuji_${name}_${late}_blast`);
+      await p.clock.runFor(3000); assert.equal(await p.locator("#result h2").textContent(), grade); assert.ok(await fits()); await shot(p, `omikuji_${name}_${late}_done`);
+    }
+    await p.context().close();
+  })());
+}
 await Promise.all(jobs);
 await browser.close();
 assert.deepEqual([...new Set(errors)], []);

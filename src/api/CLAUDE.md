@@ -108,6 +108,9 @@
   挿絵の星の座標は `static/story/scenes.js`（同じ並び）。JS・CSS・挿絵は中身から作った版つきの URL
   （`/home-story/<版>/`）で配るので、`?v=N` は要らない。挿絵は生成物: `assets/home_figures/src/` の線画から
   `make_figures.py` で作る（手で編集しない）。動きの計算 `motion.js` は DOM に触らない（verify.mjs が確かめる）。
+- **未座おみくじ**（`home/omikuji.rs`、`/HitsujiOmikuji`）は新年だけの遊び。トップの入口は `in_season` の間だけ HTML に入る
+  （期間の外で見るには `/?omikuji`）。ページはいつでも開けるが、検索と sitemap には出さない。盤面・判定・運勢の文章は
+  `static/story/omikuji_rules.js` だけに書く（Web フォントの文字もそこから拾う）。判定はブラウザで 30fps のフレーム単位でし、結果はどこにも残さない。
 - **ef_recipe_calculator は計算をブラウザでする**（サーバーは計算しない。認証なしの公開ページで重い計算をサーバーに任せない）。計算層 `static/solver.js`
   （アルゴリズムは `EFRecipeCalculator.md` §4）、表示層 `static/render.js`、エディタ `static/app.js`。
   ページは `app.js?v=N` で読む（旧版のキャッシュ対策。app.js の作りを変えたら N を上げる）。

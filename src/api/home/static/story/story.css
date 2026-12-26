@@ -133,3 +133,19 @@ header p{margin:6px 0 0}
 .opening-done #figures{transition:opacity .4s .3s}
 /* 環がまだ動いているうちに出すと重なって読めない */
 .opening-done :is(#toc,#toc-open,#pointer){transition:opacity .2s .53s}
+
+/* ---- 新年のおみくじの入口（期間の間だけ HTML にある） ---- */
+#omikuji{display:block;width:fit-content;margin:20px auto 0;padding:8px 20px;color:var(--ink);background:var(--gold);text-decoration:none;letter-spacing:.12em}
+#omikuji:hover{background:#FFF0C4}
+.waiting:not(.story) #omikuji{visibility:hidden}
+/* 横の画面: 見出しの上の空きに、上の端から吊るした短冊にする */
+.story #omikuji{position:fixed;z-index:2;top:0;left:var(--text-l,40vw);margin:0;padding:26px 8px 16px;writing-mode:vertical-rl;font-size:18px;line-height:1.4;letter-spacing:.16em;
+  clip-path:polygon(0 0,100% 0,100% 100%,50% calc(100% - 9px),0 100%)}
+.opening #omikuji{opacity:0;pointer-events:none}
+.opening-done #omikuji{opacity:1;transition:opacity .2s .53s}
+@media (max-height:600px){.story #omikuji{padding:10px 5px 12px;font-size:14px;letter-spacing:.08em}}
+@media (max-height:380px){.story #omikuji{left:auto;right:12px;writing-mode:horizontal-tb;clip-path:none;padding:4px 10px}}
+/* 縦の画面: 上は文字でいっぱいなので、「一覧」の右に並べる */
+@media (max-width:899px) and (max-aspect-ratio:13/10){
+  .story #omikuji{writing-mode:horizontal-tb;clip-path:none;top:auto;left:calc(50% + 62px);bottom:max(14px,env(safe-area-inset-bottom));display:flex;align-items:center;min-height:48px;padding:0 8px;font-size:clamp(13px,3.9vw,16px);letter-spacing:.02em;white-space:nowrap}
+}
