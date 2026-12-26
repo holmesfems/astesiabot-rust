@@ -583,22 +583,23 @@ fn parse_immunities(
     let Some(value) = param(params, name) else {
         return Ok(Vec::new());
     };
-    value
-        .split(',')
-        .map(str::trim)
-        .filter(|s| !s.is_empty())
-        .map(|item| {
-            IMMUNITY_KEYS
-                .iter()
-                .find(|k| k.eq_ignore_ascii_case(item))
-                .map(|k| k.to_string())
-                .ok_or_else(|| {
-                    bad_request(endpoint, format!("知らない状態異常です: {item}"))
-                        .with("did_you_mean", suggest(item, IMMUNITY_KEYS))
-                        .with("immunities", IMMUNITY_KEYS)
-                })
-        })
-        .collect()
+    // 検索は敵とステージの組ごとにこの一覧をたどるので、同じ名前の繰り返しを残すと
+    // 認証なしの公開 API で、クエリの長さに比例して重い検索をさせられる。
+    let mut keys: Vec<String> = Vec::new();
+    for item in value.split(',').map(str::trim).filter(|s| !s.is_empty()) {
+        let key = IMMUNITY_KEYS
+            .iter()
+            .find(|k| k.eq_ignore_ascii_case(item))
+            .ok_or_else(|| {
+                bad_request(endpoint, format!("知らない状態異常です: {item}"))
+                    .with("did_you_mean", suggest(item, IMMUNITY_KEYS))
+                    .with("immunities", IMMUNITY_KEYS)
+            })?;
+        if !keys.iter().any(|k| k == key) {
+            keys.push(key.to_string());
+        }
+    }
+    Ok(keys)
 }
 
 fn parse_number(

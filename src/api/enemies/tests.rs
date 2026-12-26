@@ -137,6 +137,35 @@ async fn search_rejects_bad_input_with_hints() {
     }
 }
 
+#[test]
+fn repeated_immunities_are_kept_once() {
+    let all_keys = format!("{},", IMMUNITY_KEYS.join(","));
+    let params = HashMap::from([
+        ("affected_by".to_string(), "stun, Sleep,STUN,".repeat(2000)),
+        ("immune_to".to_string(), all_keys.repeat(2000)),
+    ]);
+    let Ok(filter) = parse_filter(&params, &STAGES, 1) else {
+        panic!("繰り返しは400にしない");
+    };
+    assert_eq!(filter.affected_by, ["stun", "sleep"]);
+    assert_eq!(filter.immune_to, IMMUNITY_KEYS);
+}
+
+#[tokio::test]
+async fn repeated_immunities_do_not_change_the_result() {
+    for path in ["search", "stages"] {
+        for name in ["affected_by", "immune_to"] {
+            let once = get(&format!("/api/enemies/{path}?{name}=stun,sleep&limit=5")).await;
+            let repeated = get(&format!(
+                "/api/enemies/{path}?{name}=stun,sleep,stun,stun,sleep&limit=5"
+            ))
+            .await;
+            assert_eq!(once.0, StatusCode::OK, "{path} {name}: {}", once.1);
+            assert_eq!(once, repeated, "{path} {name}");
+        }
+    }
+}
+
 #[tokio::test]
 async fn stage_returns_values_in_each_difficulty() {
     let (status, body) = get("/api/enemies/stage?stage=5-10").await;
