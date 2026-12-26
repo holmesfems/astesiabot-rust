@@ -22,7 +22,7 @@ use axum::http::StatusCode;
 use axum::routing::get;
 use axum::{Json, Router};
 use serde_json::json;
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
 const PROFILE: EndpointSpec = EndpointSpec {
@@ -138,6 +138,10 @@ const BASE_SKILLS: EndpointSpec = EndpointSpec {
 };
 
 const BASE_SKILLS_NOTE: &str = "最大育成で使えるスキルだけ（昇進で上位版に変わるものは上位版だけ）。同じ id のスキルは同じ効果。説明文の用語の中身は terms。";
+
+/// 見つからない名前のうち `did_you_mean` を付ける数の上限。近い名前は全オペレーターとの編集距離で
+/// 探すので、認証なしの1リクエストでワーカースレッドを長く占有させない。
+const MAX_SUGGESTED_NAMES: usize = 30;
 
 static ENDPOINTS: &[&EndpointSpec] = &[&PROFILE, &BASE_SKILLS];
 
@@ -356,9 +360,24 @@ async fn base_skills(
         None => None,
         Some(raw) => {
             let index = OperatorNameIndex::from_combat(&combat);
+            let mut seen = HashSet::new();
+            let names: Vec<&str> = raw
+                .split(',')
+                .map(str::trim)
+                .filter(|n| !n.is_empty() && seen.insert(*n))
+                .collect();
+            // 手持ちが全オペレーターの数を超えることはない。固定の数にすると、実装が増えたときに
+            // 全員を並べた手持ちまで断ってしまう。
+            let max_names = index.names().count();
+            if names.len() > max_names {
+                return Err(base_skills_bad_request(format!(
+                    "operators の名前が多すぎます（{max_names}人まで）: {}人",
+                    names.len()
+                )));
+            }
             let mut ids = Vec::new();
             let mut unknown = Vec::new();
-            for name in raw.split(',').map(str::trim).filter(|n| !n.is_empty()) {
+            for name in names {
                 match index.resolve(name) {
                     NameMatch::Found(id) => ids.push(id),
                     NameMatch::Ambiguous(candidates) => {
@@ -368,18 +387,26 @@ async fn base_skills(
                             "candidates": candidates.iter().map(|c| json!({ "id": c.id, "name": c.name })).collect::<Vec<_>>(),
                         }));
                     }
-                    NameMatch::NotFound => unknown.push(json!({
-                        "input": name,
-                        "did_you_mean": suggest(name, index.names()),
-                    })),
+                    NameMatch::NotFound if unknown.len() < MAX_SUGGESTED_NAMES => {
+                        unknown.push(json!({
+                            "input": name,
+                            "did_you_mean": suggest(name, index.names()),
+                        }))
+                    }
+                    NameMatch::NotFound => unknown.push(json!({ "input": name })),
                 }
             }
             if !unknown.is_empty() {
-                return Err(base_skills_bad_request(format!(
+                let mut message = format!(
                     "見つからないオペレーターがいます（{}人）。unknown の did_you_mean で直して呼び直してください",
                     unknown.len()
-                ))
-                .with("unknown", unknown));
+                );
+                if unknown.len() > MAX_SUGGESTED_NAMES {
+                    message.push_str(&format!(
+                        "（did_you_mean は先頭の{MAX_SUGGESTED_NAMES}人だけに付く）"
+                    ));
+                }
+                return Err(base_skills_bad_request(message).with("unknown", unknown));
             }
             Some(ids)
         }

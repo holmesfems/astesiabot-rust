@@ -39,6 +39,8 @@ const STAGE_NOTE: &str =
      抽選・条件・召喚で増える(count=0 なら条件つきでだけ出る)";
 
 const FIND_DEFAULT_LIMIT: usize = 10;
+/// 部分一致は id も見るので、`enemy_` のような短い語が全部の敵に当たる。認証なしの公開なので上限で応答の大きさを抑える。
+const FIND_MAX_LIMIT: usize = 50;
 const SEARCH_DEFAULT_LIMIT: usize = 50;
 const SEARCH_MAX_LIMIT: usize = 500;
 const STAGE_DEFAULT_LIMIT: usize = 3;
@@ -99,7 +101,7 @@ const FIND: EndpointSpec = EndpointSpec {
         ParamSpec {
             name: "limit",
             required: false,
-            description: "返す敵の数の上限(既定 10)",
+            description: "返す敵の数の上限(既定 10、最大 50)。total は上限で切る前の数",
             kind: ParamKind::Integer,
         },
     ],
@@ -354,10 +356,9 @@ async fn find(Query(params): Params) -> ApiResult {
     check_params(&params, &FIND)?;
     let name = required(&params, "name", &FIND)?;
     let server = parse_server(&params, &FIND)?;
-    let limit = parse_limit(&params, &FIND)?.unwrap_or(FIND_DEFAULT_LIMIT);
+    let limit = parse_limit_up_to(&params, &FIND, FIND_DEFAULT_LIMIT, FIND_MAX_LIMIT)?;
     let engine = EnemySearch::embedded();
-    let mut found = engine.find_by_name(name);
-    found.retain(|e| server.is_none_or(|s| e.server == s));
+    let (total, found) = engine.find(name, server, limit);
     if found.is_empty() {
         return Err(ApiError::new(
             StatusCode::NOT_FOUND,
@@ -366,8 +367,6 @@ async fn find(Query(params): Params) -> ApiResult {
         .with("did_you_mean", suggest(name, engine.names()))
         .with("usage", endpoint_usage(&FIND)));
     }
-    let total = found.len();
-    found.truncate(limit);
     Ok(Json(json!({
         "note": NOTE,
         "total": total,
@@ -583,22 +582,23 @@ fn parse_immunities(
     let Some(value) = param(params, name) else {
         return Ok(Vec::new());
     };
-    value
-        .split(',')
-        .map(str::trim)
-        .filter(|s| !s.is_empty())
-        .map(|item| {
-            IMMUNITY_KEYS
-                .iter()
-                .find(|k| k.eq_ignore_ascii_case(item))
-                .map(|k| k.to_string())
-                .ok_or_else(|| {
-                    bad_request(endpoint, format!("知らない状態異常です: {item}"))
-                        .with("did_you_mean", suggest(item, IMMUNITY_KEYS))
-                        .with("immunities", IMMUNITY_KEYS)
-                })
-        })
-        .collect()
+    // 検索は敵とステージの組ごとにこの一覧をたどるので、同じ名前の繰り返しを残すと
+    // 認証なしの公開 API で、クエリの長さに比例して重い検索をさせられる。
+    let mut keys: Vec<String> = Vec::new();
+    for item in value.split(',').map(str::trim).filter(|s| !s.is_empty()) {
+        let key = IMMUNITY_KEYS
+            .iter()
+            .find(|k| k.eq_ignore_ascii_case(item))
+            .ok_or_else(|| {
+                bad_request(endpoint, format!("知らない状態異常です: {item}"))
+                    .with("did_you_mean", suggest(item, IMMUNITY_KEYS))
+                    .with("immunities", IMMUNITY_KEYS)
+            })?;
+        if !keys.iter().any(|k| k == key) {
+            keys.push(key.to_string());
+        }
+    }
+    Ok(keys)
 }
 
 fn parse_number(

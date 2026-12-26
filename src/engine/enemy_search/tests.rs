@@ -198,6 +198,19 @@ fn find_by_name_prefers_exact_match_over_partial() {
 }
 
 #[test]
+fn find_reports_total_before_the_limit_and_filters_by_server() {
+    let s = search();
+    let find = |server, limit| {
+        let (total, views) = s.find("ジム", server, limit);
+        (total, views.into_iter().map(|v| v.id).collect::<Vec<_>>())
+    };
+    assert_eq!(find(None, 10), (2, vec!["a".to_string(), "b".to_string()]));
+    assert_eq!(find(None, 1), (2, vec!["a".to_string()]));
+    assert_eq!(find(Some(EnemyServer::Global), 1).0, 2);
+    assert_eq!(find(Some(EnemyServer::Mainland), 10), (0, vec![]));
+}
+
+#[test]
 fn view_resolves_linked_enemy_names() {
     let s = search();
     let view = s.get("a").unwrap();

@@ -86,6 +86,28 @@ async fn find_unknown_name_is_404_with_usage() {
 }
 
 #[tokio::test]
+async fn find_caps_the_number_of_enemies() {
+    // 全部の敵の id に当たる語。
+    let (status, body) = get("/api/enemies/find?name=enemy_&limit=50").await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(body["enemies"].as_array().unwrap().len(), 50);
+    assert_eq!(
+        body["total"].as_u64().unwrap(),
+        EnemySearch::embedded().len() as u64
+    );
+
+    let (_, body) = get("/api/enemies/find?name=enemy_").await;
+    assert_eq!(body["enemies"].as_array().unwrap().len(), 10);
+
+    for limit in ["51", "999999"] {
+        let (status, body) = get(&format!("/api/enemies/find?name=enemy_&limit={limit}")).await;
+        assert_eq!(status, StatusCode::BAD_REQUEST, "{limit}");
+        assert_eq!(body["usage"]["path"], "/api/enemies/find", "{limit}");
+        assert!(body.get("enemies").is_none(), "{limit}");
+    }
+}
+
+#[tokio::test]
 async fn detail_by_id_and_name_hint() {
     let (status, body) = get("/api/enemies/enemy_1306_mhtrtl").await;
     assert_eq!(status, StatusCode::OK);
@@ -134,6 +156,35 @@ async fn search_rejects_bad_input_with_hints() {
         let (status, body) = get(&format!("/api/enemies/search?{query}")).await;
         assert_eq!(status, StatusCode::BAD_REQUEST, "{query}: {body}");
         assert!(body.get(hint).is_some(), "{query}: {body}");
+    }
+}
+
+#[test]
+fn repeated_immunities_are_kept_once() {
+    let all_keys = format!("{},", IMMUNITY_KEYS.join(","));
+    let params = HashMap::from([
+        ("affected_by".to_string(), "stun, Sleep,STUN,".repeat(2000)),
+        ("immune_to".to_string(), all_keys.repeat(2000)),
+    ]);
+    let Ok(filter) = parse_filter(&params, &STAGES, 1) else {
+        panic!("繰り返しは400にしない");
+    };
+    assert_eq!(filter.affected_by, ["stun", "sleep"]);
+    assert_eq!(filter.immune_to, IMMUNITY_KEYS);
+}
+
+#[tokio::test]
+async fn repeated_immunities_do_not_change_the_result() {
+    for path in ["search", "stages"] {
+        for name in ["affected_by", "immune_to"] {
+            let once = get(&format!("/api/enemies/{path}?{name}=stun,sleep&limit=5")).await;
+            let repeated = get(&format!(
+                "/api/enemies/{path}?{name}=stun,sleep,stun,stun,sleep&limit=5"
+            ))
+            .await;
+            assert_eq!(once.0, StatusCode::OK, "{path} {name}: {}", once.1);
+            assert_eq!(once, repeated, "{path} {name}");
+        }
     }
 }
 
