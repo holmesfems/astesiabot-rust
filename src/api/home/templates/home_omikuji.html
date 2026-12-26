@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>未座おみくじ | アステシアちゃんbot</title>
+{% include "head_icons.html" %}
+<meta name="description" content="269フレーム後に爆発するスキルを先読みで押し、最後の羊が出る瞬間にどれだけ近づけたかで今年の運勢が決まる、新年の小さな遊びです。">
+<meta name="robots" content="noindex">
+<link rel="canonical" href="{{ base }}/HitsujiOmikuji">
+<meta property="og:type" content="website">
+<meta property="og:title" content="未座おみくじ">
+<meta property="og:description" content="爆ぜるのは、269フレーム先だ。最後の羊が出る瞬間にどれだけ近づけたかで、今年の運勢が決まります。">
+<meta property="og:url" content="{{ base }}/HitsujiOmikuji">
+<meta property="og:locale" content="ja_JP">
+{% include "og_square_image.html" %}
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Shippori+Mincho+B1:wght@500&amp;display=swap&amp;text={{ font_text }}" rel="stylesheet">
+<link rel="stylesheet" href="{{ assets }}/story.css">
+<link rel="stylesheet" href="{{ assets }}/omikuji.css">
+</head>
+<body>
+<div id="sky" aria-hidden="true"><canvas></canvas></div>
+<main data-state="play">
+  <div id="stage"><span id="count" hidden></span></div>
+  <div class="words">
+    <section id="play">
+      <h1>未座おみくじ</h1>
+      <p class="omen">羊が出る前に押せ。<br>爆ぜるのは、<wbr>269フレーム先だ</p>
+      <p class="about">毛刈りの人は、発動の269F後に爆発を起こします。橙をのせた最後の羊が赤い門を出る瞬間に、爆発を合わせてください。1Fでも早いと、羊が残ります。</p>
+      <p id="speed"><b id="stage-name"></b><span id="stage-note"></span></p>
+      <button id="act" class="label" type="button" disabled>始める</button>
+      <p id="say" role="status"><noscript>このおみくじは JavaScript で動きます</noscript></p>
+    </section>
+    <section id="result" hidden>
+      <h2 tabindex="-1">運勢</h2>
+      <p id="record" class="tool"></p>
+      <p id="best"></p>
+      <p class="omen"></p>
+      <p class="about"></p>
+      <dl id="lots"></dl>
+      <div class="acts"><button id="again" class="label" type="button">もう一度</button><button id="copy" class="label" type="button">結果を写す</button></div>
+      <p id="copied" role="status"></p>
+    </section>
+  </div>
+  <a id="back" class="sub" href="/">星図へ戻る</a>
+</main>
+<script type="module" src="{{ assets }}/omikuji.js"></script>
+</body>
+</html>

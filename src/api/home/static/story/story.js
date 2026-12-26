@@ -48,6 +48,7 @@ function startStory() {
       zone = { l: edge + Math.max(56, .05 * vw), r: vw - Math.max(20, .025 * vw), t: .06 * vh, b: .95 * vh };
       // 目次の一番長い名前と文字が重ならない所まで離す
       textL = edge + Math.max(24 + Math.max(...tocLinks.map((a) => a.offsetWidth)) + 14, .115 * vw); textW = .245 * vw;
+      root.style.setProperty("--text-l", `${textL}px`);
       words.forEach((w) => {
         w.style.cssText = `left:${textL}px;width:max-content;max-width:${textW}px`;
         w.style.top = `${Math.min(.44 * vh, vh - w.offsetHeight - 14)}px`;

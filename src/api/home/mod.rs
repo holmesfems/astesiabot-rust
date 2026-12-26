@@ -7,12 +7,14 @@
 //! 文章とリンクはここの `SCENES` だけに書き、場面・目次・一覧をテンプレートがここから作る。
 //! 挿絵の星の座標と環の印は `static/story/scenes.js`（並び順は揃える。テストが確かめる）。
 
+mod omikuji;
+
 use std::collections::BTreeSet;
 use std::hash::{DefaultHasher, Hash, Hasher};
 use std::sync::LazyLock;
 
 use askama::Template;
-use axum::http::HeaderMap;
+use axum::http::{HeaderMap, Uri};
 use axum::response::{Html, Redirect};
 use axum::routing::get;
 use axum::Router;
@@ -207,6 +209,8 @@ struct IndexTemplate<'a> {
     assets: &'static str,
     /// Web フォントに要る文字を `%XX` で並べたもの
     font_text: &'a str,
+    /// 新年のおみくじ（`omikuji.rs`）への入口を出すか
+    omikuji: bool,
 }
 
 /// 配信する JS・CSS・挿絵の中身から作る版。更新したときに、ブラウザや Cloudflare に残った
@@ -234,12 +238,13 @@ static ASSETS: LazyLock<String> = LazyLock::new(|| {
     format!("/home-story/{:016x}", hasher.finish())
 });
 
-fn render(base: String, font_text: &str) -> String {
+fn render(base: String, font_text: &str, omikuji: bool) -> String {
     IndexTemplate {
         base,
         scenes: &SCENES,
         assets: &ASSETS,
         font_text,
+        omikuji,
     }
     .render()
     .unwrap()
@@ -247,8 +252,11 @@ fn render(base: String, font_text: &str) -> String {
 
 /// 日本語フォントは全部読むと重いので、ページに出てくる文字だけを `text=` で頼む。
 /// 一度組み立てた HTML から文字を集めるので、文章を直しても字が欠けない。
-static FONT_TEXT: LazyLock<String> = LazyLock::new(|| {
-    let chars: BTreeSet<char> = render(String::new(), "")
+static FONT_TEXT: LazyLock<String> =
+    LazyLock::new(|| encode_font_text(&render(String::new(), "", true)));
+
+fn encode_font_text(text: &str) -> String {
+    let chars: BTreeSet<char> = text
         .chars()
         .filter(|c| !c.is_control())
         .chain(' '..='~')
@@ -258,10 +266,12 @@ static FONT_TEXT: LazyLock<String> = LazyLock::new(|| {
         encoded.push_str(&format!("%{byte:02X}"));
     }
     encoded
-});
+}
 
-async fn index(headers: HeaderMap) -> Html<String> {
-    Html(render(super::base_url(&headers), &FONT_TEXT))
+async fn index(headers: HeaderMap, uri: Uri) -> Html<String> {
+    // `?omikuji` 付きなら期間の外でも入口を出す（確認用）
+    let omikuji = uri.query() == Some("omikuji") || omikuji::in_season(chrono::Utc::now());
+    Html(render(super::base_url(&headers), &FONT_TEXT, omikuji))
 }
 
 pub fn router<S>() -> Router<S>
@@ -270,6 +280,7 @@ where
 {
     Router::new()
         .route("/", get(index))
+        .route(omikuji::PATH, get(omikuji::index))
         // 公開前の確認に使っていた URL。配ったリンクが切れないように
         .route("/HomeStory", get(|| async { Redirect::permanent("/") }))
         .nest_service("/static", ServeDir::new(STATIC_DIR))
@@ -319,6 +330,15 @@ mod tests {
                 );
             }
         }
+    }
+
+    /// 入口は1つだけで、確認用の `?omikuji` でも出ること。
+    #[tokio::test]
+    async fn omikuji_entrance_can_be_previewed() {
+        let (_, html) = get_text("/?omikuji").await;
+        let href = format!(r#"href="{}""#, omikuji::PATH);
+        assert_eq!(html.matches(&href).count(), 1);
+        assert!(!render(String::new(), "", false).contains(&href));
     }
 
     /// サイトの案内として欠かせない行き先と、データの出典・連絡先が載っていること。
