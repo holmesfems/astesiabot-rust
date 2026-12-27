@@ -51150,48 +51150,7 @@
     {
       "apCost": 9,
       "code": "UR-1",
-      "dropInfos": [
-        {
-          "dropType": "NORMAL_DROP",
-          "itemId": "30011"
-        },
-        {
-          "dropType": "NORMAL_DROP",
-          "itemId": "30061"
-        },
-        {
-          "dropType": "NORMAL_DROP",
-          "itemId": "30031"
-        },
-        {
-          "dropType": "NORMAL_DROP",
-          "itemId": "30021"
-        },
-        {
-          "dropType": "NORMAL_DROP",
-          "itemId": "30041"
-        },
-        {
-          "dropType": "NORMAL_DROP",
-          "itemId": "30051"
-        },
-        {
-          "dropType": "FURNITURE",
-          "itemId": "furni"
-        },
-        {
-          "dropType": "NORMAL_DROP",
-          "itemId": null
-        },
-        {
-          "dropType": "SPECIAL_DROP",
-          "itemId": null
-        },
-        {
-          "dropType": "EXTRA_DROP",
-          "itemId": null
-        }
-      ],
+      "dropInfos": [],
       "minClearTime": 162000.0,
       "stageId": "act47side_01_rep",
       "stageType": "ACTIVITY",
@@ -51200,48 +51159,7 @@
     {
       "apCost": 9,
       "code": "UR-2",
-      "dropInfos": [
-        {
-          "dropType": "NORMAL_DROP",
-          "itemId": "30011"
-        },
-        {
-          "dropType": "NORMAL_DROP",
-          "itemId": "30061"
-        },
-        {
-          "dropType": "NORMAL_DROP",
-          "itemId": "30031"
-        },
-        {
-          "dropType": "NORMAL_DROP",
-          "itemId": "30021"
-        },
-        {
-          "dropType": "NORMAL_DROP",
-          "itemId": "30041"
-        },
-        {
-          "dropType": "NORMAL_DROP",
-          "itemId": "30051"
-        },
-        {
-          "dropType": "FURNITURE",
-          "itemId": "furni"
-        },
-        {
-          "dropType": "NORMAL_DROP",
-          "itemId": null
-        },
-        {
-          "dropType": "SPECIAL_DROP",
-          "itemId": null
-        },
-        {
-          "dropType": "EXTRA_DROP",
-          "itemId": null
-        }
-      ],
+      "dropInfos": [],
       "minClearTime": 187000.0,
       "stageId": "act47side_02_rep",
       "stageType": "ACTIVITY",
@@ -51250,32 +51168,7 @@
     {
       "apCost": 12,
       "code": "UR-3",
-      "dropInfos": [
-        {
-          "dropType": "NORMAL_DROP",
-          "itemId": "30022"
-        },
-        {
-          "dropType": "NORMAL_DROP",
-          "itemId": "30052"
-        },
-        {
-          "dropType": "FURNITURE",
-          "itemId": "furni"
-        },
-        {
-          "dropType": "NORMAL_DROP",
-          "itemId": null
-        },
-        {
-          "dropType": "SPECIAL_DROP",
-          "itemId": null
-        },
-        {
-          "dropType": "EXTRA_DROP",
-          "itemId": null
-        }
-      ],
+      "dropInfos": [],
       "minClearTime": 185000.0,
       "stageId": "act47side_03_rep",
       "stageType": "ACTIVITY",
@@ -51284,32 +51177,7 @@
     {
       "apCost": 12,
       "code": "UR-4",
-      "dropInfos": [
-        {
-          "dropType": "NORMAL_DROP",
-          "itemId": "30062"
-        },
-        {
-          "dropType": "NORMAL_DROP",
-          "itemId": "30052"
-        },
-        {
-          "dropType": "FURNITURE",
-          "itemId": "furni"
-        },
-        {
-          "dropType": "NORMAL_DROP",
-          "itemId": null
-        },
-        {
-          "dropType": "SPECIAL_DROP",
-          "itemId": null
-        },
-        {
-          "dropType": "EXTRA_DROP",
-          "itemId": null
-        }
-      ],
+      "dropInfos": [],
       "minClearTime": 224000.0,
       "stageId": "act47side_04_rep",
       "stageType": "ACTIVITY",
@@ -51318,32 +51186,7 @@
     {
       "apCost": 12,
       "code": "UR-5",
-      "dropInfos": [
-        {
-          "dropType": "NORMAL_DROP",
-          "itemId": "30012"
-        },
-        {
-          "dropType": "NORMAL_DROP",
-          "itemId": "30022"
-        },
-        {
-          "dropType": "FURNITURE",
-          "itemId": "furni"
-        },
-        {
-          "dropType": "NORMAL_DROP",
-          "itemId": null
-        },
-        {
-          "dropType": "SPECIAL_DROP",
-          "itemId": null
-        },
-        {
-          "dropType": "EXTRA_DROP",
-          "itemId": null
-        }
-      ],
+      "dropInfos": [],
       "minClearTime": 180000.0,
       "stageId": "act47side_05_rep",
       "stageType": "ACTIVITY",
@@ -51352,28 +51195,7 @@
     {
       "apCost": 21,
       "code": "UR-6",
-      "dropInfos": [
-        {
-          "dropType": "NORMAL_DROP",
-          "itemId": "30033"
-        },
-        {
-          "dropType": "FURNITURE",
-          "itemId": "furni"
-        },
-        {
-          "dropType": "NORMAL_DROP",
-          "itemId": null
-        },
-        {
-          "dropType": "SPECIAL_DROP",
-          "itemId": null
-        },
-        {
-          "dropType": "EXTRA_DROP",
-          "itemId": null
-        }
-      ],
+      "dropInfos": [],
       "minClearTime": 187000.0,
       "stageId": "act47side_06_rep",
       "stageType": "ACTIVITY",
@@ -51382,28 +51204,7 @@
     {
       "apCost": 21,
       "code": "UR-7",
-      "dropInfos": [
-        {
-          "dropType": "NORMAL_DROP",
-          "itemId": "31023"
-        },
-        {
-          "dropType": "FURNITURE",
-          "itemId": "furni"
-        },
-        {
-          "dropType": "NORMAL_DROP",
-          "itemId": null
-        },
-        {
-          "dropType": "SPECIAL_DROP",
-          "itemId": null
-        },
-        {
-          "dropType": "EXTRA_DROP",
-          "itemId": null
-        }
-      ],
+      "dropInfos": [],
       "minClearTime": 204000.0,
       "stageId": "act47side_07_rep",
       "stageType": "ACTIVITY",
@@ -51412,28 +51213,7 @@
     {
       "apCost": 21,
       "code": "UR-8",
-      "dropInfos": [
-        {
-          "dropType": "NORMAL_DROP",
-          "itemId": "31033"
-        },
-        {
-          "dropType": "FURNITURE",
-          "itemId": "furni"
-        },
-        {
-          "dropType": "NORMAL_DROP",
-          "itemId": null
-        },
-        {
-          "dropType": "SPECIAL_DROP",
-          "itemId": null
-        },
-        {
-          "dropType": "EXTRA_DROP",
-          "itemId": null
-        }
-      ],
+      "dropInfos": [],
       "minClearTime": 346000.0,
       "stageId": "act47side_08_rep",
       "stageType": "ACTIVITY",
