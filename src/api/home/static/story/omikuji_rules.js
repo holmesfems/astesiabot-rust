@@ -1,73 +1,50 @@
-// 未座おみくじの盤面・判定・運勢（DOM に触らない。verify.mjs で確かめる）。
+// 未座おみくじ（居合毛刈り）の間合い・判定・運勢（DOM に触らない。verify.mjs で確かめる）。時間は秒。
 // ここに書いた文字は、omikuji.rs がページの Web フォントに入れる
 export const FPS = 30;
 const pick = (list, rand) => list[Math.min(list.length - 1, Math.floor(rand() * list.length))];
-/** 発動から爆発のダメージまで（フレーム） */
-export const LEAD = 269;
-export const COLS = 5, ROWS = 3;
-/** 人は右を向いて立ち、羊は赤い門から左へ歩いてくる */
-export const PIECE = [2, 1], GATE = [4, 1], GOAL = [0, 1];
-/** 爆発の範囲。前向きの 3×3 マスで、人のいる列から前へ 3 列ぶん */
-export const inRange = ([x, y]) => x >= PIECE[0] - .5 && x <= PIECE[0] + 2.5 && Math.abs(y - PIECE[1]) <= 1.5;
-
-/** 予告の帯に映る長さ（フレーム） */
-export const HORIZON = 12 * FPS;
-/** 大吉を引くと次の面へ進む。lane: 出現の予告が出る。ruler: 予告に秒の目盛りが付く */
-export const STAGES = [
-  { name: "一の面", lane: true, ruler: true, note: "予告の目盛りは一秒おき" },
-  { name: "二の面", lane: true, ruler: false, note: "目盛りが消えた。帯の長さは十二秒" },
-  { name: "三の面", lane: false, ruler: false },
-];
-/** 予告のない面で、羊が出てくる間隔（フレーム） */
-const BEATS = [90, 67, 54];
-const PACE = 40;             // 羊が1マス歩くフレーム数
-
-/** 1回ぶんの羊の群れ。spawns: 門を出るフレーム。beat: 等間隔の面での間隔 */
-export function herd(stage, rand = Math.random) {
-  if (!stage.lane) {
-    const beat = pick(BEATS, rand), count = Math.ceil((LEAD + 60) / beat) + 1;
-    return { beat, spawns: Array.from({ length: count }, (_, i) => 60 + beat * i) };
+/** フェイント。sec: 見せる長さ。line: 釣られたときのひとこと */
+export const FEINTS = {
+  sneeze: { sec: .75, line: "くしゃみに、釣られた" },
+  mikan: { sec: .9, line: "みかんは、落ちなかった" },
+  comet: { sec: .6, line: "それは、ただの流れ星" },
+  hatena: { sec: .6, line: "「？」と「！」は、違う" },
+};
+/** 合図からこれだけ放っておくと、毛が固まって弾かれる */
+export const PATIENCE = 1.2;
+/** 1回ぶんの間合い。feints: [{ at, kind }]、signal: 本物の合図 */
+export function plan(rand = Math.random) {
+  const kinds = Object.keys(FEINTS), roll = rand(), n = roll < .15 ? 0 : roll < .5 ? 1 : roll < .85 ? 2 : 3, feints = [];
+  let t = 1.2 + rand();
+  for (let i = 0; i < n; i++) {
+    const kind = pick(kinds, rand); kinds.splice(kinds.indexOf(kind), 1);   // 同じものは続けて出さない
+    feints.push({ at: t, kind }); t += FEINTS[kind].sec + .2 + .8 * rand();
   }
-  const spawns = [390 + Math.floor(90 * rand())];
-  while (spawns.length < 4) { spawns.unshift(spawns[0] - 45 - Math.floor(55 * rand())); }
-  return { beat: null, spawns };
+  return { feints, signal: t + .8 * rand() };
 }
-/** フレーム f に羊 i がいる横の位置。まだ門を出ていなければ null。前の羊から順に、人の手前で詰まる */
-export function place({ spawns }, i, f) {
-  if (f < spawns[i]) { return null; }
-  const stop = PIECE[0] + .95 + i * Math.min(.3, .95 / (spawns.length - 1));
-  return Math.max(stop, GATE[0] - (f - spawns[i]) / PACE);
-}
-
-/** フレーム press に発動した結果。best: 最後の羊が出るフレーム。loss: そこからの遅れ（負なら、まだ出ていない） */
-export function judge(flock, press) {
-  const hit = press + LEAD, best = flock.spawns.at(-1);
-  const caught = flock.spawns.map((_, i) => { const x = place(flock, i, hit); return x !== null && inRange([x, GATE[1]]); });
-  return { press, hit, best, loss: hit - best, caught };
-}
-
-/** within: 最速から何フレーム遅れまでか。level: 下の LOTS をどこから引くか（0 が良いほう） */
+/** within: 合図から何フレーム（30fps）以内か。画面とタッチの遅れ（2F ほど）も込み */
 export const GRADES = [
-  { name: "大吉", within: 0, level: 0, omens: [
-    ["一フレームの狂いもない。<br>狂っているのは、<wbr>あなたのほうだ", "狙ったものが、狙ったとおりに当たる年"],
-    ["星は羊を選んだ。<br>あなたは、<wbr>その前に押していた", "先を読んだぶんだけ報われる年"] ] },
-  { name: "吉", within: 3, level: 0, omens: [
-    ["まばたき一つぶん、<br>星が遅れた", "ほぼ思いどおりに進む年。あとは寝不足に注意"],
-    ["惜しいと言えるのは、<br>近い者だけである", "あと一歩が、ちゃんと届く年"] ] },
-  { name: "中吉", within: 10, level: 1, omens: [
-    ["半分まで満ちた星を、<br>人は満天と呼ぶ", "ほどほどが、いちばん長続きする年"],
-    ["毛は飛んだ。<br>時計だけが、<wbr>少し進んでいた", "結果はついてくる年。細かいことは気にしない"] ] },
-  { name: "小吉", within: 30, level: 1, omens: [
-    ["小さな星ほど、<br>近くで見ると熱い", "地味な積み重ねが効く年"],
-    ["一秒を笑う者は、<br>三十フレームに泣く", "早めの準備が効いてくる年"] ] },
-  { name: "末吉", within: Infinity, level: 2, omens: [
-    ["遅れて届く光ほど、<br>遠くから来ている", "年の後半に向けてよくなる年"],
-    ["羊は急がない。<br>あなたも、<wbr>急がなかった", "のんびり進めて、のんびり届く年"] ] },
+  { name: "大吉", within: 8, level: 0, line: "羊は、まだ気づいていない" },
+  { name: "吉", within: 10, level: 0, line: "見事。羊だけが、少し寒い" },
+  { name: "中吉", within: 13, level: 1, line: "刈れた。羊と目が合った" },
+  { name: "小吉", within: 18, level: 1, line: "羊が、待ってくれた" },
+  { name: "末吉", within: Infinity, level: 2, line: "羊が、刈りやすい向きに直ってくれた" },
 ];
-/** 最後の羊を逃したとき */
-export const MISS = { name: "凶", level: 2, omens: [
-  ["一匹、残った。<br>羊は、<wbr>あなたより長く起きている", "あせりは禁物。ひと呼吸おくと間に合う年"],
-  ["星は落ちた。<br>羊は、<wbr>そのあとに来た", "空振りしても元が取れる年。次はもう少し待つ"] ] };
+/** 弾かれたとき */
+export const MISS = { name: "凶", level: 2, late: "毛が、もう固まっていた", early: "まだ、何も起きていなかった" };
+export const frames = (sec) => Math.floor(sec * FPS);
+export const gradeOf = (sec) => GRADES.find((g) => frames(sec) <= g.within);
+/** 合図の前に刈った時刻から、釣られたフェイント（なければ null） */
+export const luredBy = ({ feints }, t) => feints.findLast(({ at, kind }) => t >= at && t < at + FEINTS[kind].sec + .35)?.kind ?? null;
+/** 運勢ごとの演出（刈ってからの秒数）。良いほど長く豪華になる。
+ * first: 一の太刀。many: 遅れて走る斬撃の数（from〜to の間）。turn・second: 振り向いて、二の太刀。chin: 納刀して毛が落ちる。tell: 運勢を出す */
+export const SHOWS = {
+  大吉: { cutin: .85, first: .9, many: 28, from: 1.2, to: 1.9, turn: 2.15, second: 2.5, chin: 3.1, tell: 3.5 },
+  吉: { first: 0, many: 10, from: .35, to: .7, chin: 1.1, tell: 1.45 },
+  中吉: { first: 0, many: 3, from: .3, to: .48, chin: .85, tell: 1.2 },
+  小吉: { first: 0, many: 0, chin: .65, tell: 1.05 },
+  末吉: { first: .5, many: 0, chin: 1.1, tell: 1.6 },
+  凶: { first: 0, many: 0, tell: 1.25 },
+};
 
 /** おみくじの各項目。良いほうから並べ、level から 3 つのどれかを引く */
 export const LOTS = [
@@ -77,17 +54,15 @@ export const LOTS = [
 ];
 const LEVELS = 3;
 
-export const gradeOf = (loss) => loss < 0 ? MISS : GRADES.find((g) => loss <= g.within);
-/** 運勢。等級は腕で決まり、文章だけを引く。rand は 0 以上 1 未満を返す関数 */
-export function draw(loss, rand = Math.random) {
-  const grade = gradeOf(loss), [omen, about] = pick(grade.omens, rand);
-  return { grade: grade.name, omen, about, lots: LOTS.map(([name, lines]) => [name, pick(lines.slice(grade.level, grade.level + LEVELS), rand)]) };
+/** 結果。kind: cut（刈れた。sec は合図からの秒数）か early（お手つき。lure は釣られたフェイント）か late（時間切れ） */
+export function judge({ kind, sec, lure }) {
+  if (kind === "cut") { const { name, line } = gradeOf(sec); return { grade: name, line, record: `${frames(sec)}F（${sec.toFixed(2)}秒）` }; }
+  return { grade: MISS.name, line: kind === "late" ? MISS.late : FEINTS[lure]?.line ?? MISS.early, record: kind === "late" ? "時間切れ" : "お手つき" };
 }
-
-/** 記録の一行 */
-export const record = ({ hit, loss }) => loss < 0 ? `${-loss}F早く、最後の羊が残った` : `${hit}Fで撃破（最速${loss ? `から+${loss}F` : ""}）`;
-
+/** 各項目の文章。等級は腕で決まり、ここだけを引く。rand は 0 以上 1 未満を返す関数 */
+export function draw(grade, rand = Math.random) {
+  const { level } = [...GRADES, MISS].find((g) => g.name === grade);
+  return LOTS.map(([name, lines]) => [name, pick(lines.slice(level, level + LEVELS), rand)]);
+}
 /** 貼り付け用の文章 */
-export function shareText({ grade, omen, lots }, verdict, stage, url) {
-  return [`【未座おみくじ】${grade}`, `${stage.name} ${record(verdict)}`, omen.replace(/<[^>]*>/g, ""), ...lots.map(([name, line]) => `${name}: ${line}`), ...(url ? [url] : [])].join("\n");
-}
+export const shareText = ({ grade, line, record }, lots, url) => [`【未座おみくじ】${grade}`, `居合毛刈り ${record}`, line, ...lots.map(([name, text]) => `${name}: ${text}`), ...(url ? [url] : [])].join("\n");

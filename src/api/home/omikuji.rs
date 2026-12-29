@@ -1,8 +1,7 @@
-//! 新年の小さな遊び「未座おみくじ」。269F後に爆発するスキルを先読みで押し、
-//! 最後の羊が門を出た瞬間にどれだけ近づけたかで今年の運勢が決まる。
+//! 新年の小さな遊び「未座おみくじ」。羊が光った瞬間に刈る居合で、反応の速さで今年の運勢が決まる。
 //!
 //! 遊びも判定もブラウザだけで済ませ、サーバーは何も受け取らず、何も残さない。
-//! 盤面・判定・運勢の文章は `static/story/omikuji_rules.js` だけに書く。
+//! 間合い・判定・運勢の文章は `static/story/omikuji_rules.js` だけに書く。
 //! トップの入口は `in_season` の間だけ出る。ページはいつでも開ける（配ったリンクを切らさない）。
 
 use std::sync::LazyLock;
@@ -49,7 +48,7 @@ fn render(base: String, font_text: &str) -> String {
 /// 運勢の文章と操作中のひとことは JS が出すので、その文字もフォントに入れる。
 static FONT_TEXT: LazyLock<String> = LazyLock::new(|| {
     let mut text = render(String::new(), "");
-    for file in ["omikuji_rules.js", "omikuji_field.js", "omikuji.js"] {
+    for file in ["omikuji_rules.js", "omikuji_art.js", "omikuji.js"] {
         text += &std::fs::read_to_string(format!("{STORY_DIR}/{file}")).unwrap_or_default();
     }
     encode_font_text(&text)
@@ -93,7 +92,7 @@ mod tests {
     /// JS だけが出す文字も、頼むフォントに入っていること。
     #[test]
     fn font_covers_the_fortunes() {
-        for c in ["凶", "橙", "撃", "写"] {
+        for c in ["凶", "固", "腰", "写"] {
             let encoded: String = c.bytes().map(|b| format!("%{b:02X}")).collect();
             assert!(FONT_TEXT.contains(&encoded), "{c}");
         }
