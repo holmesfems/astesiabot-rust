@@ -70,6 +70,9 @@
   <h1>アステシアちゃんbot</h1>
   <p>F鯖を支えるbotと、便利ツールのご案内</p>
 </header>
+{%- if omikuji %}
+<a id="omikuji" href="/HitsujiOmikuji">未座おみくじ</a>
+{%- endif %}
 <nav id="toc" aria-label="ツールの一覧">
 {%- for s in scenes %}
   <a href="#{{ s.id }}">{{ s.short }}</a>

@@ -72,7 +72,7 @@ python skills/tests/test_arknights_base_shift.py   # 配布するスキルのス
   YouTube 関係など）。足りないと起動時に panic する（YouTube のお知らせだけは任意で、無ければ起動しない）。
 - 動作確認の URL: `/recruitment/`（POST）、`/WLBatterySimulator`、`/EFRecipeCalculator`、
   `/LodChestSolver`（`/en`）、`/FrameKillCalculator`（`/catalog.json`）、
-  `/api/risei`、`/api/operators/profile`、`/api/operators/base_skills`、`/api/recruitment/calc`、`/mcp`（POST。MCP）、`/ArknightsMCP`（MCP の案内）、`/skills/arknights-base-shift.zip`（配布するスキル）、`/robots.txt`、`/sitemap.xml`。
+  `/api/risei`、`/api/operators/profile`、`/api/operators/base_skills`、`/api/recruitment/calc`、`/mcp`（POST。MCP）、`/ArknightsMCP`（MCP の案内）、`/HitsujiOmikuji`（新年の遊び）、`/skills/arknights-base-shift.zip`（配布するスキル）、`/robots.txt`、`/sitemap.xml`。
 
 ## Windows での注意
 

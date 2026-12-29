@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>未座おみくじ | アステシアちゃんbot</title>
+{% include "head_icons.html" %}
+<meta name="description" content="羊が光った瞬間に刈る居合の勝負。反応の速さで今年の運勢が決まる、新年の小さな遊びです。">
+<meta name="robots" content="noindex">
+<link rel="canonical" href="{{ base }}/HitsujiOmikuji">
+<meta property="og:type" content="website">
+<meta property="og:title" content="未座おみくじ">
+<meta property="og:description" content="羊が光ったら、刈れ。反応の速さで、今年の運勢が決まります。">
+<meta property="og:url" content="{{ base }}/HitsujiOmikuji">
+<meta property="og:locale" content="ja_JP">
+{% include "og_square_image.html" %}
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Shippori+Mincho+B1:wght@500&amp;display=swap&amp;text={{ font_text }}" rel="stylesheet">
+<link rel="stylesheet" href="{{ assets }}/story.css">
+<link rel="stylesheet" href="{{ assets }}/omikuji.css">
+</head>
+<body>
+<main data-state="ready">
+  <h1>未座おみくじ</h1>
+  <p id="say" role="status">羊が光ったら、刈れ。釣られたら、弾かれる</p>
+  <div id="stage"></div>
+  <button id="act" class="label" type="button" disabled>構える</button>
+  <noscript><p>このおみくじは JavaScript で動きます</p></noscript>
+  <section id="result" aria-label="今年の運勢">
+    <div id="slip" aria-live="polite"><p class="name">未座おみくじ</p><h2>大吉</h2><p class="line"></p><div id="lots"></div></div>
+    <button id="copy" type="button">結果を写す</button>
+    <p id="copied" role="status"></p>
+  </section>
+  <a id="back" class="sub" href="/">星図へ戻る</a>
+</main>
+<script type="module" src="{{ assets }}/omikuji.js"></script>
+</body>
+</html>
