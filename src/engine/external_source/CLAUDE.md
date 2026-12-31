@@ -20,7 +20,7 @@ bot にも api にも依存しない。fetch 失敗の扱いと Seed の運用�
 一覧は `mod.rs` の `SEED_JOBS`。情報源ごとに1ファイル（または1フォルダ）で、Seed は `data/seed/` の同じ名前の `.json`。
 
 - penguin-stats の matrix は CN 固定で取る。ステージごとの集計は risei_calculator_engine 側でする。
-- `jp_first_seen`・`enemy_data`・`stage_enemies`・`mainland_only` は Source ではない（下記）。
+- `jp_first_seen`・`enemy_data`・`stage_enemies`・`mainland_only`・`glossary` は Source ではない（下記）。
 
 `data/seed/operator_names.json` は統合前の古い Seed。regen_seeds では更新しないが、
 名前解決が壊れていないかのゴールデン参照として意図的に残している。
@@ -115,6 +115,15 @@ bot にも api にも依存しない。fetch 失敗の扱いと Seed の運用�
   `engine/enemy_search/waves.rs`。出る時刻は preDelay と間隔から出し、fragment は前の動作が全部終わってから次が始まるとみなす。
 - 補正の計算は `engine/enemy_search/stages.rs`。`ebuff_weight` は名前と違って重量への加算、`enemy_attribute_mul` と
   `ebuff_attribute` は重なれば全部掛け合わせる（5-10 強襲のメフィストの HP で実測済み。テストが値を固定している）。
+
+## 用語・名前の日中対訳（glossary/）
+
+- **Seed だけで持つ**（`include_str!` で埋め込み、実行時は fetch しない）。CN/JP の同じ表を id で突き合わせる。
+- 仮訳（`customOperatorZhToJa.yaml`・`customItemZhToJa.yaml`）は `ja` に入れず `ja_provisional` に分ける。
+- 名前の組が同じものは1件にまとめる。用語は名前が同じで中身の違うものがあるので、説明まで同じときだけまとめる。
+- 用語の使用例は、説明文に付いた用語のタグ（`<$ba.weightless>`）を手がかりに、CN/JP の同じスキル・素質・敵の能力・
+  基地スキルの文を対で取る。どの説明文にもタグで出てこない用語には例が無い（モジュールの説明文は見ない）。
+- どれかの表が片方の言語で空なら fetch 失敗にする（全部が「未訳」になるのを防ぐ）。
 
 ## 大陸版にだけあるもの（mainland_only.rs）
 

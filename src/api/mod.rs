@@ -2,6 +2,7 @@ mod ef_recipe_calculator;
 mod enemies;
 mod fk;
 pub mod fk_kill_calculator;
+mod glossary;
 mod home;
 mod legacy_host_redirect;
 mod lod_chest_solver;

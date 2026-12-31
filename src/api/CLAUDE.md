@@ -68,6 +68,10 @@
   `engine/fk_data_search` で照合してから完全一致で引き、無ければ404で `did_you_mean`、表にいる候補が複数なら400で
   `candidates`。それ以外は200で `status`（found / needs_skill_selection / skill_not_found）。表の鮮度は
   `AppState.fk_data_search`（/fksearch・FK計算機と同じ時計）。出典は README・トップにも出さない（オーナーの判断）。
+- `glossary/` … `GET /api/glossary/search`（MCP の `term_search`。用語・名前の日中対訳。認証なし公開）。データは埋め込みの
+  Seed で状態を持たないが、ツールにする API 群なので `GROUPS` から run_api に載る（serve_web には無い）。
+  `ja` には日本版の公式の表記だけを入れ、仮訳は `ja_provisional` に分けて `ja_status`（公式訳 / 仮訳 / 未訳）で知らせる
+  （公式訳だと思って台本などに使われるのを防ぐ）。説明文から引けるのは用語だけで、名前に当たったものより後に並べる。
 - `mcp/` … `POST /mcp`（MCP サーバー。Streamable HTTP・stateless・認証なし・読むだけ）。ツールは
   `tool_catalog.rs` の `GROUPS` の `EndpointSpec` から作る（`mcp_tool` が名前、`params` と `path_params` の `kind` が
   inputSchema の型）。呼ばれたら同じ REST をプロセス内で GET して JSON をそのまま返すので、新しい

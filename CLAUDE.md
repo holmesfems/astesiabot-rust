@@ -72,7 +72,7 @@ python skills/tests/test_arknights_base_shift.py   # 配布するスキルのス
   YouTube 関係など）。足りないと起動時に panic する（YouTube のお知らせだけは任意で、無ければ起動しない）。
 - 動作確認の URL: `/recruitment/`（POST）、`/WLBatterySimulator`、`/EFRecipeCalculator`、
   `/LodChestSolver`（`/en`）、`/FrameKillCalculator`（`/catalog.json`）、
-  `/api/risei`、`/api/operators/profile`、`/api/operators/base_skills`、`/api/recruitment/calc`、`/mcp`（POST。MCP）、`/ArknightsMCP`（MCP の案内）、`/HitsujiOmikuji`（新年の遊び）、`/skills/arknights-base-shift.zip`（配布するスキル）、`/robots.txt`、`/sitemap.xml`。
+  `/api/risei`、`/api/operators/profile`、`/api/operators/base_skills`、`/api/recruitment/calc`、`/api/glossary/search`、`/mcp`（POST。MCP）、`/ArknightsMCP`（MCP の案内）、`/HitsujiOmikuji`（新年の遊び）、`/skills/arknights-base-shift.zip`（配布するスキル）、`/robots.txt`、`/sitemap.xml`。
 
 ## Windows での注意
 
@@ -102,6 +102,7 @@ src/
 │   ├── operator_name/        … オペレーター名の照合（表記ゆれ・別名・異格・アーミヤの職業違い）
 │   ├── operator_profile/     … オペレーターの性能まとめ（ステータス・範囲・素質・スキル・モジュール・召喚物）
 │   ├── base_skill/           … 基地スキルの絞り込み（施設・手持ち・キーワード。シフトは組まない）
+│   ├── glossary/             … 用語・名前の日中対訳の検索
 │   └── fk_kill_calc/         … フレームキル計算機のカタログ組み立て
 ├── api/               … axum。/recruitment/、/api/risei/*、/api/operators/*、各 Web UI ツール
 └── bot/               … Discord bot。コマンドとチャンネルごとのサービス
