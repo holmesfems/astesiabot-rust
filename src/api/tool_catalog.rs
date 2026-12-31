@@ -11,7 +11,7 @@
 mod tests;
 
 use crate::api::rest_common::{EndpointSpec, ParamKind, ParamSpec};
-use crate::api::{enemies, fk, operators, recruit_api, risei};
+use crate::api::{enemies, fk, glossary, operators, recruit_api, risei};
 use crate::engine::external_source::ExternalSourceRegistry;
 use crate::engine::fk_data_search::FkDataSearchEngine;
 use crate::engine::recruit::RecruitEngine;
@@ -25,7 +25,7 @@ use std::sync::Arc;
 use tower::ServiceExt;
 
 /// MCP の instructions の前置き（外のクライアント向けの言い方。会話には入れない）。
-const MCP_OVERVIEW: &str = "アークナイツ（明日方舟 / Arknights）の理性効率・理性価値・オペレーターの育成コスト（risei_* / operator_*）、オペレーターの性能（operator_profile）・基地スキル（base_skills）、敵のステータス（enemy_*）、公開求人のタグ計算（recruit_*）、フレームキル（FK）の情報（fk_search）を返す。Discord bot astesiabot と同じ計算結果。結果だけを返すので、どれを選ぶかは自分で決める。";
+const MCP_OVERVIEW: &str = "アークナイツ（明日方舟 / Arknights）の理性効率・理性価値・オペレーターの育成コスト（risei_* / operator_*）、オペレーターの性能（operator_profile）・基地スキル（base_skills）、敵のステータス（enemy_*）、公開求人のタグ計算（recruit_*）、フレームキル（FK）の情報（fk_search）、用語・名前の日中対訳（term_search）を返す。Discord bot astesiabot と同じ計算結果。結果だけを返すので、どれを選ぶかは自分で決める。";
 
 /// ツールの使い方。MCP の instructions と会話（占い館・メンション会話）の instructions で共用する。
 pub(crate) const TOOL_GUIDE: &str = "- アークナイツの効率・素材・敵の数値は、記憶や Wiki の知識で答えず、必ずツールで調べる。
@@ -34,6 +34,7 @@ pub(crate) const TOOL_GUIDE: &str = "- アークナイツの効率・素材・�
 - 基地スキルは base_skills で調べる（記憶で答えない）。シフトを組むときは手持ちを operators に並べ、施設の数・交代の回数はユーザーに確かめる。スキルの条件は説明文と terms（用語の中身）を読んで判断する。
 - 公開求人のタグは、画面の表示どおりの文字で recruit_calc に渡す（翻訳しない。言語で日本版か大陸版かを判別する）。応答の tags で読み方を確かめる。
 - フレームキル（FK）の数は fk_search で調べる。スキルが複数あれば choices の skill で呼び直す。
+- 中国語の用語・名前の日本語訳（その逆も）は、自分で訳さず term_search で調べる。ja_status が 仮訳（ja_provisional）・未訳 のときは、公式訳ではないと伝える。他のツールに渡す日本語名が分からないときもこれで引く。
 - 間違った引数には {error, did_you_mean?, usage?} が返る。did_you_mean の候補で呼び直す。
 - 効率・ドロップ率などの比率は 1.0 = 100%。理性価値は penguin-stats のドロップデータから120分ごとに再計算され、updated_at（UTC）が計算時刻。数値を引用するときはこの日時も添える。
 - server=global は日本版（グローバル版）基準、mainland は大陸版基準（新ステージ・新素材込み）。
@@ -82,6 +83,10 @@ fn fk_router(deps: &ToolDeps) -> Router {
     fk::router(deps.fk_data_search.clone(), deps.external_source.clone())
 }
 
+fn glossary_router(_: &ToolDeps) -> Router {
+    glossary::router()
+}
+
 /// ツールにする API 群の唯一の一覧（ツールの並び順もこの順）。
 const GROUPS: &[ToolGroup] = &[
     ToolGroup {
@@ -103,6 +108,10 @@ const GROUPS: &[ToolGroup] = &[
     ToolGroup {
         endpoints: fk::endpoints,
         router: fk_router,
+    },
+    ToolGroup {
+        endpoints: glossary::endpoints,
+        router: glossary_router,
     },
 ];
 

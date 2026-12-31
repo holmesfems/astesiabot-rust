@@ -6,6 +6,7 @@ mod combat_detail;
 pub mod enemy_data;
 pub mod fk_data;
 pub mod formulas;
+pub mod glossary;
 pub mod http;
 pub mod item_names;
 pub mod jp_first_seen;
@@ -244,6 +245,13 @@ pub const SEED_JOBS: &[SeedJob] = &[
         name: "stage_enemies",
         path: stage_enemies::SEED_PATH,
         update: stage_enemies::update_seed,
+        seed_only: true,
+    },
+    // Source ではない（実行時はfetchしない）。用語・名前の日中対訳。
+    SeedJob {
+        name: "glossary",
+        path: glossary::SEED_PATH,
+        update: glossary::update_seed,
         seed_only: true,
     },
 ];

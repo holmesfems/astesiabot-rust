@@ -166,7 +166,7 @@ async fn fetch_impl() -> Result<BaseSkills, FetchError> {
 
 /// 色・用語のタグを外した文と、出てきた用語の id（出てくる順・重複なし）。
 /// タグは `<@…>` / `<$…>` で始まり `</>` で閉じる（入れ子あり）。
-fn strip_tags(text: &str) -> (String, Vec<String>) {
+pub(super) fn strip_tags(text: &str) -> (String, Vec<String>) {
     let mut out = String::with_capacity(text.len());
     let mut terms: Vec<String> = Vec::new();
     let mut rest = text;

@@ -276,7 +276,7 @@ fn examples_fit_the_strict_schema() {
 /// `risei_*` のような書き方はその前置きのツールがあればよい。
 #[test]
 fn names_in_the_tool_guide_exist() {
-    let response_fields = ["did_you_mean", "updated_at"];
+    let response_fields = ["did_you_mean", "updated_at", "ja_provisional", "ja_status"];
     let defs = tool_defs();
     let known = |word: &str| -> bool {
         if let Some(prefix) = word.strip_suffix('*') {
