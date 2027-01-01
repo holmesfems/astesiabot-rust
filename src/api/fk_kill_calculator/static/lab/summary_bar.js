@@ -35,13 +35,14 @@ function hold(at) {
   document.body.classList.toggle("hud-held",at !== null);
 }
 
-// 固定中の位置ではなく、ページに並んだ位置で判定欄が帯に隠れるかを見る。境目でも表示が往復しない。
+// 固定中の位置ではなく、ページに並んだ位置で合計の見出しが上端を越えるかを見る。境目でも表示が往復せず、
+// 合計がどちらにも見えない位置を作らない。
 function sync() {
   const hud = $("hud");
   if (!hud) return;
   const passed = narrow.matches && !document.body.classList.contains("starting") &&
-    $("app").getBoundingClientRect().top + $("verdict-section").getBoundingClientRect().bottom -
-      hud.getBoundingClientRect().top < bar.offsetHeight;
+    $("app").getBoundingClientRect().top + hud.querySelector(".damage-heading").getBoundingClientRect().top <
+      hud.getBoundingClientRect().top;
   const editing = hud.querySelector("[data-fly][aria-expanded=true]");
   if (heldAt !== null && !editing && (!passed || Math.abs(scrollY - heldAt) > 12)) hold(null);
   bar.classList.toggle("is-shown",passed);
