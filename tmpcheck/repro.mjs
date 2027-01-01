@@ -27,7 +27,7 @@ for (const [name,type] of [["chromium",pw.chromium],["webkit",pw.webkit]]) {
       await p.screenshot({path:`shots/${tag.replaceAll(" ","_")}.png`});
       if (!r.seen||!r.focus) bad++;
       console.log(r.seen&&r.focus?"OK ":"NG ",tag,"font"+fs0,JSON.stringify(r));
-    } catch(e) { bad++; console.log("ERR",tag,e.message.split("\n")[0]); }
+    } catch(e) { bad++; console.log("ERR",tag,e.message.slice(0,900), await p.evaluate(()=>JSON.stringify({sy:scrollY,held:document.body.className,bar:document.querySelector("#summary-bar")?.className,fly:!!document.querySelector(".flyout:popover-open"),hud:document.querySelector("#hud").getBoundingClientRect().top,max:document.documentElement.scrollHeight}))); }
     await c.close();
   }
   await b.close();
