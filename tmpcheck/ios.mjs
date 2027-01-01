@@ -29,7 +29,7 @@ const h=HTMLElement.prototype.hidePopover;HTMLElement.prototype.hidePopover=func
 const sh=HTMLElement.prototype.showPopover;HTMLElement.prototype.showPopover=function(){const r=sh.call(this);L("SHOW");return r};`;
 const dump = async n => { const l = await js("const l=__log;__log=[];return l"); console.log("== "+n+"\n"+l.join("\n")); };
 const fields = (process.env.FIELDS ?? "#enemy-hp,#enemy-def,#enemy-res,#enemy-weight").split(",");
-const url = process.env.URL_ ?? "http://localhost:3000/FrameKillCalculator?example=roster";
+const url = process.env.URL_ ?? `http://localhost:${process.env.PORT ?? 3000}/FrameKillCalculator?example=roster`;
 try {
   for (const where of ["top","scrolled"]) {
     await call("POST",s+"/url",{url}); await js("localStorage.clear()"); await call("POST",s+"/url",{url});

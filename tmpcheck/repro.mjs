@@ -1,7 +1,7 @@
 // Chromium / WebKit で、キーボードが出たときのブラウザーの動きを3通り真似して敵の欄を触る。
 import { createRequire } from "node:module"; const pw = createRequire(import.meta.url)("playwright"); import fs from "node:fs";
 fs.mkdirSync("shots",{recursive:true});
-const url = "http://localhost:3000/FrameKillCalculator?example=roster";
+const url = `http://localhost:${process.env.PORT ?? 3000}/FrameKillCalculator?example=roster`;
 // iOS: レイアウトは変わらず visualViewport だけが縮み、隠れる欄が見えるように下へずれる。
 const iosKeyboard = () => { const vv=new EventTarget(); const s={width:innerWidth,height:innerHeight,offsetTop:0,offsetLeft:0,scale:1,pageTop:0,pageLeft:0};
   for (const k in s) Object.defineProperty(vv,k,{get:()=>s[k]}); Object.defineProperty(window,"visualViewport",{configurable:true,value:vv});
