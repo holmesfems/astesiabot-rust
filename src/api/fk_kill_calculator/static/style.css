@@ -293,8 +293,6 @@ button.eye-auto:hover{border-color:var(--accent)}
 .inspire-result-wrap .special-desc{margin-top:4px}
 
 /* ---- 特殊強化: チェックボックス/ヒント/ⓘ説明文 ---- */
-.special-line{display:flex;align-items:center;gap:6px;margin-top:10px}
-.special-line .check-label{margin:0}
 .special-hint{font-size:11.5px;color:var(--faint);margin:0;display:flex;align-items:center;gap:4px}
 .special-info-btn{
   width:auto;padding:0 5px;margin-left:2px;font-size:11px;line-height:1.6;cursor:pointer;

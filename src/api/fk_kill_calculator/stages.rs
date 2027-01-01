@@ -15,6 +15,7 @@ use axum::routing::get;
 use axum::{Json, Router};
 use serde::{Deserialize, Serialize};
 use std::cmp::Reverse;
+use std::collections::BTreeMap;
 use std::sync::OnceLock;
 
 const CACHE: [(header::HeaderName, &str); 1] = [(header::CACHE_CONTROL, "public, max-age=300")];
@@ -25,6 +26,7 @@ where
 {
     Router::new()
         .route("/stages.json", get(stages))
+        .route("/enemy-names.json", get(enemy_names))
         .route("/stage.json", get(stage))
 }
 
@@ -178,6 +180,121 @@ fn find(id: &str) -> Option<StageEnemies> {
 async fn stages() -> Response {
     let list: Vec<Group> = groups().iter().map(Group::from).collect();
     (CACHE, Json(list)).into_response()
+}
+
+#[derive(Serialize)]
+struct EnemyExample {
+    stage: &'static str,
+    code: &'static str,
+    difficulty: StageDifficulty,
+    mainland: bool,
+    enemy: String,
+    hp: i64,
+    def: i64,
+    res: f64,
+}
+
+#[derive(Serialize)]
+struct EnemySuggestion {
+    name: String,
+    index: Option<String>,
+    stages: Vec<EnemyExample>,
+}
+
+// 名前を入力した時だけ読む索引。適用時は通常のステージ選択と同じデータを読む。
+fn enemy_examples() -> Vec<EnemySuggestion> {
+    let search = StageSearch::embedded();
+    let mut stages: Vec<_> = groups()
+        .iter()
+        .flat_map(|g| {
+            g.variants
+                .iter()
+                .map(move |(difficulty, id)| (g, *difficulty, id))
+        })
+        .collect();
+    // ACTIVITY には VEC なども含まれる。通常イベントと恒常の高難度を特殊モードより先に出す。
+    stages.sort_by_key(|(g, difficulty, id)| {
+        let series = id.split('_').next().unwrap_or_default();
+        let kind = series
+            .trim_start_matches("act")
+            .trim_start_matches(|c: char| c.is_ascii_digit());
+        let event = kind == "side"
+            || kind
+                .strip_prefix('d')
+                .is_some_and(|n| n.parse::<u32>().is_ok())
+            || series
+                .strip_prefix('a')
+                .is_some_and(|n| n.parse::<u32>().is_ok());
+        let priority = match g.stage_type.as_str() {
+            "MAIN" | "SUB" => 0,
+            "ACTIVITY" if event => 1,
+            "ACTIVITY" if kind == "mini" => 2,
+            "DAILY" | "CAMPAIGN" => 2,
+            _ => 3,
+        };
+        (
+            g.server == EnemyServer::Mainland,
+            priority >= 3,
+            *difficulty != StageDifficulty::Normal,
+            priority,
+            g.code.matches('-').count() > 1,
+            id.as_str(),
+        )
+    });
+    let mut groups = BTreeMap::<String, Vec<(bool, String, Option<String>, EnemyExample)>>::new();
+    for (g, difficulty, id) in stages {
+        let Some(view) = search.view_by_id(id) else {
+            continue;
+        };
+        let code = if g.code.is_empty() { &g.name } else { &g.code };
+        for e in view.enemies {
+            // DM-EX-5 などで別の図鑑番号の名前に上書きされる。元の敵ごとにまとめ、通常個体を優先。
+            let variant = e.base_id.is_some();
+            let key = e.base_id.unwrap_or_else(|| e.id.clone());
+            groups.entry(key).or_default().push((
+                variant,
+                e.name,
+                e.index,
+                EnemyExample {
+                    stage: id,
+                    code,
+                    difficulty,
+                    mainland: g.server == EnemyServer::Mainland,
+                    enemy: e.id,
+                    hp: e.stats.max_hp,
+                    def: e.stats.def,
+                    res: e.stats.magic_resistance,
+                },
+            ));
+        }
+    }
+    groups
+        .into_values()
+        .map(|mut hits| {
+            hits.sort_by_key(|(variant, _, _, s)| {
+                (s.mainland, s.code.starts_with("VEC-"), *variant)
+            });
+            let mut result = EnemySuggestion {
+                name: hits[0].1.clone(),
+                index: hits[0].2.clone(),
+                stages: Vec::new(),
+            };
+            for (_, name, _, s) in hits {
+                if name == result.name && !result.stages.iter().any(|item| item.code == s.code) {
+                    result.stages.push(s);
+                    if result.stages.len() == 3 {
+                        break;
+                    }
+                }
+            }
+            result
+        })
+        .collect()
+}
+
+async fn enemy_names() -> Response {
+    static INDEX: OnceLock<Vec<EnemySuggestion>> = OnceLock::new();
+    (CACHE, Json(INDEX.get_or_init(enemy_examples))).into_response()
 }
 
 #[derive(Deserialize)]

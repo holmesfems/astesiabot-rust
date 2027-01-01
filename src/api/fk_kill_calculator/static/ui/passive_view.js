@@ -1,7 +1,8 @@
 // 特性・素質の表示。解放状態・適用中の倍率・条件は計算結果と同じものを使う。
-import { airborne, droneScale, findEntry, findModule, moduleUsable, passiveGrowth, resolveStoneBoardValues } from "../engine.js";
+import { airborne, droneScale, findEntry, findModule, moduleUsable, passiveGrowth, resolveStoneBoardValues,
+  resolveSpecialCurrentValue, specialAddCanApply, specialUiState } from "../engine.js";
 import { buffExtraControls, buffValueLabel, renderReceiving } from "./buff_view.js";
-import { buffLevels, catalog } from "./store.js";
+import { buffLevels, catalog, specialDescOpenIdx } from "./store.js";
 import { escapeHtml, fmtInt, fmtPct, trimNum } from "./dom.js";
 import { buffRequirement, enemyReference, renderBuffTarget, weightText } from "./enemy_view.js";
 
@@ -197,16 +198,103 @@ export function withPassiveDetails(container, draw) {
   }
 }
 
+// entry.special.requiresModule(加算系)が指すモジュールの表示名("X"等)をop.modulesから
+// 引く。見つからなければ"X"にフォールバックする(該当モジュールは大抵種別Xのため)。
+function moduleTypeNameFor(op, moduleId) {
+  const m = op && op.modules.find((mm) => mm.id === moduleId);
+  return m ? m.typeName : "X";
+}
+
+// mulMultiplier(素質値テーブル)が現在の行の昇進で未解放(全潜在0)な間の
+// 最小昇進を求める("素質は昇進<N>で解放"ヒント用)。見つからない(理論上起きない)場合は
+// テーブルの行数(=最大昇進+1)を返す。
+function minEliteForMulMultiplier(table) {
+  const rows = (table && table.valuesByEliteAndPotential) || [];
+  const idx = rows.findIndex((r) => r.some((v) => v > 0));
+  return idx >= 0 ? idx : rows.length;
+}
+
+// 特殊強化のヒント文。加算系(requiresModule)がモジュール条件を満たさない間は
+// 「特殊強化「<label>」はモジュール<X> Lv<N>以上で有効」、乗算系(mulMultiplier。素質値テーブル参照)が
+// 素質未解放の間は「特殊強化「<label>」は素質が昇進<N>で解放」を出す(`specialUiState`と同じ優先順位:
+// requiresModuleを先に判定する)。
+// モジュール自体が現在の昇進/レベルで装備できない間は、実データ(unlockPhase/
+// unlockLevel)から「昇進<X> Lv<Y>以上で装備可能」を示す。装備はできているが
+// モジュールLv側の条件(addSelfAtkPctByModuleLevelの最初の非ゼロ要素)を
+// 満たさない間は従来どおり「モジュール<X> Lv<N>以上で有効」を示す。
+function specialHintText(op, entry, row) {
+  const sp = entry.special;
+  if (sp.requiresModule && !specialAddCanApply(op, entry, row)) {
+    const module = findModule(op, sp.requiresModule);
+    const typeName = module ? module.typeName : moduleTypeNameFor(op, sp.requiresModule);
+    if (module && !moduleUsable(module, row.elite, row.level)) {
+      return `特殊強化「${sp.label}」はモジュール${typeName}（昇進${module.unlockPhase} Lv${module.unlockLevel}以上で装備可能）が必要`;
+    }
+    const arr = sp.addSelfAtkPctByModuleLevel || [];
+    const nonZeroIdx = arr.findIndex((v) => v > 0);
+    const minLv = nonZeroIdx >= 0 ? nonZeroIdx + 1 : 1;
+    return `特殊強化「${sp.label}」はモジュール${typeName} Lv${minLv}以上で有効`;
+  }
+  if (sp.mulMultiplier) {
+    return `特殊強化「${sp.label}」は素質が昇進${minEliteForMulMultiplier(sp.mulMultiplier)}で解放`;
+  }
+  return "";
+}
+
+// ⓘ説明文の末尾に付ける「現在: +N%」/「現在: ×N」。
+function specialCurrentValueText(cur) {
+  if (!cur) return "";
+  return cur.kind === "mul" ? `現在: ×${trimNum(cur.value)}` : `現在: +${fmtPct(cur.value)}%`;
+}
+
+// 「特殊強化: <label>」チェックボックス + ⓘ説明文トグル。
+// entry.specialが無いスキルは何も出さない。加算系(requiresModule)でモジュール条件を
+// 満たさない間、乗算系(mulMultiplier。素質値テーブル参照)で
+// 素質が未解放の間は、それぞれチェックボックスの代わりにヒントを出す
+// (`specialUiState`が判定する)。
+function renderSpecialCheckbox(op, entry, row, idx) {
+  if (!entry || !entry.special) return "";
+  const sp = entry.special;
+  if (row.slashMode === "only" && !sp.requiresModule) return "";
+  const uiState = specialUiState(op, entry, row);
+  const current = resolveSpecialCurrentValue(op, entry, row);
+  const descOpen = specialDescOpenIdx.has(idx);
+  const descText = [sp.description, specialCurrentValueText(current)].filter(Boolean).join(" / ");
+  const infoBtn = sp.description
+    ? `<button type="button" class="special-info-btn" data-action="toggle-special-desc" data-idx="${idx}" aria-expanded="${descOpen}" title="${escapeHtml(descText)}">ⓘ</button>`
+    : "";
+  const descBlock = descOpen && sp.description ? `<p class="special-desc">${escapeHtml(descText)}</p>` : "";
+
+  if (uiState === "hint") {
+    return `<div class="row-field"><p class="special-hint">${escapeHtml(specialHintText(op, entry, row))}${infoBtn}</p>${descBlock}</div>`;
+  }
+  const value = current ? effectText({
+    stat: current.kind === "mul" ? "attackScale" : "atkPct", value: current.value,
+  }) : "";
+  return `<div class="row-field">
+    <div class="passive-control${row.specialOn !== false ? " is-on" : ""}"><label>
+      <input type="checkbox" data-role="row" data-field="specialOn" data-idx="${idx}" ${row.specialOn !== false ? "checked" : ""}>
+      <span>${escapeHtml(sp.label)}</span><b>${escapeHtml(value)}</b>
+    </label>${infoBtn}</div>
+    ${descBlock}
+  </div>`;
+}
+
 export function renderPassives(row, idx, result) {
   const groups = result.passive.groups;
-  if (!groups.length && !result.breakdown.recipients.length) return "";
   const entry = findEntry(result.op, row.entryIdx);
+  const special = renderSpecialCheckbox(result.op, entry, row, idx);
+  if (!groups.length && !result.breakdown.recipients.length && !special) return "";
+  // FK専用の計算に切り替わる素質。未解放・モジュール未装備でも同じカードに条件を表示する。
+  const specialGroup = special && result.op.passives.find(g =>
+    g.choices.some(choice => choice.effects.some(e => e.gate === "noSpecial")))?.id;
   const flightLinked = row.opId === "char_4165_ctrail" && groups.some((g) => g.controls.some((c) => c.id === "talent1:attackScale"));
   const items = groups.map((g) => {
     const c = g.choice ?? g.unlock;
     const title = g.id === "trait" ? "特性" : "素質" + g.id.slice(6);
     const tag = !g.choice ? `昇進${c.phase} Lv${c.level}で解放` : c.moduleId ? "モジュール反映" : "";
-    const controls = g.controls.map((control) => renderControl(control, c.name, idx, result)).join("");
+    const controls = g.controls.map((control) => renderControl(control, c.name, idx, result)).join("") +
+      (g.id === specialGroup ? special : "");
     const board = entry?.stoneBoard && g.id === "talent2" && g.choice && row.slashMode !== "only";
     const note = board ? "碁石に反映" : [tag, !controls && g.choice ? "説明のみ" : ""].filter(Boolean).join(" · ");
     const growth = renderPassiveGrowth(result.op, row, idx, g, title);
@@ -226,6 +314,7 @@ export function renderPassives(row, idx, result) {
   return `<div class="group passive-panel" data-op="${escapeHtml(row.opId)}" data-idx="${idx}">
     <p class="group-title">素質・特性 <span class="group-sub">${hint}</span></p>
     ${items}
+    ${groups.some(g => g.id === specialGroup) ? "" : special}
     ${ownFlight ? `<label class="receive-buff${flying ? " is-on" : ""}">
       <input type="checkbox" data-role="receiving" data-idx="${idx}" data-buff-id="angelina_alter"
         data-field="receiving-angelina_alter" ${flying ? "checked" : ""}>離陸中（反重力と連動）</label>` : ""}

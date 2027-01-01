@@ -45,6 +45,43 @@ export function verifyPassiveGrowth(catalog) {
 }
 
 export async function runPassiveGrowthScenario(browser,baseUrl) {
+  for (const [skill, key, label, value] of [
+    ["ブレイズ S3", "talent2", "待機ボーナス", "攻撃力+6%"],
+    ["ウィーディ S3", "talent2", "蓄水砲配置バフ", "攻撃力+20%"],
+    ["ファイヤーウォッチ S2", "talent1", "遠距離特効", "攻撃倍率 155%"],
+  ]) {
+    const mobile = await browser.newPage({viewport:{width:390,height:844}});
+    mobile.setDefaultTimeout(8000);
+    try {
+      await mobile.goto(baseUrl + "/FrameKillCalculator?quick=1");
+      await mobile.fill("#empty-panel input",skill);
+      await mobile.click(".quick-list button");
+      await mobile.click("[data-section=traits]");
+      const card = mobile.locator(`.passive-group:has([data-fly="passive-${key}"])`);
+      const toggle = card.locator("[data-field=specialOn]");
+      assert.equal(await mobile.locator("[data-field=specialOn]").count(),1,skill);
+      assert.ok((await card.innerText()).includes(label));
+      assert.ok((await card.innerText()).includes(value));
+      assert.doesNotMatch(await card.innerText(),/説明のみ/);
+      const damage = async () => Number((await mobile.innerText(".op-tile .tile-value")).replaceAll(",",""));
+      const before = await damage();
+      await toggle.uncheck();
+      assert.ok(await damage() < before, skill);
+      await toggle.check();
+      assert.equal(await damage(),before);
+      if (skill === "ブレイズ S3") {
+        await card.locator(".trait-name").click();
+        const module = mobile.locator(".flyout:popover-open [data-growth=module]");
+        await module.selectOption("uniequip_002_huang:2");
+        assert.match(await card.innerText(),/攻撃力\+4%/);
+        await module.selectOption("");
+        assert.equal(await toggle.count(),0);
+        assert.match(await card.innerText(),/モジュールX Lv2以上/);
+      }
+    } finally {
+      await mobile.close();
+    }
+  }
   const page = await browser.newPage({viewport:{width:570,height:714}});
   page.setDefaultTimeout(7000);
   const errors = [];

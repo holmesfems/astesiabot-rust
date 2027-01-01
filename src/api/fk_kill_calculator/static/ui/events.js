@@ -28,6 +28,7 @@ import {
   changeStageDifficulty,
   clearStage,
   onEnemyAction,
+  onEnemyNameInput,
   onStageQueryInput,
   openEnemyPanel,
   openStageEnemies,
@@ -484,7 +485,7 @@ export function onAppInput(ev) {
   const el = ev.target;
   if (!el.dataset) return;
   if (el.id === "enemy-name") {
-    stagePicker.renameText = el.value;
+    onEnemyNameInput(el.value);
     el.setCustomValidity("");
     return;
   }

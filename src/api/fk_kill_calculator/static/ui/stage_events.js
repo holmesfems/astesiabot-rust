@@ -3,11 +3,12 @@
 import { findStageEnemy } from "../engine.js";
 import { $, showToast } from "./dom.js";
 import { render } from "./page_view.js";
-import { renderStageCandidates } from "./stage_view.js";
+import { renderEnemySuggestions, renderStageCandidates } from "./stage_view.js";
 import { enemyTitle, switchEnemy, uniqueEnemyName } from "./enemy_book.js";
-import { defaultEnemy, enemyBook, fetchStage, fetchStageIndex, stagePicker, state } from "./store.js";
+import { defaultEnemy, enemyBook, fetchEnemyNames, fetchStage, fetchStageIndex, stagePicker, state } from "./store.js";
 
 let indexRequest = null;
+let nameRequest = null;
 // 続けて選んだとき、遅れて届いた前の応答で上書きしないための番号。
 let stageRequest = 0;
 
@@ -37,6 +38,30 @@ export function onStageFocusIn(ev) {
   if (ev.target.dataset?.role === "stage") loadIndex();
 }
 
+function refreshEnemySuggestions() {
+  const list = $("enemy-suggestions");
+  if (!list) return;
+  list.innerHTML = renderEnemySuggestions();
+  list.scrollTop = 0;
+}
+
+export function onEnemyNameInput(value) {
+  stageRequest++;
+  stagePicker.renameText = value;
+  stagePicker.nameQuery = value.trim();
+  if (stagePicker.nameQuery && !stagePicker.nameIndex && !nameRequest) {
+    stagePicker.nameError = false;
+    nameRequest = fetchEnemyNames()
+      .then(index => { stagePicker.nameIndex = index; })
+      .catch(() => { stagePicker.nameError = true; })
+      .finally(() => {
+        nameRequest = null;
+        refreshEnemySuggestions();
+      });
+  }
+  refreshEnemySuggestions();
+}
+
 export function onStageQueryInput(el) {
   if (enemyBook) stageRequest++;
   stagePicker.query = el.value;
@@ -47,6 +72,14 @@ export function onStageQueryInput(el) {
 
 /** Enter で先頭の候補を選び、Escape で候補を閉じる。 */
 export function onStageKeydown(ev) {
+  if (!ev.isComposing && ev.key === "ArrowDown" && ev.target.id === "enemy-name") {
+    const first = $("enemy-suggestions")?.querySelector("button");
+    if (first) {
+      ev.preventDefault();
+      first.focus();
+    }
+    return;
+  }
   if (enemyBook && ev.key === "Escape" && !ev.isComposing && stagePicker.mode &&
       $("enemy-section").contains(ev.target)) {
     ev.stopPropagation();
@@ -137,6 +170,7 @@ export function openEnemyPanel(mode, draft = null) {
   const query = mode === "search" ? from?.code || from?.name || "" : "";
   stagePicker.preferredStage = from?.id ?? from?.stageId;
   stagePicker.renameText = mode === "rename" ? enemyTitle(state) : "";
+  stagePicker.nameQuery = "";
   Object.assign(stagePicker,{ mode, draft, query, candidatesOpen: !!query, showAll:false, confirmDelete:null });
   if (draft) enemyBook.pendingStageId = draft.id;
   else delete enemyBook.pendingStageId;
@@ -190,6 +224,16 @@ export function onEnemyAction(btn) {
     case "change-stage": openEnemyPanel("search"); break;
     case "retry-stage": restoreStage(); break;
     case "rename-enemy": openEnemyPanel("rename"); break;
+    case "suggest-enemy":
+      loadStage(btn.dataset.stageId).then(stage => {
+        if (!stage || stagePicker.mode !== "rename") return;
+        if (!findStageEnemy(stage,btn.dataset.enemyId)) {
+          showToast("このステージに敵が見つかりませんでした");
+          return;
+        }
+        selectTarget(stage,btn.dataset.enemyId);
+      });
+      break;
     case "pin-enemy":
       enemyBook.pinned = !enemyBook.pinned;
       render();

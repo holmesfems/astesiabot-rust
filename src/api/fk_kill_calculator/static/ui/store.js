@@ -54,6 +54,9 @@ export const stagePicker = {
   draft: null, // 選び直し中のステージ。敵を確定するまでは計算対象を変えない。
   preferredStage: null,
   renameText: "",
+  nameQuery: "",
+  nameIndex: null,
+  nameError: false,
   mode: "",
   loadError: false,
   confirmDelete: null,
@@ -279,6 +282,10 @@ async function fetchJson(url) {
 
 export function fetchStageIndex() {
   return fetchJson("/FrameKillCalculator/stages.json");
+}
+
+export function fetchEnemyNames() {
+  return fetchJson("/FrameKillCalculator/enemy-names.json");
 }
 
 export function fetchStage(id) {

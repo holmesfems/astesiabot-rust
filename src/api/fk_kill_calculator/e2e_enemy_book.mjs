@@ -181,6 +181,49 @@ export async function runEnemyBookScenario(browser,baseUrl) {
       assert.equal(await guest.locator(".roster-member.solo .tile-name").innerText(),"ウァン");
       assert.equal(await guest.locator("#verdict-numbers b").first().innerText(),await loc("#verdict-numbers b").first().innerText());
     } finally { await guest.close(); }
+    await open();
+    await press("rename-enemy");
+    await page.fill("#enemy-name","サルカズ");
+    const suggestion = text => loc(".enemy-suggestion").filter({hasText:text});
+    const sword = suggestion("サルカズ魔剣士");
+    await sword.waitFor();
+    for (const width of [320,390,550]) {
+      await page.setViewportSize({width,height:840});
+      assert.ok(await loc("#enemy-suggestions").evaluate(list =>
+        list.scrollWidth <= list.clientWidth &&
+        [...list.querySelectorAll(".suggestion-stages span")].every(el =>
+          getComputedStyle(el).whiteSpace === "nowrap" && el.scrollHeight <= el.clientHeight)
+      ), `ステージ番号は幅${width}pxでも一行に収まる`);
+    }
+    assert.match(await sword.innerText(),/S15[\s\S]*DM-4/);
+    assert.equal(await sword.locator(".suggestion-stages button").count(),3);
+    assert.match(await suggestion("サルカズ魔剣隊長").innerText(),/S16[\s\S]*DM-EX-5/);
+    const guardStages = await suggestion("サルカズ骨骸衛士長").locator(".suggestion-stages").innerText();
+    assert.match(guardStages,/^H?13-\d+ 高難度/);
+    assert.doesNotMatch(guardStages,/VEC-/,"恒常の高難度が特殊モードより先に並ぶ");
+    await sword.locator("strong").click();
+    await loc("#enemy-name").waitFor({state:"hidden"});
+    assert.equal(await hp(),"6500");
+    assert.equal(await loc("#enemy-def").inputValue(),"200");
+    assert.equal(await loc("#enemy-res").inputValue(),"50");
+    assert.equal(await loc("#enemy-weight").inputValue(),"2");
+    assert.match(await loc("#enemy-plate").innerText(),/DM-4/);
+    await press("rename-enemy");
+    await page.fill("#enemy-name","さるかず魔剣");
+    await sword.getByText("DM-5",{exact:true}).click();
+    await loc("#enemy-name").waitFor({state:"hidden"});
+    assert.match(await loc("#enemy-plate").innerText(),/DM-5/);
+    await rename("サルカズ魔剣隊長");
+    assert.equal(await name(),"サルカズ魔剣隊長");
+    assert.equal(await hp(),"6500","自由入力の決定では数値を変更しない");
+    await press("rename-enemy");
+    await page.fill("#enemy-name","S16");
+    await suggestion("サルカズ魔剣隊長").getByText("DM-EX-5",{exact:true}).click();
+    await loc("#enemy-name").waitFor({state:"hidden"});
+    assert.equal(await hp(),"9500");
+    assert.equal(await loc("#enemy-def").inputValue(),"250");
+    await reload();
+    assert.match(await loc("#enemy-plate").innerText(),/DM-EX-5/);
     assert.deepEqual(errors,[]);
     console.log("PASS  敵一覧・保存と履歴上限・ステージ途中復元・難度・編集・取得失敗・共有範囲");
   } finally { await context.close(); }
