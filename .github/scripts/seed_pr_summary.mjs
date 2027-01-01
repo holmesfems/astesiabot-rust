@@ -3,6 +3,7 @@
 // 比べる相手は HEAD（作り直す前）。commit する前に呼ぶこと。
 import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync, statSync } from "node:fs";
+import { renderReview, reviewWorkingTree } from "./fkc_seed_review.mjs";
 
 const [testResult = "ok", failedListPath] = process.argv.slice(2);
 const GOLDEN_DIR = "src/engine/risei_calculator_engine/testdata";
@@ -52,6 +53,9 @@ if (testResult === "ok") {
   }
 }
 lines.push("");
+
+// 自動マージ後も未確認の新規 ID は次回のレポートに残す。
+lines.push(renderReview(reviewWorkingTree()), "");
 
 // 変わった Seed
 lines.push("## 変わった Seed");

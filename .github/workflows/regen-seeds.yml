@@ -75,7 +75,7 @@ jobs:
           sed -n -E 's/^test (.*) \.\.\. FAILED$/\1/p' "$RUNNER_TEMP/test.log" > "$RUNNER_TEMP/failed_tests.txt"
           if [ "$status" -eq 0 ]; then echo "result=ok" >> "$GITHUB_OUTPUT"; else echo "result=failed" >> "$GITHUB_OUTPUT"; fi
 
-      - name: PR の本文を作る
+      - name: 星詠みの作戦室への影響を確認し、PR の本文を作る
         run: |
           node .github/scripts/seed_pr_summary.mjs "${{ steps.test.outputs.result }}" "$RUNNER_TEMP/failed_tests.txt" > "$RUNNER_TEMP/pr_body.md"
           cat "$RUNNER_TEMP/pr_body.md" >> "$GITHUB_STEP_SUMMARY"
