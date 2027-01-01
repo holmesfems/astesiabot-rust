@@ -59,6 +59,8 @@
 }
 @media(max-width:595px) and (prefers-reduced-motion:no-preference) {
   #summary-bar {transition:opacity .16s ease-out,translate .16s ease-out,visibility .16s}
+  /* 出るときは最初から押せて、フォーカスも受け取れる。 */
+  #summary-bar.is-shown {transition:opacity .16s ease-out,translate .16s ease-out}
 }
 @media(max-width:595px) and (forced-colors:active) {
   #summary-bar {border-bottom:1px solid ButtonBorder}

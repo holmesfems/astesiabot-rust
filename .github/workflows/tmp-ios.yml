@@ -18,6 +18,5 @@ jobs:
       - run: |
           PORT=3001 node tmpcheck/server.mjs & sleep 2
           PORT=3001 node tmpcheck/mobile.mjs || true
-          PORT=3001 node tmpcheck/repro.mjs || true
           TAG=after PORT=3001 node tmpcheck/shots.mjs || true
           node tmpcheck/print.mjs shots
