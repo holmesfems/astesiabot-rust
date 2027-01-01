@@ -1,0 +1,67 @@
+/* 狭い画面では敵・天球儀・編成をページと一緒に流し、上端には結果と編集中の対象だけを残す。 */
+#summary-bar {display:none}
+@media(max-width:595px) {
+  :root {--summary-h:58px;scroll-padding-top:calc(var(--summary-h) + 8px)}
+  body .toolnav-bar {position:relative}
+  #hud {position:relative;top:0}
+  /* 帯から開いた間と、敵の設定などを開いている間は元の欄を上端に保つ。 */
+  #hud:is(.hud-held *,:has([data-fly][aria-expanded=true])) {position:sticky}
+  /* 上端に固定した欄の中へ移動するときに、余白をあけようとしてページの先頭へ戻さない。 */
+  :root:has(.hud-held,#hud [data-fly][aria-expanded=true]) {scroll-padding-top:0}
+  #summary-bar {
+    display:grid;grid-template-columns:30px minmax(0,1fr) 16px;grid-template-rows:25px 18px;align-content:center;gap:0 9px;
+    scroll-margin-top:calc(-8px - var(--summary-h));
+    position:fixed;inset:0 0 auto;z-index:910;width:100%;height:var(--summary-h);padding:0 12px 3px;
+    border:0;border-radius:0;text-align:left;color:var(--mist);touch-action:manipulation;
+    --mist:#b2c5dd;--enough:var(--ng);
+    background:radial-gradient(ellipse 60% 160% at 88% 110%,#1a3855,transparent),linear-gradient(118deg,#172c49,#10213c 47%,#0e1b2f);
+    box-shadow:0 6px 18px #020918a6;visibility:hidden;opacity:0;translate:0 -8px;
+  }
+  #summary-bar.is-shown {visibility:visible;opacity:1;translate:none}
+  :is(.hud-held,body:has(#hud [data-fly][aria-expanded=true])) #summary-bar {visibility:hidden;transition:none}
+  #summary-bar.is-enough {--enough:var(--ok)}
+  #summary-bar.is-unmeasured {--enough:var(--mist)}
+  #summary-bar:focus-visible {outline:2px solid var(--accent);outline-offset:-3px}
+  #summary-bar>.ui-icon {grid-area:1/3/3/4;align-self:center;width:16px;height:16px;color:var(--accent)}
+  .summary-star {grid-row:1/3;align-self:center;width:30px;height:30px;color:#8a7a58}
+  .is-enough .summary-star {color:#ffe4a8;filter:drop-shadow(0 0 5px #f1cd8799)}
+  .summary-result,.summary-target {grid-column:2;display:flex;align-items:baseline;min-width:0;white-space:nowrap}
+  .summary-result {gap:7px;font-size:12px}
+  .summary-result b {font:600 23px/25px var(--num);letter-spacing:-.02em;color:#eff5ff}
+  .summary-state,.summary-gap {font-weight:600;color:var(--enough)}
+  .summary-state {font-size:13px}
+  .is-enough:not(.is-preview) .summary-state::before {content:"✓ "}
+  .is-preview .summary-result b {color:var(--enough)}
+  .is-long .summary-result {gap:5px;font-size:11px}
+  .is-long .summary-result b {font-size:18px}
+  .is-long:not(.is-preview) .summary-label {display:none}
+  .summary-target {gap:6px;font-size:12px;line-height:18px}
+  .summary-editing {font-size:10px;letter-spacing:.06em}
+  .summary-editing::before {
+    content:"";display:inline-block;width:7px;height:7px;margin-right:6px;transform:rotate(45deg);background:var(--tile-color);
+  }
+  .summary-name {min-width:0;overflow:hidden;text-overflow:ellipsis;color:var(--text);font-weight:600}
+  .summary-skill,.summary-own {font-family:var(--num);color:var(--tile-color)}
+  .summary-own {font-weight:600}
+  .summary-gauge {position:absolute;inset:auto 0 0;height:3px;display:flex;overflow:hidden;background:#32465f}
+  /* 目盛りは天球儀と同じく、敵HPを80%の位置に置く。 */
+  .summary-gauge.measured::after {
+    content:"";position:absolute;left:80%;inset-block:0;width:2px;translate:-50%;background:var(--gold);box-shadow:0 0 0 1px #0e1b2f;
+  }
+  body:has(#summary-bar.is-shown):not(.hud-held) #toast-container {top:calc(var(--summary-h) + 6px)}
+}
+@media(max-width:345px) {
+  #summary-bar {column-gap:6px;padding-inline:8px}
+  .summary-result {gap:5px;font-size:11px}
+  .summary-result b {font-size:19px}
+  .summary-label {display:none}
+  .is-preview .summary-label {display:inline}
+}
+@media(max-width:595px) and (prefers-reduced-motion:no-preference) {
+  #summary-bar {transition:opacity .16s ease-out,translate .16s ease-out,visibility .16s}
+  /* 出るときは最初から押せて、フォーカスも受け取れる。 */
+  #summary-bar.is-shown {transition:opacity .16s ease-out,translate .16s ease-out}
+}
+@media(max-width:595px) and (forced-colors:active) {
+  #summary-bar {border-bottom:1px solid ButtonBorder}
+}

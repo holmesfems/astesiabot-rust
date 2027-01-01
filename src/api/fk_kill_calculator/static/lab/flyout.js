@@ -1,5 +1,6 @@
 // 一覧のレイアウトに参加しないトップレイヤーで、押した項目の近くに表示する。
 import { icon } from "./icons.js";
+import { pinnedBottom } from "./summary_bar.js";
 
 let active;
 let serial = 0;
@@ -175,7 +176,7 @@ export function installFlyouts() {
     if (!active || active.box.contains(e.target)) return;
     if (e.target === document || e.target.contains(active.anchor)) {
       const rect = active.anchor.getBoundingClientRect();
-      const edge = active.anchor.closest("#hud") ? 0 : document.getElementById("hud").getBoundingClientRect().bottom;
+      const edge = active.anchor.closest("#hud") ? 0 : pinnedBottom();
       if (!typingField(active.box) && (rect.bottom < edge || rect.top > innerHeight)) closeFlyout();
       else position();
     }

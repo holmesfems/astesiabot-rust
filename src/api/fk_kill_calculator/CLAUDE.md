@@ -22,7 +22,7 @@
 
 ## static の版つき URL と no-cache
 
-テンプレートは `/FrameKillCalculator/static/v10/…`（`mod.rs` の `STATIC_VERSION`）を読み、版なしの `/static` も残す。
+テンプレートは `/FrameKillCalculator/static/v11/…`（`mod.rs` の `STATIC_VERSION`）を読み、版なしの `/static` も残す。
 モジュールは相対 import なので入口（`lab/full.js`）の URL が変われば配下も全部新しい URL になる。
 モジュール間の取り決めが変わったら `STATIC_VERSION` を上げる。カタログの互換性も変わる場合は
 `ui/store.js` の取得 URL の版も上げる。static 応答は `no-cache`（変更がなければ 304）。
@@ -209,8 +209,11 @@ final = attack × multiplier × specialMulFactor × passive.attackScale
 
 - 上部（`#hud`）の敵と合計は共通ナビの直下に固定する。高さは `ui.js` が測って `--toolnav-h` に入れる。
   高さ520px以下では結果の固定を解除する。敵の設定はカードに紐づくポップオーバーで開く。
+- 幅595px以下では共通ナビと `#hud` を本文と一緒に流し、判定欄が隠れたら `static/lab/summary_bar.js` の帯だけを上端に重ねる。
+  帯に残すのは合計と撃破の可否、次に編集中の対象。敵の情報は出さず、帯を押すか敵の設定を開いたときだけ `#hud` を固定する。
+  帯の出し入れでページの高さを変えない（境目で表示が往復し、スクロール位置が跳ねるため）。
 - スマホのキーボードは、見える範囲だけを縮めるものとページごと縮めるものがある。`flyout.js` は入力中の設定をスクロールでは閉じず、
-  縮んだ枠の中に欄を残す。`e2e_mobile.mjs` で検証する。
+  縮んだ枠の中に欄を残す。どちらも `e2e_mobile.mjs` で検証する。
 - 札の下には設定欄を1つだけ出す（選んだオペレーターか全体バフ。`expandedIdx` / `buffPanelOpen`）。
 - 札の上端の色は棒グラフのセグメントと同じ（`rowColor`。札が凡例を兼ねる）。札に入らない昇進・Lv・スキルLv・バフ件数・
   パーツ内訳は `title`（`rowPlainSummary`）に出す。信頼度100%と特化3は省く。
