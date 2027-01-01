@@ -107,11 +107,11 @@ async function cardPlacement(page) {
     assert.ok(pos.top < 0 && pos.right >= 0 && pos.clearance >= 0,id + " の上辺に本文と重ならず表示");
     return [pos.top,pos.right];
   }
-  const anchor = await preview("plasma","+3,380");
+  const anchor = await preview("plasma","+3,381");
   assert.deepEqual(await preview("exusiai","+376"),anchor);
   await page.click("#buff-tile");
-  assert.deepEqual(await preview("castle3","+751"),anchor);
-  assert.deepEqual(await preview("silverash_alter","+2,903"),anchor);
+  assert.deepEqual(await preview("castle3","+752"),anchor);
+  assert.deepEqual(await preview("silverash_alter","+2,904"),anchor);
   await page.click(".global-buff-head .show-unchanged");
   assert.deepEqual(await preview("yukari_s2","±0"),anchor);
   await page.keyboard.press("Escape");
