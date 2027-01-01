@@ -6,6 +6,8 @@
   #hud {position:relative;top:0}
   /* 帯から開いた間と、敵の設定などを開いている間は元の欄を上端に保つ。 */
   #hud:is(.hud-held *,:has([data-fly][aria-expanded=true])) {position:sticky}
+  /* 上端に固定した欄の中へ移動するときに、余白をあけようとしてページの先頭へ戻さない。 */
+  :root:has(.hud-held,#hud [data-fly][aria-expanded=true]) {scroll-padding-top:0}
   #summary-bar {
     display:grid;grid-template-columns:30px minmax(0,1fr) 16px;grid-template-rows:25px 18px;align-content:center;gap:0 9px;
     position:fixed;inset:0 0 auto;z-index:890;width:100%;height:var(--summary-h);padding:0 12px 3px;

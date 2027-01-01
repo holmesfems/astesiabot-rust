@@ -24,6 +24,7 @@ import { verifyPassiveGrowth, runPassiveGrowthScenario } from './e2e_passive_gro
 import { verifyEnemyStatus, runEnemyScenario } from './e2e_enemy_status.mjs';
 import { runEnemyBookScenario } from './e2e_enemy_book.mjs';
 import { runObservatoryScenario } from './e2e_observatory.mjs';
+import { runMobileScenario } from './e2e_mobile.mjs';
 import { runComparisonScenario, runGlobalImpactScenario, runPersonalScenario } from './e2e_comparison.mjs';
 import { attackEntries, BASIC_ATTACK, computeTotal, dropStaleRows, makeDefaultExtraParts, makeDefaultRow, resolveEntryValues } from './static/engine.js';
 
@@ -2440,6 +2441,7 @@ try {
   await runGlobalImpactScenario(browser, baseUrl);
   await runEnemyBookScenario(browser, baseUrl);
   await runObservatoryScenario(browser, baseUrl);
+  await runMobileScenario(browser, baseUrl);
   await runSlashScenario(browser, baseUrl);
   await runPassiveScenario(browser, baseUrl);
   await runSharedBuffScenario(browser, baseUrl);
