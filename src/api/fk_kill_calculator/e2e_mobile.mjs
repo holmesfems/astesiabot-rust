@@ -105,18 +105,19 @@ async function summaryScenario(browser,baseUrl) {
       const height = document.getElementById("app").offsetHeight;
       const frame = () => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
       const states = [];
-      let moved = false;
-      for (const range of [[200,420,2],[420,200,-2]]) {
+      let moved = false, lost = false;
+      for (const range of [[100,360,2],[360,100,-2]]) {
         for (let y=range[0];y!==range[1];y+=range[2]) {
           window.scrollTo(0,y);
           await frame();
           moved ||= window.scrollY !== y || document.getElementById("app").offsetHeight !== height;
           states.push(summary.classList.contains("is-shown"));
+          lost ||= !states.at(-1) && document.querySelector("#verdict-numbers b").getBoundingClientRect().top < 0;
         }
       }
-      return { moved,changes:states.filter((v,i) => i && v !== states[i-1]).length };
+      return { moved,lost,changes:states.filter((v,i) => i && v !== states[i-1]).length };
     });
-    assert.deepEqual(walk,{moved:false,changes:2},"境目でちらつかず、スクロール位置も跳ねない");
+    assert.deepEqual(walk,{moved:false,lost:false,changes:2},"境目でちらつかず、位置も跳ねず、合計はいつも見えている");
 
     // 編成の下半分が残っている境目でも、帯が手前に出て押せる。
     await scrollTo(page,300);
