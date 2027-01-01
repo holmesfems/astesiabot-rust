@@ -171,7 +171,8 @@ final = attack × multiplier × specialMulFactor × passive.attackScale
 ## 状態と互換（ui.js / dropStaleRows）
 
 - 公開パスの編成は `fkc-state-v1`、各オペレーターの育成履歴は `fkc-growth-v1-<ID>` に保存する。
-  `?example=clockwork` などの編成例は `fkc-state-v1-sample-<例名>` と例名ごとの育成履歴を使う。
+  `?example=clockwork` などの編成例は `fkc-state-v1-sample-<保存名>` と保存名ごとの育成履歴を使う。
+  編成例の顔ぶれや初期HPを替えるときは `full.js` の `exampleKey` も替え、前の例を開いた端末にも新しい例を出す。
   `/FrameKillCalculator/static/lab/full.html` も同じテンプレートから配る。試作専用の保存先を維持し、
   初回だけ本番の編成を参照する。試作では版なしのモジュールを使う。
 - `buffRevision` のない保存データを1回だけ移行する。本人の素質から全体バフに移した選択と
@@ -221,7 +222,7 @@ final = attack × multiplier × specialMulFactor × passive.attackScale
 - 敵の状態が他の行に影響するため、札・判定・素質・計算式は編成全体の同じ `computeTotal` の結果を使う。
   `/FrameKillCalculator?example=wang` と `/FrameKillCalculator?example=angelina` は通常の編成・育成履歴と別に保存する。
   `e2e_passive_growth.mjs` と `e2e_enemy_status.mjs` が実カタログと試作の操作を検証する。
-- 編成例 `?example=roster` は初回に予願アンジェリーナ・ウァン・焔狐竜オーキッドを入れる。空にした場合も保存する。
+- 編成例 `?example=roster` は初回にブレイズ・ウァン・焔狐竜オーキッドを入れる。空にした場合も保存する。
   `static/lab/roster.js` が追加・複製・削除と復元を扱う。検索を確定するまで空行は作らない。
   `static/lab/roster_drag.js` は左右の並べ替えと、下のごみ箱だけへのドロップを扱う。
   タッチでは左のグリップだけでドラッグする。上の「外す」はクリック・タップ用で、ドラッグ中は配置を保持して隠す。
@@ -254,7 +255,8 @@ final = attack × multiplier × specialMulFactor × passive.attackScale
   `rowDamage` を比較する。Solo 中はその1行のみ。排他関係、鼓舞の育成リンクと自動発動も含める。
   選択中・編集中のカードは残し、検索中は畳んだ候補も検索する。個別バフから直行した鼓舞の設定では全候補を表示する。
   開閉は保存・共有しない。`e2e_comparison.mjs` で編成・敵・斬撃・鼓舞の変更や検索、操作位置の維持を確認する。
-- `?example=clockwork` は編成例を別に保存する。初期状態は HP 30,000、予願アンジェリーナの個別バフを開く。
+- `?example=clockwork` は編成例を別に保存する。初期状態は HP 31,500、ブレイズの個別バフを開く。
+  そのままではわずかに足りず、アS3 を足すと撃破できる HP にしている。
   アS3 のカードにマウスを合わせるか、Tab でフォーカスするか、タッチで長押しして撃破前後を試せる。
   `static/lab/preview.js` は「変化なし」の判定で計算した合計と行ごとの変化を描画中だけ再利用する。
   変化するメンバーの星図に試算後の値を重ねる。試算中は各バフカードの右上に適用・解除と差分（変化なしは ±0）を表示し、名前・対象・効果量と操作位置を保つ。

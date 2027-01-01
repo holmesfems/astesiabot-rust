@@ -13,3 +13,11 @@ export async function openBaseForm(page, url, options) {
   });
   await page.goto(url,options);
 }
+
+// 離陸中への自動バフと反重力の連動を見るテスト用。編成例の先頭を予願アンジェリーナに入れ替える。
+export async function leadWithAngelina(page) {
+  const name = "予願アンジェリーナ S3";
+  await page.fill("[data-field=opName]",name);
+  await page.click(`.quick-list [aria-label="${name}"]`);
+  await page.locator(".op-tile").first().filter({hasText:"予願アンジェリーナ"}).waitFor();
+}

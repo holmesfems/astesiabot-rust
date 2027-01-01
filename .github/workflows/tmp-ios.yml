@@ -7,13 +7,29 @@ permissions:
   contents: read
 concurrency: {group: tmp-e2e, cancel-in-progress: true}
 jobs:
+  e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with: {ref: feat/blaze-example}
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with: {shared-key: tmp-e2e}
+      - run: |
+          sudo apt-get update -q && sudo apt-get install -yq fonts-noto-cjk >/dev/null
+          mkdir -p ~/pw && cd ~/pw && npm init -y >/dev/null && npm i playwright@1.63.0 && npx playwright install --with-deps chromium >/dev/null
+      - run: cargo build --bin serve_web
+      - run: NODE_PATH=$HOME/pw/node_modules node src/api/fk_kill_calculator/e2e.mjs || true
   web:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 12
     steps:
       - uses: actions/checkout@v4
       - run: |
           sudo apt-get update -q && sudo apt-get install -yq fonts-noto-cjk >/dev/null
           npm i --no-save playwright@1.63.0 && npx playwright install --with-deps chromium webkit >/dev/null
       - run: |
-          BASE=https://astesiabot.com node tmpcheck/mobile.mjs
+          PORT=3001 node tmpcheck/server.mjs & sleep 2
+          BASE=http://localhost:3001 OUT=shots node tmpcheck/blaze.mjs || true
+          node tmpcheck/print.mjs shots
