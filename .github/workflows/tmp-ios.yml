@@ -23,29 +23,3 @@ jobs:
           node tmpcheck/ios.mjs || tail -60 ~/ap/appium.log
           for d in before after; do for f in $d/*.png; do sips -Z 800 -s format jpeg -s formatOptions 50 "$f" --out "${f%.png}.jpg" >/dev/null; done; node tmpcheck/print.mjs $d || true; done
           echo "##before"; cat server-before.txt; echo "##after"; cat server-after.txt
-  web:
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@v4
-      - run: |
-          sudo apt-get update -q && sudo apt-get install -yq fonts-noto-cjk >/dev/null
-          npm i --no-save playwright@1.63.0 && npx playwright install --with-deps chromium webkit >/dev/null
-      - run: |
-          PORT=3001 node tmpcheck/server.mjs & sleep 2
-          PORT=3001 node tmpcheck/repro.mjs || true
-          TAG=after PORT=3001 node tmpcheck/shots.mjs || true
-          node tmpcheck/print.mjs shots
-  e2e:
-    runs-on: ubuntu-latest
-    timeout-minutes: 25
-    steps:
-      - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@stable
-      - uses: Swatinem/rust-cache@v2
-        with: {shared-key: tmp-e2e}
-      - run: |
-          sudo apt-get update -q && sudo apt-get install -yq fonts-noto-cjk >/dev/null
-          mkdir -p ~/pw && cd ~/pw && npm init -y >/dev/null && npm i playwright@1.63.0 && npx playwright install --with-deps chromium >/dev/null
-      - run: cargo build --bin serve_web
-      - run: NODE_PATH=$HOME/pw/node_modules node src/api/fk_kill_calculator/e2e.mjs || true

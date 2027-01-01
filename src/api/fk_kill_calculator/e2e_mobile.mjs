@@ -7,6 +7,8 @@ const text = (page,name) => page.locator("#summary-bar " + name).innerText();
 const scrollTo = async (page,y) => {
   await page.evaluate(y => window.scrollTo(0,y),y);
   await page.waitForTimeout(60);
+  // 帯の出入りの動きが終わってから位置を測る。
+  await page.evaluate(() => Promise.all(document.getElementById("summary-bar").getAnimations().map(a => a.finished.catch(() => {}))));
 };
 
 async function open(browser,baseUrl,example,options = phone) {
@@ -116,6 +118,12 @@ async function summaryScenario(browser,baseUrl) {
     });
     assert.deepEqual(walk,{moved:false,changes:2},"境目でちらつかず、スクロール位置も跳ねない");
 
+    // 編成の下半分が残っている境目でも、帯が手前に出て押せる。
+    await scrollTo(page,300);
+    assert.ok(await bar.evaluate(el => {
+      const r = el.getBoundingClientRect();
+      return [8,r.height/2,r.height-4].every(y => el.contains(document.elementFromPoint(r.width/2,y)));
+    }),"帯を元の表示の後ろに隠さない");
     await scrollTo(page,560);
     assert.equal(await bar.isVisible(),true);
     const box = await bar.boundingBox();
@@ -150,7 +158,10 @@ async function summaryScenario(browser,baseUrl) {
     await page.locator("#enemy-plate").tap();
     await page.fill("#enemy-hp","99999");
     await page.locator(".flyout:popover-open .fly-close").tap();
-    await page.locator(".op-tile").nth(1).tap();
+    assert.equal(await page.evaluate(() => scrollY),at,"敵の設定を開閉しても読んでいた位置を保つ");
+    // tap() は押す前に固定中の欄まで自分でスクロールするので、押した後の動きだけを見る。
+    await page.locator(".op-tile").nth(1).evaluate(el => el.click());
+    assert.equal(await page.evaluate(() => scrollY),at,"編集する人を替えても読んでいた位置を保つ");
     await scrollTo(page,at-60);
     assert.equal(await bar.isVisible(),true,"続きを読み始めたら帯に戻る");
     assert.equal(await text(page,".summary-state"),"足りない");
