@@ -158,9 +158,12 @@ async function summaryScenario(browser,baseUrl) {
     await page.locator("#enemy-plate").tap();
     await page.fill("#enemy-hp","99999");
     await page.locator(".flyout:popover-open .fly-close").tap();
-    await page.locator(".op-tile").nth(1).tap();
+    assert.equal(await page.evaluate(() => scrollY),at,"敵の設定を開閉しても読んでいた位置を保つ");
+    // tap() は押す前に固定中の欄まで自分でスクロールするので、押した後の動きだけを見る。
+    await page.locator(".op-tile").nth(1).evaluate(el => el.click());
+    assert.equal(await page.evaluate(() => scrollY),at,"編集する人を替えても読んでいた位置を保つ");
     await scrollTo(page,at-60);
-    assert.equal(await bar.isVisible(),true,"続きを読み始めたら帯に戻る" + await page.evaluate(at=>JSON.stringify([at,scrollY,document.body.className,document.getElementById("summary-bar").className,document.getElementById("hud").getBoundingClientRect().top,document.querySelector("#hud [aria-expanded=true]")?.outerHTML.slice(0,200),document.body.scrollHeight]),at));
+    assert.equal(await bar.isVisible(),true,"続きを読み始めたら帯に戻る");
     assert.equal(await text(page,".summary-state"),"足りない");
     assert.equal(await text(page,".summary-name"),await page.locator(".op-tile").nth(1).locator(".tile-name").innerText());
 
