@@ -1,10 +1,11 @@
+import http from "node:http";
 // iPhone シミュレーターの Safari を、画面のタップとソフトウェアキーボードで動かす（Appium の native 操作だけを使う）。
 import { execFileSync as x } from "node:child_process"; import fs from "node:fs";
 const sleep = ms => new Promise(r=>setTimeout(r,ms));
 const list = JSON.parse(x("xcrun",["simctl","list","devices","available","-j"])).devices;
 const dev = Object.entries(list).filter(([k])=>k.includes("iOS")).sort().reverse().flatMap(([k,v])=>v.map(d=>({...d,os:k.split(".").pop()}))).find(d=>d.name==="iPhone 17");
 console.log("use",dev.os,dev.name);
-const call = async (m,p,b) => { const r = await fetch("http://127.0.0.1:4723"+p,{method:m,headers:{"content-type":"application/json"},body:b?JSON.stringify(b):undefined,signal:AbortSignal.timeout(600000)}); const j = await r.json(); if (j.value?.error) throw new Error(p+" "+j.value.error+" "+String(j.value.message).slice(0,500)); return j.value; };
+const call = (m,p,b) => new Promise((ok,ng)=>{ const d=b?JSON.stringify(b):""; const r=http.request({host:"127.0.0.1",port:4723,path:p,method:m,headers:{"content-type":"application/json","content-length":Buffer.byteLength(d)}},res=>{ let t=""; res.on("data",c=>t+=c).on("end",()=>{ const v=JSON.parse(t).value; v?.error ? ng(new Error(p+" "+v.error+" "+String(v.message).slice(0,500))) : ok(v); }); }); r.on("error",ng); r.end(d); });
 const t0=Date.now();
 const sid = (await call("POST","/session",{capabilities:{alwaysMatch:{platformName:"iOS","appium:automationName":"XCUITest","appium:udid":dev.udid,"appium:bundleId":"com.apple.mobilesafari","appium:connectHardwareKeyboard":false,"appium:simulatorStartupTimeout":400000,"appium:wdaLaunchTimeout":400000,"appium:wdaConnectionTimeout":400000,"appium:newCommandTimeout":600}}})).sessionId;
 console.log("session after",(Date.now()-t0)/1000|0,"s");

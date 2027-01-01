@@ -20,6 +20,6 @@ jobs:
           PROBE=1 ROOT=base PORT=3000 node tmpcheck/server.mjs > server-before.txt &
           PROBE=1 PORT=3001 node tmpcheck/server.mjs > server-after.txt &
           (cd ~/ap && npx appium --log-level error:debug --log appium.log > /dev/null 2>&1) & sleep 12
-          node tmpcheck/ios.mjs || tail -60 ~/ap/appium.log
+          node tmpcheck/ios.mjs || (grep -v status ~/ap/appium.log | tail -30)
           for d in before after; do for f in $d/*.png; do sips -Z 800 -s format jpeg -s formatOptions 50 "$f" --out "${f%.png}.jpg" >/dev/null; done; node tmpcheck/print.mjs $d || true; done
           echo "##before"; cat server-before.txt; echo "##after"; cat server-after.txt
