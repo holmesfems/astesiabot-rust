@@ -7,6 +7,11 @@ use crate::engine::external_source::fk_data::FkSheetRow;
 use crate::engine::external_source::operator_combat::RawOperatorCombat;
 use indexmap::IndexMap;
 
+pub(super) struct EntrySource<'a> {
+    pub skill_num: String,
+    pub fk: Option<&'a FkSheetRow>,
+}
+
 /// `overrides.yaml`の`special`(手動データ)をDTO(`dto::Special`)へ変換する。
 /// `mul_multiplier`(素質値テーブル参照)が実データ(`op.talents`)に
 /// 解決できない(talent_index範囲外)場合は`None`を返し、呼び出し側が`skipped`に記録する。
@@ -45,7 +50,7 @@ pub(super) fn to_stone_board_dto(
     reason = "シートの1行と上書きの各要素から1エントリを組み立てるので引数が多い"
 )]
 pub(super) fn build_entry(
-    row: &FkSheetRow,
+    row: &EntrySource<'_>,
     skill_label: String,
     variant_label: Option<String>,
     multiplier: Valued<f64>,
@@ -62,13 +67,14 @@ pub(super) fn build_entry(
     note: Option<String>,
 ) -> FkEntry {
     FkEntry {
+        skill: None,
         skill_num: row.skill_num.clone(),
         skill_label,
         variant_label,
-        fk_num: row.fk_num.clone(),
-        fk_err: row.fk_err.clone(),
-        detail: row.detail.clone(),
-        last_edited: row.last_edited.clone(),
+        fk_num: row.fk.map(|r| r.fk_num.clone()).unwrap_or_default(),
+        fk_err: row.fk.map(|r| r.fk_err.clone()).unwrap_or_default(),
+        detail: row.fk.map(|r| r.detail.clone()).unwrap_or_default(),
+        last_edited: row.fk.map(|r| r.last_edited.clone()).unwrap_or_default(),
         multiplier,
         multiplier_by_level,
         multiplier_fixed,
@@ -97,7 +103,7 @@ pub(super) fn build_entry(
     reason = "シートの1行と上書きの各要素から1エントリを組み立てるので引数が多い"
 )]
 pub(super) fn build_combined_entry(
-    row: &FkSheetRow,
+    row: &EntrySource<'_>,
     skill_label: &str,
     variants: &[OverrideVariant],
     default_multiplier_by_level: &[f64],
@@ -125,6 +131,7 @@ pub(super) fn build_combined_entry(
                 num_levels,
             );
             FkPart {
+                hit_group: None,
                 label: variant.label.clone().unwrap_or_default(),
                 multiplier,
                 multiplier_by_level,
@@ -143,6 +150,7 @@ pub(super) fn build_combined_entry(
         head,
         default_self_atk_pct_by_level,
         default_self_atk_pct,
+        blackboard_by_level,
         num_levels,
     );
     let special = head
@@ -210,6 +218,22 @@ pub(super) fn round4(v: f64) -> f64 {
     (v * 10000.0).round() / 10000.0
 }
 
+/// 同一レベルの係数同士を組み合わせる。倍率や重複数を最大レベルで固定しない。
+fn keyed_values(
+    levels: Option<&[IndexMap<String, f64>]>,
+    key: &str,
+    factor_key: Option<&str>,
+    num_levels: usize,
+) -> Vec<f64> {
+    let mut values = values_by_level_for_key(levels, key, num_levels);
+    if let (Some(levels), Some(factor_key)) = (levels, factor_key) {
+        for (v, level) in values.iter_mut().zip(levels) {
+            *v = round4(*v * level.get(factor_key).copied().unwrap_or(1.0));
+        }
+    }
+    values
+}
+
 /// バリアントの倍率(Valued値・スキルLv別配列・固定フラグ)を解決する。
 /// `multiplier`(固定)/`multiplier_key`(そのスキルのblackboardキー名でスキルLvに追従)は
 /// どちらか一方のみが指定されている前提(両方/どちらも無い場合の整合性は
@@ -225,7 +249,12 @@ pub(super) fn resolve_variant_multiplier(
         return (Valued::manual(fixed), vec![fixed; num_levels.max(1)], true);
     }
     if let Some(key) = &variant.multiplier_key {
-        let by_level = values_by_level_for_key(blackboard_by_level, key, num_levels);
+        let by_level = keyed_values(
+            blackboard_by_level,
+            key,
+            variant.multiplier_factor_key.as_deref(),
+            num_levels,
+        );
         let value = by_level.last().copied().unwrap_or(default_value);
         return (Valued::manual(value), by_level, false);
     }
@@ -237,16 +266,26 @@ pub(super) fn resolve_variant_multiplier(
 }
 
 /// バリアントのセルフATK%(Valued値・スキルLv別配列・固定フラグ)を解決する。
-/// `self_atk_pct`(固定)/`self_atk_pct_factor`(Autoのスキルレベル別セルフ%に係数を掛けて
-/// 追従させる)はどちらか一方のみが指定されている前提。
+/// 固定・キー参照・係数のいずれか1つのみが指定されている前提。
 pub(super) fn resolve_variant_self_atk_pct(
     variant: &OverrideVariant,
     default_by_level: &[f64],
     default_value: f64,
+    blackboard_by_level: Option<&[IndexMap<String, f64>]>,
     num_levels: usize,
 ) -> (Valued<f64>, Vec<f64>, bool) {
     if let Some(fixed) = variant.self_atk_pct {
         return (Valued::manual(fixed), vec![fixed; num_levels.max(1)], true);
+    }
+    if let Some(key) = &variant.self_atk_pct_key {
+        let by_level = keyed_values(
+            blackboard_by_level,
+            key,
+            variant.self_atk_pct_factor_key.as_deref(),
+            num_levels,
+        );
+        let value = by_level.last().copied().unwrap_or(default_value);
+        return (Valued::manual(value), by_level, false);
     }
     if let Some(factor) = variant.self_atk_pct_factor {
         let by_level: Vec<f64> = default_by_level
@@ -270,11 +309,12 @@ pub(super) fn resolve_variant_self_atk_pct(
 ///
 /// デフォルト値の選定順序:
 ///   1. 厳密一致の`atk_scale`キーがあればその値
-///   2. 無ければ、キーが`atk_scale`または`damage_scale`で終わる項目のうち、
+///   2. 無ければ、キーが`atk_scale`で終わる項目のうち、
 ///      キー名アルファベット順で最初のもの(例: `damage_by_atk_scale`、
 ///      `attack@s2.atk_scale`。後者は`attack@s2.magic_atk_scale`より
 ///      アルファベット順で先に来るため、物理側が選ばれる)
-///   3. どちらも無ければ1.0
+///   3. 段階別・継続ダメージなど既知の攻撃倍率。該当しなければ1.0。
+///      脆弱・被ダメ軽減・元素ダメージにも使うdamage_scale系は候補にのみ残す。
 ///
 /// (1敗のBlaze/Hornで実データ調査済み。詳細は`overrides.yaml`のコメント参照)。
 ///
@@ -305,7 +345,27 @@ pub(super) fn resolve_multiplier_defaults(
         candidates
             .iter()
             .map(|(k, _)| k.as_str())
-            .find(|k| k.ends_with("atk_scale") || k.ends_with("damage_scale"))
+            .find(|k| {
+                k.ends_with("atk_scale") && !k.ends_with("kill_atk_scale") && blackboard[*k] > 0.0
+            })
+            .or_else(|| {
+                candidates.iter().map(|(k, _)| k.as_str()).find(|k| {
+                    let key = k.strip_prefix("attack@").unwrap_or(k);
+                    matches!(
+                        key,
+                        "atk_scale_s1"
+                            | "atk_scale_s2"
+                            | "atk_scale_s3"
+                            | "atk_scale_1"
+                            | "atk_scale_3"
+                            | "atk_scale_base"
+                            | "aoe_scale"
+                            | "aoe_damage_scale"
+                            | "critical_damage_scale"
+                            | "dot_scale"
+                    )
+                })
+            })
             .map(str::to_string)
     };
 
@@ -440,7 +500,7 @@ mod tests {
             self_atk_pct_factor: Some(2.0),
             ..Default::default()
         };
-        let (value, by_level, fixed) = resolve_variant_self_atk_pct(&variant, &[], 1.5, 10);
+        let (value, by_level, fixed) = resolve_variant_self_atk_pct(&variant, &[], 1.5, None, 10);
         assert_eq!(value.value, 3.0);
         assert!(by_level.is_empty());
         assert!(!fixed);

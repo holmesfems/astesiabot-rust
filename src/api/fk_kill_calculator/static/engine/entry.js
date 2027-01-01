@@ -7,10 +7,36 @@ export function findOperator(catalog, opId) {
   return catalog.operators.find((o) => o.id === opId) ?? null;
 }
 
-/** rowが指すFkEntryを引く。範囲外ならnull。 */
+// 非負の番号は従来どおりFKシート上の順序。後からFK行が増えても通常攻撃の保存値は不変。
+export const BASIC_ATTACK = -1;
+
+// FKの添字は従来通り。未掲載スキルはその後ろに並べ、表示順はUIで決める。
+export function attackEntries(op) {
+  return [...(op.fkEntries ?? []), ...(op.skillEntries ?? [])];
+}
+
+// 後日FKシートに追加されても同じスキル・派生を復元する。
+export function attackKey(entry) {
+  if (!entry?.skillNum) return null;
+  return `${entry.skill?.id ?? entry.skillNum}/${entry.variantLabel ?? ""}`;
+}
+
+/** 通常攻撃は本人のタグだけを使い、FK情報・固有のスキル効果は持たない。 */
 export function findEntry(op, entryIdx) {
   if (!op) return null;
-  return op.fkEntries[entryIdx] ?? null;
+  if (entryIdx === BASIC_ATTACK) {
+    return {
+      skillNum: op.basicDamageType === null ? "手入力" : "通常攻撃",
+      skillLabel: "手入力",
+      tags: op.tags,
+      multiplier: { value: 1 },
+      selfAtkPct: { value: 0 },
+      damageType: { value: op.basicDamageType ?? "physical" },
+      hits: { value: op.basicDamageType === null ? 0 : 1 },
+      multiplierCandidates: [],
+    };
+  }
+  return op.fkEntries[entryIdx] ?? op.skillEntries?.[entryIdx - op.fkEntries.length] ?? null;
 }
 
 /** lv3のatkByLevelが最大のモジュールIDを返す（モジュール無しならnull）。 */
@@ -20,7 +46,7 @@ export function defaultModuleId(op, entry) {
   // オペレーター単位なので、選んだエントリに無ければ同じオペレーターの他エントリの指定も使う
   // (ホルンは最初のエントリがoverride対象外のスキルでも、S2の指定でXを初期値にしたい)。
   const preferred =
-    (entry && entry.defaultModule) || ((op.fkEntries || []).find((e) => e.defaultModule) || {}).defaultModule;
+    (entry && entry.defaultModule) || attackEntries(op).find((e) => e.defaultModule)?.defaultModule;
   if (preferred && op.modules.some((m) => m.id === preferred)) return preferred;
   let best = op.modules[0];
   for (const m of op.modules) {
@@ -86,9 +112,17 @@ export function makeDefaultExtraParts(entry, skillLevel = 10) {
  * 余計なフィールド[hits等]が残っていても拾わない)。`computeTotal`/`suggest`が
  * パーツ単位でダメージを計算する入口。`row.extraParts`が無ければ`[row]`(通常行と完全互換)。
  */
-export function expandRowParts(row) {
+export function expandRowParts(row, entry) {
   // 配列以外(信頼できない状態の`{"length":0}`等)は無いものとして扱い、.mapで落とさない。
   const extra = row && Array.isArray(row.extraParts) ? row.extraParts : [];
+  // 段の増減があってもカタログにある段だけを計算。属性は固定、倍率の手動設定は尊重する。
+  if (entry?.parts?.[0]?.hitGroup) {
+    return entry.parts.map((part, i) => {
+      const value = i === 0 ? row : extra[i - 1];
+      return { ...row, dmgType: part.damageType.value, dmgMult: value?.dmgMult ?? 1,
+        multiplier: value?.multiplier ?? resolvePartMultiplierAtLevel(part, row.skillLevel ?? 10) };
+    });
+  }
   return [row, ...extra.map((p) => ({ ...row, multiplier: p.multiplier, dmgType: p.dmgType, dmgMult: p.dmgMult }))];
 }
 
@@ -105,10 +139,12 @@ export function expandRowParts(row) {
  * カタログ既定値」を表示するようにするため。ユーザーの手動編集はそこから更に上書きできる)。
  */
 export function resolveEntryValues(entry, skillLevel = 10) {
+  const counts = entry.skill?.hitsByLevel;
   return {
     multiplier: resolveMultiplierAtLevel(entry, skillLevel),
     selfPct: resolveSelfAtkPctAtLevel(entry, skillLevel),
-    hits: entry.hits.value,
+    hits: counts?.length && entry.hits.source !== "manual" ? valueAtLevel(counts, skillLevel) : entry.hits.value,
+    ignoreDef: valueAtLevel(entry.skill?.ignoreDefByLevel, skillLevel),
     dmgType: entry.damageType.value,
     dmgMult: 1,
   };
@@ -249,14 +285,15 @@ export function resolveSpecialCurrentValue(op, entry, row) {
  * 昇進(elite)はそのオペレーターが到達できる最大値(通常E2。フェーズが少ない
  * オペレーターはその最大)、レベルはその昇進の最大レベル、信頼度は100を既定にする。
  */
-export function makeDefaultRow(op, entryIdx) {
-  const entry = op.fkEntries[entryIdx];
-  const skillLevel = 10;
+export function makeDefaultRow(op, entryIdx = op.fkEntries.length ? 0 : BASIC_ATTACK) {
+  const entry = findEntry(op, entryIdx);
+  const skillLevel = entry.skill ? entry.multiplierByLevel.length : 10;
   const values = resolveEntryValues(entry, skillLevel);
   const elite = maxEliteFor(op);
   return {
     opId: op.id,
     entryIdx,
+    entryKey: entryIdx === BASIC_ATTACK ? null : attackKey(entry),
     dmgType: values.dmgType,
     potential: 5,
     elite,
@@ -271,8 +308,9 @@ export function makeDefaultRow(op, entryIdx) {
     buffPct: 0,
     buffFlat: 0,
     dmgMult: values.dmgMult,
-    ignoreDef: 0,
+    ignoreDef: values.ignoreDef,
     buffIds: [],
+    passiveSettings: {},
     specialOn: true,
     inspireOn: true,
     extraParts: makeDefaultExtraParts(entry, skillLevel),

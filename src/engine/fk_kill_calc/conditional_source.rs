@@ -110,6 +110,24 @@ fn resolve_talent_base(talent: &RawTalent, key: &str, elite: u8, potential: u8) 
         .unwrap_or(0.0)
 }
 
+// 一部のモジュールはblackboardに倍率が無く、専用の用語タグ直前だけに数値がある。
+// 他の効果の割合を誤って拾わないよう、指定のタグと隣接するパーセントだけを使う。
+pub(super) fn module_text_value(key: &str, desc: &str) -> Option<f64> {
+    let term = key.strip_prefix("text:")?;
+    let prefix = desc.split_once(&format!("<${term}>"))?.0;
+    let number = prefix.trim_end_matches(['の', '的']).strip_suffix('%')?;
+    let pct: f64 = number
+        .rsplit(|c: char| !c.is_ascii_digit() && c != '.')
+        .next()?
+        .parse()
+        .ok()?;
+    Some(if term == "ba.magicarcane" {
+        pct / 100.
+    } else {
+        1. + pct / 100.
+    })
+}
+
 /// モジュール1種の、あるLv(0=Lv1/1=Lv2/2=Lv3)におけるtalent_index上書き候補から
 /// `potentialRank <= potential`を満たす最後のものの`key`値を取る。無ければ`None`
 /// (呼び出し側がベース値へフォールバックする)。
@@ -125,9 +143,13 @@ fn resolve_module_override(
         .get(level_idx)?
         .iter()
         .filter(|c| c.talent_index == talent_index && c.potential_rank <= potential)
-        .filter_map(|c| c.blackboard.get(key))
+        .filter_map(|c| {
+            c.blackboard
+                .get(key)
+                .copied()
+                .or_else(|| module_text_value(key, &c.upgrade_description))
+        })
         .next_back()
-        .copied()
 }
 
 /// 素質由来の`ConditionalTalentSource`を組み立てる。`talent_index`が範囲外なら`None`
@@ -165,6 +187,10 @@ pub(super) fn build_talent_source(
 
     let mut modules = Vec::new();
     for m in &op.modules {
+        // シージXのatkは「自身にさらに」加算する値。先鋒全体には元の素質値を使う。
+        if op.id == "char_112_siege" && talent_index == 0 && key == "atk" && m.eq_type == "X" {
+            continue;
+        }
         let mut mvalues = [[0.0_f64; NUM_POTENTIAL]; 3];
         let mut differs = false;
         for (level_idx, row) in mvalues.iter_mut().enumerate() {
@@ -194,6 +220,45 @@ pub(super) fn build_talent_source(
         elite_varies,
         potential_varies,
         modules,
+    })
+}
+
+/// 特性に追加された効果を、モジュールのない状態では0になる素質と同じ表で配信する。
+fn build_trait_source(
+    op: &RawOperatorCombat,
+    id: &str,
+    key: &str,
+) -> Option<ConditionalTalentSource> {
+    let m = op.modules.iter().find(|m| m.eq_id == id)?;
+    let mut values = [[0.0; NUM_POTENTIAL]; 3];
+    for (lv, row) in values.iter_mut().enumerate() {
+        let stage = m.stages.get(lv)?;
+        for (rank, value) in row.iter_mut().enumerate() {
+            *value = stage
+                .traits
+                .iter()
+                .filter(|t| t.potential_rank as usize <= rank)
+                .filter_map(|t| {
+                    t.blackboard
+                        .get(key)
+                        .copied()
+                        .or_else(|| module_text_value(key, &t.additional_description))
+                        .map(|v| (t.potential_rank, v))
+                })
+                .max_by_key(|(p, _)| *p)
+                .map(|(_, v)| v)?;
+        }
+    }
+    Some(ConditionalTalentSource {
+        values_by_elite_and_potential: [[0.; NUM_POTENTIAL]; NUM_ELITE],
+        elite_varies: false,
+        potential_varies: values.iter().any(|row| row.iter().any(|v| v != &row[0])),
+        modules: vec![ConditionalSourceModule {
+            module_id: m.eq_id.clone(),
+            type_name: m.eq_type.clone(),
+            name: m.name.clone(),
+            values_by_level_and_potential: values,
+        }],
     })
 }
 
@@ -298,7 +363,10 @@ fn compute_defaults(
 ///   - `stage`があれば段階値をそのまま返す(他の軸とは排他)。
 ///   - `talent`/`base_pct`のどちらも無ければ(=`skill`単独。値そのもの)そのまま返す。
 ///   - それ以外は`primary(talent or base_pct) × scale係数(scaleが無ければ1.0)`。
-fn resolve_default_value(source: &ConditionalSource) -> f64 {
+fn resolve_default_value(source: &ConditionalSource, rules: Option<&super::dto::BuffRules>) -> f64 {
+    if rules.is_some_and(|r| r.stacks.is_some()) {
+        return 0.0; // 配置直後は撃破数・Fever段階などの蓄積なし
+    }
     if let Some(stage) = &source.stage {
         let idx = (source.defaults.stage_index as usize)
             .saturating_sub(1)
@@ -333,7 +401,11 @@ fn resolve_default_value(source: &ConditionalSource) -> f64 {
         source.base_pct.unwrap_or(0.0)
     };
 
-    let scale_factor = if let Some(scale) = &source.scale {
+    let scale_factor = if let Some(scale) = source
+        .scale
+        .as_ref()
+        .filter(|_| !rules.is_some_and(|r| r.optional_scale))
+    {
         let idx = (source.defaults.skill_level as usize)
             .saturating_sub(1)
             .min(scale.values_by_level.len().saturating_sub(1));
@@ -380,7 +452,10 @@ fn build_source(
 
     let talent = match spec.talent {
         Some(idx) => Some(build_talent_source(op, idx, spec.key.as_deref()?)?),
-        None => None,
+        None => match &spec.trait_module {
+            Some(id) => Some(build_trait_source(op, id, spec.key.as_deref()?)?),
+            None => None,
+        },
     };
     let scale = match &spec.scale_skill_num {
         Some(num) => Some(build_skill_source(
@@ -464,7 +539,6 @@ pub fn build_conditional_sourced_buffers(
             skipped.push(format!("buff:{}", cond.id));
             continue;
         };
-        let value = resolve_default_value(&source);
         let bonus = cond
             .bonus
             .as_ref()
@@ -474,8 +548,43 @@ pub fn build_conditional_sourced_buffers(
             mult: t.mult,
         });
 
+        let mut rules = cond.rules.clone();
+        if let (Some(rules), Some(idx)) = (&mut rules, spec.talent) {
+            let extra = |key| build_talent_source(&combat.operators[&spec.operator], idx, key);
+            rules.secondary = rules.secondary_key.as_deref().and_then(extra);
+            rules.stack_limit = rules.limit_key.as_deref().and_then(extra);
+        }
+        // 倍率の変わらない基礎値でも、条件付きの追加分や重複上限に育成差があれば
+        // その軸を選べるようにする（例：オリガのモジュール）。
+        let mut source = source;
+        if let (Some(rules), Some(primary)) = (&rules, &mut source.talent) {
+            for extra in [&rules.secondary, &rules.stack_limit].into_iter().flatten() {
+                primary.elite_varies |= extra.elite_varies;
+                primary.potential_varies |= extra.potential_varies;
+                for module in &extra.modules {
+                    if !primary
+                        .modules
+                        .iter()
+                        .any(|m| m.module_id == module.module_id)
+                    {
+                        let mut option = module.clone();
+                        option.values_by_level_and_potential =
+                            [primary.values_by_elite_and_potential[NUM_ELITE - 1]; 3];
+                        primary.modules.push(option);
+                    }
+                }
+            }
+            source.defaults = compute_defaults(
+                Some(primary),
+                source.skill.as_ref(),
+                source.scale.as_ref(),
+                None,
+            );
+        }
+        let value = resolve_default_value(&source, rules.as_ref());
         out.push(Buffer {
             id: cond.id.clone(),
+            rules,
             name: cond.name.clone(),
             kind: BufferKind::Pct,
             value,
@@ -513,7 +622,7 @@ pub fn build_individual_sourced_buffers(
             skipped.push(format!("buff:{}", ind.id));
             continue;
         };
-        let value = resolve_default_value(&source);
+        let value = resolve_default_value(&source, ind.rules.as_ref());
         let toggle = ind.toggle.as_ref().map(|t| BuffToggle {
             label: t.label.clone(),
             mult: t.mult,
@@ -521,6 +630,7 @@ pub fn build_individual_sourced_buffers(
 
         out.push(Buffer {
             id: ind.id.clone(),
+            rules: ind.rules.clone(),
             name: ind.name.clone(),
             kind: BufferKind::Pct,
             value,
@@ -579,7 +689,10 @@ fn validate_one_source(
                 return bad;
             }
         },
-        None => None,
+        None => spec
+            .trait_module
+            .as_deref()
+            .and_then(|m| build_trait_source(op, m, spec.key.as_deref().unwrap_or(""))),
     };
     let scale = match &spec.scale_skill_num {
         Some(num) => match build_skill_source(
@@ -635,7 +748,8 @@ fn validate_one_source(
         max_targets_by_module: None,
         defaults,
     };
-    let value = resolve_default_value(&source);
+    // 設定の妥当性は条件を満たしたときの単位量で見る。
+    let value = resolve_default_value(&source, None);
     if value <= 0.0 {
         bad.push(format!("{scope_label}:{id} (最大成長でも値が0以下)"));
     }

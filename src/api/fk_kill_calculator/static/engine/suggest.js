@@ -1,6 +1,6 @@
 // フレームキル計算機 — 撃破するための提案。
 
-import { computeEffectiveGlobalBuffLevels } from "./buffs.js";
+import { computeEffectiveGlobalBuffLevels, resolveConditionalValue, syncSkillBuffs } from "./buffs.js";
 import { computeTotal } from "./damage.js";
 import { findOperator } from "./entry.js";
 import { defaultInspireSourceCfg } from "./inspire.js";
@@ -52,6 +52,13 @@ export function suggest(state, catalog) {
   const { rows, enemy, globalBuffIds = [] } = state;
   // FK行リンク込みの解決値を使う(`state.globalBuffLevels`を直接見ない)。
   const globalBuffLevels = computeEffectiveGlobalBuffLevels(catalog, state);
+  const effortOf = (b) => {
+    const value = resolveConditionalValue(b, globalBuffLevels[b.id]);
+    const effect = b.rules?.effect;
+    if (!effect) return b.kind === "pct" ? value * 100 : value;
+    if (["atkFlat", "defIgnoreFlat", "resIgnoreFlat"].includes(effect)) return value;
+    return effect.endsWith("Scale") || effect.startsWith("enemy") ? Math.max(0, value - 1) * 100 : value * 100;
+  };
   const inspireSourceStates = (state.inspire && state.inspire.sources) || {};
   const { results, killed } = computeTotal(catalog, rows, enemy, globalBuffIds, inspireSourceStates, globalBuffLevels);
   if (killed) return [];
@@ -77,6 +84,22 @@ export function suggest(state, catalog) {
       suggestions.push({ kind: "rowBuffPct", rowIndex: i, amount: buffNeeded, effort: buffNeeded });
     }
 
+    if (!r.parts.length) return; // 斬撃のみの時は本人のHit数を増やせない
+    if (r.groupHits != null) {
+      // 成立しない条件を勝手にONにせず、選んだ段の命中数を上限まで増やしてみる。
+      for (const { group } of r.parts) {
+        if (!group?.on || group.count >= group.max) continue;
+        const cap = Math.min(group.max - group.count, SUGGEST_CAP_HITS);
+        const needed = minimalIntegerSatisfying(1, cap, more => {
+          const hitGroups = { ...r.row.hitGroups, [group.label]: { on: true, count: group.count + more } };
+          return killsWith(rows.map((row, j) => i === j ? { ...row, hitGroups } : row));
+        });
+        if (needed != null) suggestions.push({ kind: "groupHits", rowIndex: i, label: group.label,
+          count: group.count + needed, max: group.max, effort: needed + 1 });
+      }
+      return;
+    }
+    if (r.row.hits === 0) return;
     // 混合スキル: Hit数は全パーツ共通(row.hits)なので、提案も行単位で1回だけ。
     const hitsNeeded = minimalIntegerSatisfying(1, SUGGEST_CAP_HITS, (extraHits) =>
       killsWith(rows.map((row, j) => (j === i ? { ...row, hits: row.hits + extraHits } : row))),
@@ -90,7 +113,9 @@ export function suggest(state, catalog) {
   // （0以下にはできない探索区間にする。現在値が0ならそもそも探索しない＝提案を出さない）。
   // 混合スキル: 「非floorの物理/術があるか」はパーツまで見る(entry.dmgTypeは
   // パーツ0の属性でしかないため、r.partsの各dmgType/atFloorを確認する)。
-  const hasNonFloorPhysical = results.some((r) => r && r.parts.some((d) => d.dmgType === "physical" && !d.atFloor));
+  const hasNonFloorPhysical = results.some((r) => r && (
+    r.parts.some((d) => d.dmgType === "physical" && !d.atFloor) || r.slashes.some((d) => !d.atFloor)
+  ));
   const defCap = Math.floor(enemy.def);
   if (hasNonFloorPhysical && defCap > 0) {
     const defNeeded = minimalIntegerSatisfying(1, defCap, (extra) =>
@@ -120,8 +145,8 @@ export function suggest(state, catalog) {
     const already = new Set(row.buffIds || []);
     for (const b of individualBuffers) {
       if (already.has(b.id)) continue;
-      const effort = b.kind === "pct" ? b.value * 100 : b.value;
-      if (b.kind === "pct" && effort > SUGGEST_CAP_BUFF_PCT) continue;
+      const effort = effortOf(b);
+      if (!b.rules?.effect && b.kind === "pct" && effort > SUGGEST_CAP_BUFF_PCT) continue;
       const testRows = rows.map((row2, j) => (j === i ? { ...row2, buffIds: [...(row2.buffIds || []), b.id] } : row2));
       if (killsWith(testRows)) {
         suggestions.push({ kind: "addIndividualBuff", rowIndex: i, buffId: b.id, buffName: b.name, effort });
@@ -133,9 +158,11 @@ export function suggest(state, catalog) {
   const conditionalBuffers = buffers.filter((b) => b.scope.type === "conditional");
   for (const b of conditionalBuffers) {
     if (globalBuffIds.includes(b.id)) continue;
-    const effort = b.kind === "pct" ? b.value * 100 : b.value;
-    if (b.kind === "pct" && effort > SUGGEST_CAP_BUFF_PCT) continue;
-    if (killsWith(rows, enemy, [...globalBuffIds, b.id])) {
+    const effort = effortOf(b);
+    if (!b.rules?.effect && b.kind === "pct" && effort > SUGGEST_CAP_BUFF_PCT) continue;
+    const keep = b.exclusiveGroup ? globalBuffIds.filter((id) =>
+      !buffers.some((x) => x.id === id && x.exclusiveGroup === b.exclusiveGroup)) : globalBuffIds;
+    if (killsWith(rows, enemy, [...keep, b.id])) {
       suggestions.push({ kind: "toggleGlobalBuff", buffId: b.id, buffName: b.name, effort });
     }
   }
@@ -148,7 +175,9 @@ export function suggest(state, catalog) {
     const cur = inspireSourceStates[source.id] || defaultInspireSourceCfg(source);
     if (cur.on) continue;
     const testStates = { ...inspireSourceStates, [source.id]: { ...cur, on: true } };
-    if (killsWith(rows, enemy, globalBuffIds, testStates)) {
+    const trial = { ...state, inspire: { sources: testStates } };
+    const { globalBuffIds: ids } = syncSkillBuffs(catalog, trial, null, source.id);
+    if (computeTotal(catalog, rows, enemy, ids, testStates, computeEffectiveGlobalBuffLevels(catalog, trial)).killed) {
       suggestions.push({ kind: "toggleInspireSource", sourceId: source.id, sourceName: source.name, effort: 0 });
     }
   }
@@ -170,8 +199,8 @@ export function suggest(state, catalog) {
     const already = new Set(cur.buffIds || []);
     for (const b of individualBuffers) {
       if (already.has(b.id)) continue;
-      const effort = b.kind === "pct" ? b.value * 100 : b.value;
-      if (b.kind === "pct" && effort > SUGGEST_CAP_BUFF_PCT) continue;
+      const effort = effortOf(b);
+      if (!b.rules?.effect && b.kind === "pct" && effort > SUGGEST_CAP_BUFF_PCT) continue;
       const testStates = { ...inspireSourceStates, [source.id]: { ...cur, buffIds: [...(cur.buffIds || []), b.id] } };
       if (killsWith(rows, enemy, globalBuffIds, testStates)) {
         suggestions.push({ kind: "addSourceIndividualBuff", sourceId: source.id, sourceName: source.name, buffId: b.id, buffName: b.name, effort });
@@ -194,6 +223,8 @@ export function describeSuggestion(sug, catalog, rows) {
       return `${rowOpName(sug.rowIndex)}のバフを+${sug.amount}%増やす`;
     case "rowHits":
       return `${rowOpName(sug.rowIndex)}のHit数を+${sug.amount}増やす`;
+    case "groupHits":
+      return `${rowOpName(sug.rowIndex)}の「${sug.label}」を${sug.max}回中${sug.count}回当てる`;
     case "enemyDefFlat":
       return `敵の防御を-${sug.amount}させる`;
     case "enemyResFlat":

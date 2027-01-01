@@ -2,12 +2,13 @@
 
 import {
   computeInspireSource,
+  buffEligible,
   effectiveModuleId,
   maxLevelForElite,
   resolveConditionalValue,
 } from "../engine.js";
-import { renderIndividualBuffLevels, renderInspirePotentialSelect } from "./buff_view.js";
-import { escapeHtml, fmtInt, fmtPct, pctFactor, trimNum } from "./dom.js";
+import { buffValueLabel, renderIndividualBuffLevels, renderInspirePotentialSelect, renderReceiving } from "./buff_view.js";
+import { escapeHtml, fmtInt, fmtPct, pctFactor } from "./dom.js";
 import {
   eliteOptions,
   moduleOptions,
@@ -21,7 +22,7 @@ import {
   catalog,
   inspireDescOpenIds,
   sourceCfg,
-  state,
+  formation,
 } from "./store.js";
 
 /* ---------------- 描画: 鼓舞(インスパイア)ソース ---------------- */
@@ -62,13 +63,15 @@ function renderInspireSelfPartsControls(source, cfg) {
 // 個別バフチップ(行と同じ一覧を鼓舞ソース用に描く。スペック変更で追加: ソース自身にも
 // 個別バフを乗せられる。行と同じsingle_target⚠判定[singleConflicts]を共有する)。
 function renderSourceIndividualBuffChips(source, cfg, singleConflicts) {
-  const individual = (catalog.buffers || []).filter((b) => b.scope.type === "individual");
+  const individual = (catalog.buffers || []).filter((b) => b.scope.type === "individual"
+    && (!b.rules?.effect || b.rules.effect === "vigor")
+    && buffEligible(b, { opId: source.operatorId }, source));
   if (!individual.length) return "";
   const chips = individual
     .map((b) => {
       const on = (cfg.buffIds || []).includes(b.id);
       const value = b.source ? resolveConditionalValue(b, buffLevels(b)) : b.value;
-      const pctLabel = b.kind === "pct" ? `+${fmtPct(value)}%` : `+${trimNum(value)}`;
+      const pctLabel = buffValueLabel(b, value, buffLevels(b));
       const conflict = on && singleConflicts.has(b.id);
       const warn = conflict ? `<span class="chip-warn" title="単体対象のバフです。他でも選ばれています">⚠</span>` : "";
       return `<button type="button" class="chip" data-action="toggle-source-buff" data-source-id="${escapeHtml(source.id)}" data-buff-id="${escapeHtml(b.id)}" aria-pressed="${on}">${warn}${escapeHtml(b.name)} ${pctLabel}</button>`;
@@ -83,6 +86,7 @@ function describeInspireBreakdown(result) {
     ...result.selfParts.applied.map((p) => [p.shortLabel, p.value]),
     ["個別", result.breakdown.individualPct],
     ["条件付き", result.breakdown.conditionalPct],
+    ["勇猛", result.breakdown.shared.vigor],
     ["その他", result.manualPct],
   ]);
   return `${fmtInt(result.atk)}${pctPart} × ${fmtPct(result.ratio)}% = ${fmtInt(result.amount)}`;
@@ -102,14 +106,14 @@ export function renderInspireResultBlock(source, result) {
 // 鼓舞ソース1件分のカード。OFFの間はトグルチップだけ。ONになると
 // スキル/潜在/モジュール/自己%パーツ/個別バフ/手入力バフ
 // +結果行を表示する。
-export function renderInspireSourceCard(source, singleConflicts) {
+export function renderInspireSourceCard(source, singleConflicts, settingsOnly = false) {
   const cfg = sourceCfg(source);
   const toggleChip = `<button type="button" class="chip" data-action="toggle-inspire-source" data-source-id="${escapeHtml(source.id)}" aria-pressed="${escapeHtml(cfg.on)}">${escapeHtml(source.name)}</button>`;
-  if (!cfg.on) {
+  if (!cfg.on && !settingsOnly) {
     return `<div class="inspire-source-card">${toggleChip}</div>`;
   }
 
-  const result = computeInspireSource(source, cfg, catalog, state.globalBuffIds, buffLevelsState());
+  const result = computeInspireSource(source, cfg, catalog, formation.globalBuffIds, buffLevelsState());
   const skillOptions = source.skills
     .map((s) => {
       const label = /^\d+$/.test(s.skillNum) ? `S${s.skillNum}` : s.skillNum;
@@ -122,7 +126,7 @@ export function renderInspireSourceCard(source, singleConflicts) {
 
   return `
   <div class="inspire-source-card inspire-source-on" data-source-id="${escapeHtml(source.id)}">
-    <div class="inspire-source-header">${toggleChip}</div>
+    ${settingsOnly ? "" : `<div class="inspire-source-header">${toggleChip}</div>`}
     <div class="row-grid3">
       <label>スキル
         <select data-role="inspire" data-source-id="${escapeHtml(source.id)}" data-field="skillNum">${skillOptions}</select>
@@ -161,6 +165,7 @@ export function renderInspireSourceCard(source, singleConflicts) {
     </div>
     <div class="module-hint-wrap" data-role="inspire-module-hint" data-source-id="${escapeHtml(source.id)}">${renderModuleUnusableHint(source, cfg)}</div>
     ${renderInspireSelfPartsControls(source, cfg)}
+    ${renderReceiving(result.breakdown, source.operatorId, cfg, `data-source-id="${escapeHtml(source.id)}"`)}
     ${renderSourceIndividualBuffChips(source, cfg, singleConflicts)}
     <div class="row-field">
       <label>その他のバフ +%

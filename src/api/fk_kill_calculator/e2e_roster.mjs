@@ -1,0 +1,223 @@
+// カード版だけの編成操作。通常版と別の保存先を使う実際のサンプルで試す。
+import assert from "node:assert/strict";
+
+const example = "/FrameKillCalculator?example=roster";
+const storageKey = "fkc-state-v1-sample-roster";
+const lineup = ["予願アンジェリーナ","ウァン","焔狐竜オーキッド"];
+
+export async function runRosterScenario(browser,baseUrl) {
+  const page = await browser.newPage({viewport:{width:1120,height:800}});
+  page.setDefaultTimeout(6500);
+  const errors = [];
+  page.on("pageerror",e => errors.push(e.message));
+  const loc = key => page.locator(key);
+  const card = i => loc(".op-tile").nth(i);
+  const charts = () => loc('.op-tile .tile-chart[aria-hidden=true] path').evaluateAll(paths => paths.map(p => p.getAttribute("d")));
+  const names = () => loc(".op-tile .tile-name").allTextContents();
+  const selected = () => loc('.op-tile[aria-pressed=true] .tile-name').innerText();
+  const damage = () => loc("#verdict-numbers").innerText();
+  const undo = () => page.getByRole("button",{name:"元に戻す",exact:true}).click();
+  const pop = loc(".flyout:popover-open");
+  const close = async () => { await page.keyboard.press("Escape"); await pop.waitFor({state:"hidden"}); };
+  const add = loc("#add-row-btn");
+  const search = loc(".roster-search input");
+  const tools = loc(".roster-tools");
+  const position = () => tools.locator(":scope>button, .roster-actions button").evaluateAll(nodes =>
+    nodes.map(e => [e.offsetLeft,e.offsetTop,e.offsetWidth,e.offsetHeight]));
+  const drag = async i => {
+    const a = await card(i).boundingBox();
+    await page.mouse.move(a.x+43,a.y+12);
+    await page.mouse.down();
+    await page.mouse.move(a.x+45,a.y+33,{steps:4});
+    await loc(".roster-drop").waitFor();
+  };
+  const overBin = async () => {
+    const r = await loc(".roster-drop").boundingBox();
+    await page.mouse.move(r.x+80,r.y+r.height/2,{steps:4});
+    await loc(".roster-drop.drop-ready").waitFor();
+    assert.equal(await loc(".drop-ready").count(),1);
+    assert.equal(await loc(".roster-remove").isVisible(),false);
+  };
+  try {
+    await page.goto(baseUrl+example);
+    await card(2).waitFor();
+    assert.deepEqual(await names(),lineup);
+    const sky = await charts();
+    assert.equal(new Set(sky).size,3,"編成例の3人の星図が見分けられる");
+    const original = await damage();
+    const anchors = await position();
+    assert.equal(await selected(),lineup[0]);
+    assert.match(await loc(".brief-target").innerText(),/重量3.*45%/);
+    await add.click();
+    assert.equal(await search.evaluate(input => document.activeElement === input),true);
+    await search.fill("ロサ S3");
+    await pop.getByRole("button",{name:"ロサ S3"}).waitFor();
+    await close();
+    assert.deepEqual(await names(),lineup);
+    assert.equal(await selected(),lineup[0]);
+    assert.equal(await damage(),original);
+    await add.click();
+    assert.equal(await search.inputValue(),"");
+    await search.fill("ロサ S3");
+    await search.press("Enter");
+    assert.deepEqual(await names(),[...lineup,"ロサ"]);
+    assert.equal(await selected(),"ロサ");
+    assert.deepEqual(await position(),anchors);
+    await page.click(".roster-remove");
+    assert.deepEqual(await names(),lineup);
+    await undo();
+    assert.deepEqual(await names(),[...lineup,"ロサ"]);
+    assert.equal(await selected(),"ロサ");
+    await page.click(".roster-remove");
+    assert.equal(await damage(),original);
+    // 複製後の段数編集は元のメンバーに及ばない。
+    await card(2).click();
+    await loc("[data-field=count-1]").selectOption("3");
+    await tools.locator("[data-action=dup-row]").click();
+    assert.equal(await loc("[data-field=count-1]").inputValue(),"3");
+    await loc("[data-field=count-1]").selectOption("2");
+    await card(2).click();
+    assert.equal(await loc("[data-field=count-1]").inputValue(),"3");
+    await card(3).click();
+    await page.click(".roster-remove");
+    assert.equal(await loc("[data-field=count-1]").inputValue(),"3");
+    await loc("[data-field=count-1]").selectOption("5");
+    assert.equal(await damage(),original);
+    await card(0).click();
+    // 上の「外す」はドラッグの移動先にしない。隠しても周囲の位置を保つ。
+    const upper = await loc(".roster-remove").boundingBox();
+    await drag(1);
+    assert.deepEqual(await position(),anchors);
+    await page.mouse.move(upper.x+upper.width/2,upper.y+upper.height/2,{steps:4});
+    assert.equal(await loc(".drop-ready").count(),0);
+    await page.mouse.up();
+    assert.equal(await loc(".roster-remove").isVisible(),true);
+    assert.deepEqual(await names(),lineup);
+    assert.equal(await selected(),lineup[0]);
+    await drag(1);
+    await overBin();
+    await page.keyboard.press("Escape");
+    await page.mouse.up();
+    assert.deepEqual(await names(),lineup);
+    assert.equal(await selected(),lineup[0]);
+    await drag(1);
+    await page.mouse.move(16,16);
+    await page.mouse.up();
+    assert.deepEqual(await names(),lineup);
+    await drag(0);
+    const right = await card(2).boundingBox();
+    await page.mouse.move(right.x+right.width-4,right.y+14,{steps:7});
+    await page.mouse.up();
+    assert.deepEqual(await names(),[lineup[1],lineup[2],lineup[0]]);
+    assert.deepEqual(await charts(),[sky[1],sky[2],sky[0]],"ドラッグしても星図は本人に対応する");
+    assert.equal(await damage(),original);
+    await card(2).press("Alt+ArrowLeft");
+    await card(1).press("Alt+ArrowLeft");
+    assert.deepEqual(await names(),lineup);
+    assert.deepEqual(await charts(),sky);
+    assert.deepEqual(await position(),anchors);
+    await page.waitForFunction(key=>{
+      const rows = JSON.parse(localStorage.getItem(key))?.rows;
+      return rows?.length === 3 && rows[0].opId === "char_1015_aglna2" && rows[2].opId.includes("orchd2");
+    },storageKey);
+    await page.reload();
+    await card(2).waitFor();
+    assert.deepEqual(await names(),lineup);
+    await card(1).click();
+    await drag(0);
+    await overBin();
+    await page.mouse.up();
+    assert.equal(await selected(),lineup[1]);
+    assert.doesNotMatch(await loc("#enemy-plate").innerText(),/反重力/);
+    assert.equal(await loc("#buff-tile .tile-value").innerText(),"0件");
+    await loc(".board-key").click();
+    assert.equal(await pop.locator('.stone-cell[aria-pressed=true]').count(),3);
+    await pop.locator('[data-cell="9"]').click();
+    assert.equal(await pop.locator('.stone-cell[aria-pressed=true]').count(),4);
+    assert.match(await pop.locator(".member-total").innerText(),new RegExp(await card(0).locator(".tile-value").innerText()));
+    await close();
+    await undo();
+    assert.deepEqual(await names(),lineup);
+    assert.match(await loc("#enemy-plate").innerText(),/反重力/);
+    assert.equal(await loc("#buff-tile .tile-value").innerText(),"1件");
+    await card(1).click();
+    await loc(".board-key").click();
+    assert.equal(await pop.locator('.stone-cell[aria-pressed=true]').count(),4,"復元で他のメンバーの編集を巻き戻さない");
+    await close();
+    await page.click("#buff-tile");
+    assert.equal(await loc(".roster-remove").isDisabled(),true);
+    assert.equal(await tools.locator("[data-action=dup-row]").isDisabled(),true);
+    await add.click();
+    await search.fill("ウァン S3");
+    await close();
+    assert.equal(await loc("#global-buffs-section").isVisible(),true);
+    await card(0).click();
+    for (let remaining=2;remaining>=0;remaining--) {
+      await page.click(".roster-remove");
+      assert.equal(await loc(".op-tile").count(),remaining);
+    }
+    await loc("#empty-panel input").waitFor();
+    await page.waitForFunction(key=>JSON.parse(localStorage.getItem(key))?.rows.length===0,storageKey);
+    await page.reload();
+    await loc("#empty-panel input").waitFor();
+    assert.equal(await page.evaluate(()=>localStorage.getItem("fkc-state-v1")),null);
+    assert.deepEqual(errors,[]);
+    console.log("PASS  編成の追加・キャンセル・複製・並べ替え・削除・復元と自動バフの同期");
+  } finally { await page.close(); }
+}
+
+// CDP で実際のタッチ列を送り、タップ・スクロール・ドラッグを区別する。
+// 画面の状態と計算結果はユーザーに見えるカード・入力欄で検査する。
+export async function runRosterTouchScenario(browser,baseUrl) {
+  const page = await browser.newPage({viewport:{width:375,height:756},hasTouch:true,isMobile:true});
+  page.setDefaultTimeout(6500);
+  const errors = [];
+  page.on("pageerror",e => errors.push(e.message));
+  const loc = key => page.locator(key);
+  const cards = loc(".op-tile");
+  const strip = loc("#deck-tiles");
+  const touch = await page.context().newCDPSession(page);
+  const send = (type,x,y) => touch.send("Input.dispatchTouchEvent",{
+    type,touchPoints:x == null ? [] : [{x,y,radiusX:2,radiusY:2,force:1,id:1}],
+  });
+  async function swipe(handle,dx,dy,cancel=false) {
+    const rect = await handle.boundingBox();
+    const x = rect.x + rect.width/2, y = rect.y + rect.height/2;
+    await send("touchStart",x,y);
+    for (let step=1;step<=6;step++) await send("touchMove",x+dx*step/6,y+dy*step/6);
+    await send(cancel ? "touchCancel" : "touchEnd");
+  }
+  try {
+    await page.goto(baseUrl+example);
+    await cards.nth(2).waitFor();
+    await page.tap("#add-row-btn");
+    await page.fill(".roster-search input","ロサ S3");
+    await page.tap(".roster-search .quick-list button");
+    assert.equal(await cards.count(),4);
+    const grip = cards.last().locator(".grip");
+    await swipe(grip,0,-50);
+    assert.equal(await cards.count(),4);
+    await swipe(grip,0,77,true);
+    assert.equal(await cards.count(),4);
+    assert.equal(await loc(".roster-drop").isVisible(),false);
+    await swipe(grip,0,77);
+    assert.equal(await cards.count(),3);
+    await page.getByRole("button",{name:"元に戻す"}).tap();
+    await cards.nth(3).waitFor();
+    const scroll = () => strip.evaluate(el => el.scrollLeft);
+    const before = await scroll();
+    await swipe(cards.nth(2),110,6);
+    assert.equal(await cards.count(),4);
+    assert.ok(await scroll() < before);
+    for (const width of [320,360,390,680,850]) {
+      await page.setViewportSize({width,height:760});
+      const fits = await page.evaluate(() => {
+        const toolbar = document.querySelector(".roster-tools");
+        return toolbar.scrollWidth<=toolbar.clientWidth+1 && document.body.scrollWidth<=document.body.clientWidth+1;
+      });
+      assert.ok(fits,width+"pxで画面内に収まる");
+    }
+    assert.deepEqual(errors,[]);
+    console.log("PASS  編成カードのタッチ操作・中断・復元・横スクロール・狭い画面");
+  } finally { await page.close(); }
+}

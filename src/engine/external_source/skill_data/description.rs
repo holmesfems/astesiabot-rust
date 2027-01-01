@@ -111,6 +111,7 @@ fn resolve_placeholder(inner: &str, values: &HashMap<String, f64>) -> Option<Str
         Some("0%") | Some(".0%") => Some(percent_str(value, 0)),
         Some("0.0%") => Some(percent_str(value, 1)),
         Some("0.0") => Some(fixed1_str(value)),
+        Some("0.00") => Some(format!("{value:.2}")),
         Some(_) => None,
     }
 }
@@ -425,6 +426,18 @@ mod tests {
         assert_eq!(
             build_description(&lv),
             "パッシブ\n未知指定子{atk:0.00%}と欠けたキー{nokey}と通常0.5"
+        );
+    }
+
+    #[test]
+    fn interval_can_request_two_decimal_places() {
+        let bb = indexmap::IndexMap::from([
+            ("interval".to_string(), 2.67),
+            ("seconds".to_string(), 2.0),
+        ]);
+        assert_eq!(
+            render_template("{interval:0.00}秒 / {seconds:0.00}秒", &bb, None),
+            "2.67秒 / 2.00秒"
         );
     }
 

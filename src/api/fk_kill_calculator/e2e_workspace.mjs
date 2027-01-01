@@ -1,0 +1,86 @@
+// 公開URLを経由して、共通ナビ、旧形式の読み込み、編成例との分離、共有を確かめる。
+import assert from "node:assert/strict";
+
+// FK 専用版で保存した Ash S3 の400%弾。entryKey、重量、素質の指定はまだ無い。
+const previous = {
+  v: 1, enemy: { hp: 5000, def: 110, res: 0, defFlat: 0, defPct: 0, resFlat: 0, vulnPct: 0 },
+  rows: [{
+    opId: "char_456_ash", entryIdx: 1, dmgType: "physical", potential: 5, elite: 2,
+    level: 90, trust: 100, skillLevel: 10, moduleId: "uniequip_002_ash", moduleLv: 3,
+    multiplier: 4, selfPct: 0, hits: 1, buffPct: 0, buffFlat: 0, dmgMult: 1, ignoreDef: 0,
+    buffIds: [], specialOn: true, inspireOn: true, extraParts: [], stones: [],
+  }],
+  globalBuffIds: [], globalBuffLevels: {}, inspire: { sources: {} },
+};
+
+export async function runWorkspaceScenario(browser,baseUrl) {
+  const url = baseUrl + "/FrameKillCalculator";
+  const context = await browser.newContext({viewport:{width:390,height:844}});
+  const errors = [];
+  context.on("weberror",e=>errors.push(e.error().message));
+  // 実際のクリップボードには書かず、コピー対象だけを取得する。
+  await context.addInitScript(() => {
+    Object.defineProperty(navigator,"clipboard",{value:{writeText:async url=>{ window.copied = url; }}});
+  });
+  const page = await context.newPage();
+  page.setDefaultTimeout(9000);
+  const total = () => page.locator("#verdict-numbers b").first().innerText();
+  const checkAsh = async () => {
+    await page.locator(".op-tile").filter({hasText:"Ash"}).waitFor();
+    assert.equal(await total(),"2,654");
+    assert.match(await page.locator(".op-tile").innerText(),/S3\/400%/);
+    assert.match(await page.locator("#enemy-plate").innerText(),/5,000/);
+    assert.equal(page.url(),url);
+  };
+  try {
+    await page.goto(baseUrl + "/");
+    const home = page.locator('a[href="/FrameKillCalculator"]').first();
+    assert.ok(await home.count());
+    await page.goto(url);
+    await page.locator("#empty-panel input").waitFor();
+    assert.equal(await page.locator("h1").innerText(),"星詠みの作戦室");
+    assert.equal(await page.locator(".toolnav-bar [aria-current=page]").innerText(),"ダメージ計算機");
+    assert.equal(await page.locator('#lab-switcher,#lab-pages,meta[name="robots"][content="noindex"]').count(),0);
+    assert.match(await page.locator("script[src$='/lab/full.js']").getAttribute("src"),/\/static\/v\d+\//);
+    await page.click(".try-examples a");
+    await page.locator(".op-tile").nth(2).waitFor();
+    assert.equal(page.url(),url+"?example=clockwork");
+    assert.ok(await page.evaluate(()=>document.body.scrollWidth<=document.body.clientWidth));
+    await page.click("#roster-workspace");
+    await page.locator("#empty-panel input").waitFor();
+    await page.fill("#empty-panel input","予願 S3");
+    await page.keyboard.press("Enter");
+    await page.locator(".brief").waitFor();
+    assert.match(await page.locator(".op-tile").innerText(),/予願アンジェリーナ/);
+    const original = await page.locator(".verdict-diff b").innerText();
+    await page.waitForFunction(()=>JSON.parse(localStorage.getItem("fkc-state-v1"))?.rows.length===1);
+    assert.equal(await page.evaluate(()=>localStorage.getItem("fkc-state-v1-preview")),null);
+    await page.click("#share-url-btn");
+    await page.waitForFunction(()=>window.copied);
+    const shared = await page.evaluate(()=>window.copied);
+    assert.ok(shared.startsWith(url+"#state="));
+    assert.equal(await page.evaluate(()=>JSON.parse(window.LZString.decompressFromEncodedURIComponent(window.copied.split("#state=")[1])).enemyBook),undefined);
+    await page.goto("about:blank");
+    await page.goto(shared);
+    assert.equal(await page.locator(".verdict-diff b").innerText(),original);
+    assert.equal(page.url(),url);
+    const hash = await page.evaluate(state=>"#state="+window.LZString.compressToEncodedURIComponent(JSON.stringify(state)),previous);
+    await page.goto(url+hash);
+    await checkAsh();
+    await page.reload();
+    await checkAsh();
+    await page.goto(baseUrl + "/");
+    await page.evaluate(state=>localStorage.setItem("fkc-state-v1",JSON.stringify(state)),previous);
+    await page.setViewportSize({width:1280,height:740});
+    await page.goto(url);
+    await checkAsh();
+    await page.click(".detail-nav [data-section=buffs]");
+    await page.evaluate(()=>window.scrollTo(0,document.body.scrollHeight));
+    const gap = await page.evaluate(()=>document.querySelector("#hud").getBoundingClientRect().top -
+      document.querySelector(".toolnav-bar").getBoundingClientRect().bottom);
+    assert.ok(Math.abs(gap)<2,"計算結果はツールバーの直下に固定");
+    assert.equal(await page.locator("#page-footer-actions,#verdict-suggestions").count(),0);
+    assert.deepEqual(errors,[]);
+    console.log("PASS  公開ページの初回操作・独立した編成例・共有URL・旧FKの復元・ナビと結果の位置");
+  } finally { await context.close(); }
+}

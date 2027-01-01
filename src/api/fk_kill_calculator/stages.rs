@@ -94,7 +94,11 @@ struct StageEnemy {
     hp: i64,
     def: i64,
     res: f64,
-    /// 上の3つの値に入れた補正だけ。
+    weight: i64,
+    flying: bool,
+    frozen_immune: bool,
+    levitate_immune: bool,
+    /// 敵欄に渡す数値に入れた補正だけ。
     modifiers: Vec<Modifier>,
     /// 計算に入れていない補正（素質・スキルの倍率など）がある。
     other_effects: bool,
@@ -125,10 +129,14 @@ impl StageEnemy {
             hp: e.stats.max_hp,
             def: e.stats.def,
             res: e.stats.magic_resistance,
+            weight: e.stats.mass_level,
+            flying: e.motion == "FLY",
+            frozen_immune: e.immunities.iter().any(|s| s == "frozen"),
+            levitate_immune: e.immunities.iter().any(|s| s == "levitate"),
             modifiers: e
                 .modifiers
                 .into_iter()
-                .filter(|m| ["max_hp", "def", "magic_resistance"].contains(&m.stat))
+                .filter(|m| ["max_hp", "def", "magic_resistance", "mass_level"].contains(&m.stat))
                 .collect(),
             other_effects: !e.other_effects.is_empty(),
         }
@@ -237,6 +245,17 @@ mod tests {
         assert_eq!(stage["code"], "5-10");
         let first = &stage["enemies"][0];
         assert_eq!(first["name"], "メフィスト");
+        assert_eq!(first["weight"], 3);
+        assert_eq!(first["flying"], false);
+        assert_eq!(first["levitate_immune"], false);
+        let faust = stage["enemies"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|e| e["name"] == "ファウスト")
+            .unwrap();
+        assert_eq!(faust["weight"], 5);
+        assert_eq!(faust["frozen_immune"], true);
         assert_eq!(
             (
                 first["hp"].as_i64(),

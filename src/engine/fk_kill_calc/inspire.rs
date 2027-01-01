@@ -25,7 +25,7 @@ pub(super) fn build_inspire_sources(
             skipped.push(format!("inspire:{}", raw.id));
             continue;
         };
-        let tags = tags::tags_for(&op.profession, &op.position, &op.nation_id);
+        let tags = tags::operator_tags(op);
         let skill_ratios: Vec<InspireSkillRatio> = raw
             .skills
             .iter()

@@ -123,6 +123,14 @@ pub fn validate_overrides(
             ));
             continue;
         };
+        // ゲーム中の通常スキルはFKシート未掲載でも設定できる。素質・モジュール等はシートを確認する。
+        if op
+            .skill_unlock_phase
+            .iter()
+            .any(|(num, _)| num == skill_num)
+        {
+            continue;
+        }
         let Some(fk_name) = normalized_fk_names
             .get(&normalize_operator_name(&op.name))
             .copied()
@@ -308,19 +316,43 @@ pub fn validate_override_level_fields(
                     "{op_id}/{skill_num} (multiplierとmultiplier_keyを同時指定できない)"
                 ));
             }
-            if variant.self_atk_pct.is_some() && variant.self_atk_pct_factor.is_some() {
+            if (variant.multiplier_factor_key.is_some() && variant.multiplier_key.is_none())
+                || (variant.self_atk_pct_factor_key.is_some() && variant.self_atk_pct_key.is_none())
+            {
                 bad.push(format!(
-                    "{op_id}/{skill_num} (self_atk_pctとself_atk_pct_factorを同時指定できない)"
+                    "{op_id}/{skill_num} (係数キーには元の値のキーも必要)"
                 ));
             }
-            if let Some(key) = &variant.multiplier_key {
+            if [
+                variant.self_atk_pct.is_some(),
+                variant.self_atk_pct_factor.is_some(),
+                variant.self_atk_pct_key.is_some(),
+            ]
+            .into_iter()
+            .filter(|b| *b)
+            .count()
+                > 1
+            {
+                bad.push(format!(
+                    "{op_id}/{skill_num} (self_atk_pct, self_atk_pct_factor, self_atk_pct_keyの同時指定は不可)"
+                ));
+            }
+            for (field, key) in [
+                ("multiplier_key", &variant.multiplier_key),
+                ("multiplier_factor_key", &variant.multiplier_factor_key),
+                ("self_atk_pct_key", &variant.self_atk_pct_key),
+                ("self_atk_pct_factor_key", &variant.self_atk_pct_factor_key),
+            ] {
+                let Some(key) = key else { continue };
                 let has_key = skill_id
                     .and_then(|id| skills.get_blackboard_by_level(id))
-                    .map(|levels| levels.iter().any(|lv| lv.contains_key(key)))
+                    .map(|levels| {
+                        !levels.is_empty() && levels.iter().all(|lv| lv.contains_key(key))
+                    })
                     .unwrap_or(false);
                 if !has_key {
                     bad.push(format!(
-                        "{op_id}/{skill_num} (multiplier_key'{key}'がblackboardに無い)"
+                        "{op_id}/{skill_num} ({field}'{key}'がblackboardに無い)"
                     ));
                 }
             }
@@ -354,11 +386,19 @@ pub fn validate_combined_variants(overrides: &Overrides) -> Vec<String> {
         }
         let head = &variants[0];
         for (i, variant) in variants.iter().enumerate().skip(1) {
-            if variant.self_atk_pct.is_some() || variant.self_atk_pct_factor.is_some() {
+            if variant.self_atk_pct.is_some()
+                || variant.self_atk_pct_factor.is_some()
+                || variant.self_atk_pct_key.is_some()
+            {
                 bad.push(format!("{op_id}/{skill_num} (combinedバリアント{i}がself_atk_pct/self_atk_pct_factorを持っている。先頭バリアントのみ許可)"));
             }
             if variant.hits.is_some() {
                 bad.push(format!("{op_id}/{skill_num} (combinedバリアント{i}がhitsを持っている。Hit数は全パーツ共通なので先頭バリアントのみ許可)"));
+            }
+            if variant.scope.is_some() || variant.skill_only {
+                bad.push(format!(
+                    "{op_id}/{skill_num} (scope/skill_onlyはcombinedの先頭で指定)"
+                ));
             }
             if variant.special.is_some() {
                 bad.push(format!("{op_id}/{skill_num} (combinedバリアント{i}がspecialを持っている。先頭バリアントのみ許可)"));

@@ -7,7 +7,7 @@
 //!
 //! ルート定義は持たない。`astesiabot_rust::api::web_ui_router()` を使うことで、
 //! 本番の `run_api`（src/api/mod.rs）とルート集合を必ず一致させる。
-//! `/FrameKillCalculator/catalog.json` だけは`AppState`依存のデータ取得が要るため
+//! フレームキル計算機のカタログとスキル説明は`AppState`依存のデータ取得が要るため
 //! `web_ui_router()`に入れられず、`fk_kill_calculator::catalog_router()`を別途
 //! `merge`している（`run_api`側も同様。データの中身だけがSeed直読み/最新fetchで異なる）。
 //!
@@ -48,10 +48,17 @@ fn seed_based_catalog_provider() -> CatalogProvider {
     let skills = load_seed(skill_data::SEED_PATH);
     let build = fk_kill_calc::build_catalog(&fk, &ops, &combat, &skills, Overrides::global());
     let catalog = Arc::new(build.catalog);
-    Arc::new(move || {
-        let catalog = catalog.clone();
-        Box::pin(async move { catalog })
-    })
+    let skills = Arc::new(skills);
+    CatalogProvider {
+        catalog: Arc::new(move || {
+            let catalog = catalog.clone();
+            Box::pin(async move { catalog })
+        }),
+        skills: Arc::new(move || {
+            let skills = skills.clone();
+            Box::pin(async move { skills })
+        }),
+    }
 }
 
 #[tokio::main]

@@ -1,0 +1,262 @@
+/* 判定欄の全幅を使い、天球儀の軸と敵HPの目盛りを揃える。 */
+#verdict-section {
+  display:flex;align-items:stretch;position:relative;min-width:0;padding:0;max-height:none;overflow:visible;
+  background:var(--night);border:1px solid transparent;border-radius:12px;
+}
+.observation {
+  --height:8px;
+  --night-rule:#32465f;
+  --sky-deep:#0e1b2f;
+  --mist:#b2c5dd;
+  --snow:#eff5ff;
+  --polished:#ffe4a8;
+  --brass:#c6a160;
+  --dark-brass:#665039;
+  --two:#e9b979;
+  container:clock / inline-size;
+  flex:1;min-width:0;position:relative;isolation:isolate;overflow:hidden;border-radius:inherit;
+  background:radial-gradient(ellipse 45% 150% at 78% 80%,#1a3855,transparent),
+    linear-gradient(118deg,#172c49,#10213c 47%,var(--sky-deep));
+}
+.reading,.dial-meter {margin-inline:clamp(13px,3.6cqi,24px)}
+.reading {
+  display:flex;align-items:center;gap:min(5.2cqi,34px);height:clamp(88px,calc(21cqi + 8px),129px);
+  position:relative;z-index:1;padding-bottom:5px;pointer-events:none;
+}
+#verdict-numbers,#verdict-text {display:grid;align-content:center;justify-items:start;min-width:0;margin:0;gap:4px}
+#verdict-numbers,.unmeasured #verdict-text {font-size:13px;min-width:min(23cqi,142px);color:var(--mist);letter-spacing:.045em}
+#verdict-numbers b,.unmeasured #verdict-text .verdict-diff b {
+  font:600 min(48px,calc(51cqi / var(--figures)))/1.02 var(--num);font-variant-numeric:tabular-nums;
+  margin:0;color:var(--snow);letter-spacing:-.03em;
+}
+#verdict-text {gap:6px}
+.verdict-state {font-size:16px;letter-spacing:.025em}
+.locked .verdict-state::before {content:"✓";margin-right:6px;font-family:system-ui,sans-serif}
+.verdict-diff {color:var(--mist);display:flex;align-items:baseline;gap:5px}
+#verdict-text .verdict-diff b {font-size:clamp(13px,min(4.5cqi,calc(42cqi / var(--difference))),24px);color:var(--snow);font-weight:600;margin:0}
+.unmeasured #verdict-numbers,.unmeasured :is(.dial-ruler,.dial-mark,.dial-hp,.dial-hand) {display:none}
+.unmeasured #verdict-text {max-width:61%}
+.unmeasured .verdict-state {font-size:13px;font-weight:500;color:inherit}
+.unmeasured .dial-chart {opacity:.67}
+/* 全体をコピーの押し面にする。天球儀の再生ボタンだけをその手前に置く。 */
+#share-url-btn {
+  position:absolute;inset:0;z-index:2;width:100%;height:100%;padding:0;border:0;border-radius:inherit;
+  background:transparent;touch-action:manipulation;-webkit-tap-highlight-color:transparent;
+}
+.damage-heading {display:grid;grid-template-columns:auto auto;align-items:center;gap:9px;position:relative}
+.share-mark,#share-feedback {display:flex;align-items:center;font-size:11px;font-weight:600;letter-spacing:0;white-space:nowrap}
+.share-mark {gap:4px;color:var(--accent)}
+.share-mark svg {width:16px;height:16px}
+.share-mark::after {content:var(--share-prompt,"共有");width:2em}
+/* 共有の印を残して幅を保ち、同じ位置に完了メッセージを重ねる。 */
+#share-feedback {position:absolute;grid-column:2;inset:0 auto 0 0;color:var(--ok)}
+#share-feedback:not(:empty) + .share-mark {visibility:hidden}
+#share-url-btn:active {background:#83d4ff0c}
+#share-url-btn:focus-visible {outline:2px solid var(--accent);outline-offset:-2px}
+@media (hover:hover) {
+  #share-url-btn:hover {box-shadow:inset 0 0 0 1px var(--accent)}
+  #share-url-btn:hover ~ .reading {--share-prompt:"URLをコピー";--caption-color:transparent}
+}
+#share-url-btn:focus-visible ~ .reading {--share-prompt:"URLをコピー";--caption-color:transparent}
+@container clock (min-width:550px) {
+  #verdict-numbers {min-width:142px}
+}
+@container clock (width < 550px) {
+  .reading .damage-heading {gap:5px;color:var(--caption-color,inherit)}
+  #share-feedback {grid-column:1/-1}
+  .reading .damage-heading:has(#share-feedback:not(:empty)) {color:transparent;--share-prompt:none}
+  .share-mark::after {content:none}
+  .damage-heading::after {
+    content:var(--share-prompt,none);position:absolute;inset:0 19px 0 0;
+    display:flex;align-items:center;color:var(--accent);font-size:11px;white-space:nowrap;letter-spacing:0;
+  }
+}
+.dial-meter {position:relative;isolation:isolate;height:46px}
+#verdict-bar {margin:0;min-width:0}
+.bar-track {height:var(--height);border-radius:2px;overflow:hidden;background:var(--night-rule)}
+.bar-seg {flex:none}
+.bar-seg+.bar-seg {box-shadow:none}
+.beyond .bar-wrap::after {
+  content:"»";position:absolute;right:-2px;top:50%;transform:translateY(-50%);height:18px;
+  font:600 16px/18px var(--num);padding-inline:2px;color:var(--polished);background:var(--sky-deep);
+}
+.dial-hp {
+  position:absolute;white-space:nowrap;left:var(--line);transform:translateX(-50%);color:var(--gold);
+  font:550 13px/1.4 var(--num);font-variant-numeric:tabular-nums;top:21px;
+}
+.dial-read {
+  position:absolute;left:0;top:14px;height:26px;max-width:68%;display:flex;align-items:center;
+  color:var(--mist);gap:4px 11px;font-size:12px;line-height:1.25;
+}
+.ratio b,.forecast b {font:600 14px/1 var(--num);font-variant-numeric:tabular-nums;color:var(--snow);margin-left:3px}
+.forecast {color:var(--mist);font-weight:500;white-space:nowrap}
+.forecast span {margin-left:10px;font-weight:600}
+.forecast .short,.negative {color:var(--ng)}
+.damage-delta,.forecast .enough,.preview-amount,.preview-in-flyout {color:var(--ok)}
+.damage-delta.negative,.preview-amount.negative,.preview-in-flyout.negative {color:var(--ng)}
+.preview-amount.neutral,.preview-in-flyout.neutral {color:var(--faint)}
+.damage-delta,.preview-amount {font:600 14px/1.1 var(--num);font-variant-numeric:tabular-nums}
+.damage-delta {white-space:nowrap}
+.damage-delta::before,.preview-amount::before {content:"与ダメ";font:500 11px/1.2 "Yu Gothic UI","Hiragino Sans",sans-serif;margin-right:4px}
+.preview-amount::before {content:attr(data-operation);color:var(--faint)}
+.dial-clock-toggle{
+  display:grid;place-items:center;position:absolute;right:0;top:0;z-index:4;
+  padding:0;border:0;background:transparent;color:var(--mist);border-radius:50%;
+  width:44px;height:44px;touch-action:manipulation;
+}
+.dial-clock-toggle svg{width:23px;height:23px}
+.dial-clock-toggle:is(:focus-visible,:hover){color:var(--polished)}
+.dial-clock-toggle:not(.dial-paused) .dial-play-icon,
+.dial-clock-toggle.dial-paused .dial-pause-icon{display:none}
+.dial-chart{
+  width:min(42cqi,250px);position:absolute;left:var(--line);top:calc(var(--height) / 2);
+  transform:translate(-50%,-100%);color:var(--gold);pointer-events:none;
+}
+.dial-vault{display:block;width:100%;height:auto;overflow:visible;clip-path:inset(-6% -4% 0)}
+.dial-engraved{opacity:.54}
+.dial-guides{opacity:.48}
+.dial-orbit{opacity:.6}
+.dial-engine{opacity:.18}
+.locked .dial-engine{opacity:.68}
+.locked .dial-guides{opacity:.12}
+.locked .dial-orbit{opacity:.96}
+.locked .dial-planet{color:var(--polished)}
+.dial-hand,.dial-estimate-hand{transform-origin:180px 176px}
+.dial-forecast{color:var(--accent)}
+.dial-forecast.negative{color:var(--ng)}
+.dial-forecast.projected{opacity:.9}
+.dial-spoke{fill:url(#dial-bronze);stroke:var(--gold);stroke-width:.65}
+.dial-chip{fill:var(--night);stroke:var(--gold);stroke-width:.9}
+.dial-cut{stroke:currentColor;stroke-width:.92;fill:url(#dial-bronze);fill-rule:evenodd;stroke-linejoin:round}
+.dial-annulus .dial-cut{opacity:.68}
+.dial-index-ring{color:var(--polished)}
+.dial-filigree{opacity:.8}
+.dial-crown{fill:var(--sky-deep)}
+.dial-hand{opacity:.95}
+.locked .dial-hand{color:var(--polished);opacity:1}
+.locked .dial-crown{fill:var(--polished)}
+.dial-trace,.dial-crown-flare{opacity:0;color:var(--polished)}
+@media (prefers-reduced-motion:no-preference){
+  :is(.dial-engine,.dial-orbit,.dial-guides){transition:opacity .42s ease-out}
+  .locked :is(.dial-engine,.dial-orbit,.dial-guides){transition-duration:.65s;transition-delay:.1s}
+  .dial-forecast{transition:opacity .1s}
+}
+.dial-ruler{
+  position:absolute;left:0;bottom:calc(100% + 4px);height:5px;width:100%;opacity:.7;
+  background:repeating-linear-gradient(90deg,var(--night-rule) 0 1px,transparent 1px 2%);
+}
+.dial-ghost{pointer-events:none;position:absolute;top:0;height:var(--height);background:repeating-linear-gradient(115deg,var(--snow) 0 2px,var(--night-rule) 2px 4px);opacity:.92}
+.dial-ghost::after{position:absolute;content:"";right:-1px;top:-4px;bottom:-4px;width:2px;background:var(--snow)}
+.dial-ghost.negative{opacity:.77;background:repeating-linear-gradient(115deg,var(--ng) 0 2px,var(--night) 2px 4px)}
+.dial-ghost.negative::after{left:-1px;right:auto}
+.dial-pin{width:2px;position:absolute;background:var(--snow);height:calc(var(--height) + 6px);top:-3px;transform:translateX(-50%);opacity:0}
+.dial-mark{
+  position:absolute;left:var(--line);top:calc(var(--height) / 2);pointer-events:none;
+  color:var(--gold);height:0;width:0;
+}
+.dial-mark>*{position:absolute;top:50%;left:50%;translate:-50% -50%}
+.dial-gem{max-width:none;width:46px;height:46px;overflow:visible;fill:var(--sky-deep);stroke:currentColor}
+.locked .dial-gem{fill:var(--polished);stroke:var(--night)}
+.dial-ghost:not([hidden]) ~ .dial-mark .dial-gem{scale:.82}
+.dial-bloom{
+  width:110px;aspect-ratio:1;opacity:0;pointer-events:none;
+  background:radial-gradient(closest-side,color-mix(in srgb,var(--gold) 48%,transparent),transparent);
+}
+.dial-rays{width:min(30cqi,220px);height:2px;opacity:0;background:linear-gradient(90deg,transparent,var(--polished),transparent)}
+.dial-rays::before{position:absolute;content:"";width:1.5px;bottom:1px;left:50%;height:min(20cqi,135px);background:linear-gradient(transparent,var(--polished))}
+
+.effect-toggle,.passive-link[data-action],.inspire-card .check-label,[data-action="toggle-source-buff"] {
+  touch-action:manipulation;user-select:none;-webkit-touch-callout:none;
+}
+.effect-toggle,.inspire-card .check-label input {scroll-margin-top:6px}
+.passive-link.previewing {border-color:var(--accent);box-shadow:inset 0 0 0 1px #78d0fd24}
+.passive-group {position:relative}
+.preview-amount {
+  position:absolute;top:-12px;right:9px;z-index:1;pointer-events:none;white-space:nowrap;
+  display:flex;align-items:baseline;justify-content:space-between;min-width:90px;height:19px;padding:1px 8px 0;
+  font-size:13px;background:var(--input-bg);border:1px solid var(--blue-line);border-radius:5px;
+}
+.preview-in-flyout {font:600 13px var(--num);margin:0 6px 0 auto;white-space:nowrap}
+.op-tile[data-change] .tile-chart {opacity:.1}
+.roster-member:not(.excluded) .tile-value {font-size:min(24px,13cqi,calc((100cqi - 39px) * 1.55 / var(--digits)))}
+.op-tile[data-change] .tile-value {grid-column:2}
+.op-tile[data-change]::after {
+  grid-area:2/3;content:attr(data-change);font:600 clamp(12px,7.2cqi,15px)/1.1 var(--num);white-space:nowrap;color:var(--ok);
+}
+/* 桁が増えても名前と操作列はそのまま。現在値と試算を下半分の同じマスに上下で収める。 */
+.roster-member .op-tile.long-preview .tile-value,.op-tile.long-preview::after {
+  grid-area:2/2/3/-1;font-size:clamp(11px,7cqi,14px);line-height:1.02;
+}
+.op-tile.long-preview .tile-value {translate:0 -53%}
+.op-tile.long-preview::after {justify-self:end;translate:0 53%}
+.op-tile[data-change].decrease::after {color:var(--ng)}
+@media(hover:none) and (pointer:coarse) {
+  .personal-head .group-title::after,.global-buff-head+.field-hint b::after,.inspire-only .inspire-heading::after {
+    content:"長押しで試算";font-size:11px;font-weight:400;color:var(--faint);white-space:nowrap;letter-spacing:0;
+  }
+  .global-buff-head+.field-hint b::after {margin-left:12px}
+  /* 長い名前でも鼓舞の効果量を残し、試算の案内は説明に続ける。 */
+  @media (max-width:420px) {
+    .inspire-only .inspire-heading::after {content:"";margin-left:0}
+    .inspire-only .inspire-heading + .field-hint::after {content:"長押しで試算";white-space:nowrap;color:var(--sky)}
+  }
+}
+@media(max-height:520px) {
+  /* 横向きなど、上端を固定するとカードが隠れる画面では試算を指の反対側に出す。 */
+  #buff-preview-live:not(:empty) {
+    position:fixed;clip-path:none;left:50%;transform:translateX(-50%);z-index:1400;top:6px;
+    width:max-content;max-width:calc(100% - 16px);height:auto;margin:0;padding:8px 12px;pointer-events:none;
+    font-size:13px;white-space:normal;color:var(--text);background:var(--night);border:1px solid var(--blue-line);
+    border-radius:8px;box-shadow:0 4px 18px #0006;
+  }
+  #buff-preview-live.at-bottom:not(:empty) {top:auto;bottom:6px}
+}
+/* 桁数の多い試算は合計と過不足だけを2行にし、増減は横に置く。 */
+@container clock (max-width:580px) {
+  .dial-read:has(.forecast.large:not([hidden])) {display:flex;flex-wrap:nowrap;gap:0 5px;line-height:1.25}
+  .dial-read .forecast.large span {display:block;margin:0}
+  .forecast.large+.damage-delta::before {content:none}
+  .dial-read .forecast.large b,.dial-read .forecast.large+.damage-delta {font-size:clamp(10px,3.5cqi,13px)}
+}
+@container clock (max-width:495px) {
+  .observation .verdict-state {font-size:14px}
+  .observation .verdict-diff {font-size:12px;gap:4px}
+  #verdict-numbers,.unmeasured #verdict-text {font-size:12px}
+  .dial-filigree {display:none}
+  .dial-clock-toggle svg {width:20px;height:20px}
+  .dial-clock-toggle {right:-2px;top:-2px}
+  .dial-gem {width:37px;height:37px}
+  .dial-ghost {top:-5px;height:5px}
+  .dial-ghost:not([hidden]) ~ .dial-mark .dial-gem {scale:.7}
+  .reading {gap:4cqi}
+  .dial-chart {width:43cqi}
+  .dial-vault .dial-chip {stroke-width:1.7}
+  .dial-engine .dial-cut {stroke-width:1.15}
+  .dial-orbit ellipse {stroke-width:1.4}
+  .dial-meter {height:48px}
+  .dial-hp {font-size:clamp(11px,3.35cqi,13px)}
+  .dial-read {font-size:11.5px;max-width:64%;gap:2px 7px;flex-wrap:wrap;align-content:center;top:11px;height:35px}
+  .forecast span {margin-left:6px}
+  .forecast b,.ratio b {font-size:13px;margin-left:1px}
+}
+@container clock (max-width:405px) {
+  .observation .verdict-state {font-size:13px}
+  .dial-read {display:block;line-height:1.4}
+  .damage-delta {display:block;width:fit-content;font-size:12px}
+  .reading {gap:3.5cqi}
+  .locked .verdict-state::before {margin-right:3px}
+}
+@container clock (max-width:345px) {
+  .large-gap .verdict-diff {display:grid;gap:1px}
+  .large-gap #verdict-text {gap:2px}
+  .locked .verdict-state::before {display:none}
+  .reading {gap:3cqi}
+  .reading,.dial-meter {margin-inline:10px}
+  .dial-read {font-size:11px}
+  .forecast span {margin-left:5px}
+  #verdict-numbers b,.unmeasured #verdict-text .verdict-diff b {font-size:calc(54cqi / var(--figures))}
+}
+@media (forced-colors:active) {
+  .bar-seg {background:Highlight!important}
+  .dial-gem {stroke:CanvasText}
+}

@@ -2,12 +2,125 @@
 
 import {
   atkPotentialGroups,
+  buffModuleBonus,
+  buffSecondary,
+  buffStackCount,
+  buffStackLimit,
+  deploymentCost,
+  findOperator,
   inspirePotentialGroups,
   resolveConditionalValue,
   talentPotentialGroups,
+  WIND_EYE_COST,
 } from "../engine.js";
 import { escapeHtml, fmtPct, trimNum } from "./dom.js";
-import { buffLevels, catalog, linkedOperatorFor, state } from "./store.js";
+import { buffRequirement, renderBuffTarget } from "./enemy_view.js";
+import { buffLevels, catalog, formation, linkedOperatorFor } from "./store.js";
+
+const effectNames = {
+  atkFlat: "基礎攻撃力", attackScale: "攻撃倍率", damageScale: "与ダメージ", physicalScale: "物理",
+  vigor: "勇猛", defIgnoreFlat: "防御無視", resIgnoreFlat: "術耐性無視", penetration: "防御無視・術耐性無視",
+  extraArts: "追加術", extraTrue: "追加確定", artsAmp: "術増幅",
+  enemyVulnerable: "脆弱", enemyArtsWeak: "対術脆弱", enemyPhysicalWeak: "対物理脆弱",
+  enemyElementalWeak: "対元素脆弱", enemyArtsElementalWeak: "対術・対元素脆弱",
+  enemyArtsTaken: "術被ダメージ", enemyPhysicalTaken: "物理被ダメージ",
+};
+
+export function buffEffectName(b) {
+  return effectNames[b.rules?.effect] ?? "攻撃力";
+}
+
+export function buffValueLabel(b, value, levels) {
+  const pct = (n) => fmtPct(n, 2) + "%";
+  const label = buffEffectName(b);
+  if (b.rules?.effect?.startsWith("enemy")) return value ? label + "+" + pct(value - 1) : "未発動";
+  switch (b.rules?.effect) {
+    case "atkFlat": return label + "+" + trimNum(value);
+    case "attackScale":
+    case "damageScale":
+    case "physicalScale":
+    case "extraArts":
+    case "extraTrue": return label + " " + pct(value);
+    case "vigor":
+    case "artsAmp": return label + "+" + pct(value);
+    case "defIgnoreFlat": return "防御" + trimNum(value) + "無視";
+    case "resIgnoreFlat": return "術耐性" + trimNum(value) + "無視";
+    case "penetration": return "防御" + pct(value) + "・術耐性" + pct(buffSecondary(b, levels) * buffStackCount(b, levels)) + "無視";
+    default: return "+" + (b.kind === "pct" ? pct(value) : trimNum(value));
+  }
+}
+
+function countControl(b, field, label, limit, count) {
+  const options = Array.from({ length: limit + 1 }, (_, i) =>
+    `<option value="${i}"${i === count ? " selected" : ""}>${i} / ${limit}</option>`).join("");
+  return `<label class="cond-count">${escapeHtml(label)}
+    <select data-role="global-buff-level" data-buff-id="${escapeHtml(b.id)}" data-field="${field}">${options}</select></label>`;
+}
+
+export function buffExtraControls(b, levels, showToggle = false) {
+  const rules = b.rules;
+  let html = "";
+  const check = (key, on, text) => `<label class="check-label cond-toggle-label">
+    <input type="checkbox" data-role="global-buff-level" data-buff-id="${escapeHtml(b.id)}" data-field="${key}" ${on ? "checked" : ""}>
+    ${escapeHtml(text)}</label>`;
+  if (showToggle && b.toggle) html += check("toggleOn", levels.toggleOn, b.toggle.label);
+  if (!rules) return html;
+  if (rules.optionalScale) html += check("scaleOn", levels.scaleOn, "S" + b.source.scale.skillNum + "発動中");
+  const limit = buffStackLimit(b, levels);
+  if (limit) {
+    const count = buffStackCount(b, levels);
+    if (levels.linkedKills != null) {
+      const idx = linkedOperatorFor(b)?.idx;
+      const link = idx != null && !showToggle
+        ? `<button type="button" class="source-ref" data-action="focus-kills" data-idx="${idx}">撃破数へ ↗</button>` : "";
+      html += `<span class="special-hint">本人の撃破数を使用（${count}）${link}</span>`;
+    } else html += countControl(b, "stacks", rules.stacks, limit, count);
+  }
+  const bonus = buffModuleBonus(b, levels);
+  if (bonus) {
+    const { label, limit } = rules.moduleBonus;
+    if (b.id === "shu") html += check("baseOn", !levels.baseOff, "【歳】4名以上");
+    html += limit === 1 ? check("bonusCount", levels.bonusCount, label + "（+" + fmtPct(bonus) + "%）")
+      : countControl(b, "bonusCount", label, limit, levels.bonusCount ?? 0);
+  }
+  return html;
+}
+
+// 対象になれる行だけで受け手の状態を選択。対象外と条件不成立を区別する。
+// 初回配置コストからの判定と手動指定を区別。自動に戻すと育成の変更に再び追従する。
+export function renderWindEyeReceipt(op, row, on, attrs, title, effect = "") {
+  const cost = deploymentCost(op, row);
+  const manual = typeof row.receiving?.silverash_alter === "boolean";
+  const name = escapeHtml(title);
+  const mode = manual
+    ? `<button type="button" class="eye-auto" data-action="reset-wind-eye" ${attrs}
+        aria-label="${name}をコストで自動判定に戻す">自動に戻す</button>`
+    : `<span class="eye-auto">自動</span>`;
+  return `<div class="eye-receipt">
+    <label class="receive-buff${on ? " is-on" : ""}">
+      <input type="checkbox" data-role="receiving" ${attrs} data-buff-id="silverash_alter"
+        data-field="receiving-silverash_alter" ${on ? "checked" : ""}>
+      <span>${name}</span><small>コスト ${cost ?? "不明"}</small>${effect ? `<b>${escapeHtml(effect)}</b>` : ""}
+    </label>${mode}</div>`;
+}
+
+export function renderReceiving(breakdown, opId, row, attrs, flightLinked = false) {
+  const fields = breakdown.recipients
+    .filter(({ b }) => !(flightLinked && b.id === "angelina_alter") &&
+      !(opId === b.source.operatorId && ["silverash_alter", "halo_arts"].includes(b.id)))
+    .map(({ b, on, value, levels }) => {
+      const label = b.rules.recipient;
+      if (b.id === "silverash_alter") {
+        return renderWindEyeReceipt(findOperator(catalog, opId), row, on, attrs, label, buffValueLabel(b, value, levels));
+      }
+      return `<label class="receive-buff${on ? " is-on" : ""}">
+        <input type="checkbox" data-role="receiving" ${attrs} data-buff-id="${escapeHtml(b.id)}"
+         data-field="receiving-${escapeHtml(b.id)}" ${on ? "checked" : ""}>
+        <span>${escapeHtml(label)}（${escapeHtml(b.name)}）</span>
+        <b>${escapeHtml(buffValueLabel(b, value, levels))}</b></label>`;
+    }).join("");
+  return fields ? `<div class="receive-group"><span class="group-label">受ける全体バフの条件</span>${fields}</div>` : "";
+}
 
 // 潜在ラベル("潜在1"〜"潜在6")。0始まりのpotentialRankをそのままindexに使う。
 function potentialOptionLabel(group) {
@@ -21,7 +134,7 @@ function potentialOptionLabel(group) {
 // (乗算系特殊強化の素質値テーブル)があればATK潜在境目と合成する(例: ファイヤーウォッチは
 // 潜在1-3/潜在4/潜在5-6の3択になる)。
 export function renderRowPotentialSelect(op, entry, row, idx) {
-  const groups = atkPotentialGroups(op, entry, row);
+  const groups = atkPotentialGroups(op, entry, row, formation.globalBuffIds.includes("silverash_alter"));
   if (groups.length <= 1) return "";
   const opts = groups
     .map((g) => {
@@ -38,7 +151,8 @@ export function renderRowPotentialSelect(op, entry, row, idx) {
 // 境目はATK潜在の変化点 ∪ 素質凸(自己%パーツの`pctPotentialBonus`)の解放境目
 // (`inspirePotentialGroups`。詳細はengine.jsのコメント参照)。
 export function renderInspirePotentialSelect(source, cfg) {
-  const groups = inspirePotentialGroups(source);
+  const cost = formation.globalBuffIds.includes("silverash_alter") && findOperator(catalog, source.operatorId)?.costPotentialByRank;
+  const groups = inspirePotentialGroups(source, cost);
   if (groups.length <= 1) return "";
   const opts = groups
     .map((g) => {
@@ -67,18 +181,8 @@ export function skillLevelOptionLabel(skillLevel) {
 // `linkedOp`が渡されている(=このバフがFK行の育成設定にリンクしている)間は、
 // 昇進/潜在/モジュール/スキルLvのセレクトを出さず「FK行（<name>）の設定を使用」の
 // ヒントだけを出す(トグルは引き続きユーザー操作できるので出す)。
-function renderBuffAxisControls(b, levels, linkedOp) {
+export function renderBuffAxisControls(b, levels, linkedOp) {
   const value = resolveConditionalValue(b, levels);
-  if (linkedOp) {
-    const toggle = b.toggle
-      ? `<label class="check-label cond-toggle-label">
-          <input type="checkbox" data-role="global-buff-level" data-buff-id="${escapeHtml(b.id)}" data-field="toggleOn" ${levels.toggleOn ? "checked" : ""}>
-          ${escapeHtml(b.toggle.label)}
-        </label>`
-      : "";
-    const hint = `<p class="special-hint">FK行（${escapeHtml(linkedOp.name)}）の設定を使用</p>`;
-    return { controls: toggle, hint, value };
-  }
   const source = b.source;
   const talent = source.talent;
   const skill = source.skill;
@@ -87,7 +191,12 @@ function renderBuffAxisControls(b, levels, linkedOp) {
 
   let controls = "";
   let hint = "";
-  if (talent) {
+  if (linkedOp) {
+    const attrs = linkedOp.bardId ? `data-source-id="${escapeHtml(linkedOp.bardId)}"` : `data-idx="${linkedOp.idx}"`;
+    hint = `<p class="special-hint">${linkedOp.kind}（${escapeHtml(linkedOp.name)}）の設定を使用
+      <button type="button" class="source-ref" data-action="focus-source" ${attrs}>設定へ ↗</button></p>`;
+  }
+  if (talent && !linkedOp) {
     if (talent.eliteVaries) {
       const opts = [0, 1, 2]
         .map((e) => `<option value="${e}"${levels.elite === e ? " selected" : ""}>E${e}</option>`)
@@ -96,7 +205,7 @@ function renderBuffAxisControls(b, levels, linkedOp) {
     }
     if (talent.potentialVaries) {
       // 値が変わる境目だけを選択肢にする(例: 潜在1-5/潜在6)。option値はグループ内の最大潜在。
-      const opts = talentPotentialGroups(talent)
+      const opts = talentPotentialGroups(talent, b.rules)
         .map((g) => {
           const selected = levels.potential >= g.from && levels.potential <= g.to;
           return `<option value="${g.to}"${selected ? " selected" : ""}>${potentialOptionLabel(g)}</option>`;
@@ -120,14 +229,14 @@ function renderBuffAxisControls(b, levels, linkedOp) {
           .map((lv) => `<option value="${lv}"${levels.moduleLevel === lv ? " selected" : ""}>Lv${lv}</option>`)
           .join("");
         controls += `<select data-role="global-buff-level" data-buff-id="${escapeHtml(b.id)}" data-field="moduleLevel">${lvOpts}</select>`;
-      } else if (value <= 0) {
+      } else if (value <= 0 && minElite === -1) {
         // スズランのように、モジュール未装備だと値が0(=効果なし)のケースのヒント。
         const m = talent.modules[0];
         hint = `<p class="special-hint">「${escapeHtml(b.name)}」はモジュール${escapeHtml(m.typeName)}装備時のみ有効</p>`;
       }
     }
   }
-  if (skill) {
+  if (skill && !linkedOp) {
     const opts = skill.valuesByLevel
       .map((_, i) => {
         const lv = i + 1;
@@ -138,7 +247,7 @@ function renderBuffAxisControls(b, levels, linkedOp) {
   }
   // talent/base_pctに掛け合わせるスキルLv別スケール。全レベルで値が同じ(varies=false。
   // 例: スワイヤーS1のtalent_scale)ならセレクトを出さない。
-  if (scale && scale.varies) {
+  if (scale && scale.varies && !linkedOp?.skillLinked) {
     const opts = scale.valuesByLevel
       .map((_, i) => {
         const lv = i + 1;
@@ -158,6 +267,7 @@ function renderBuffAxisControls(b, levels, linkedOp) {
       .join("");
     controls += `<select data-role="global-buff-level" data-buff-id="${escapeHtml(b.id)}" data-field="stageIndex">${opts}</select>`;
   }
+  controls += buffExtraControls(b, levels);
   if (b.toggle) {
     controls += `<label class="check-label cond-toggle-label">
       <input type="checkbox" data-role="global-buff-level" data-buff-id="${escapeHtml(b.id)}" data-field="toggleOn" ${levels.toggleOn ? "checked" : ""}>
@@ -165,15 +275,16 @@ function renderBuffAxisControls(b, levels, linkedOp) {
     </label>`;
   }
 
+  hint += renderBuffTarget(buffRequirement(b.id));
   return { controls, hint, value };
 }
 
 // `source`を持つ条件付きバフ1件分のカード。OFFの間はトグルチップだけ、ONになると
 // `renderBuffAxisControls`が返す軸コントロールを表示する。
 export function renderConditionalSourceCard(b) {
-  const onIds = state.globalBuffIds || [];
+  const onIds = formation.globalBuffIds || [];
   const on = onIds.includes(b.id);
-  const targetLabel = b.scope.targetTags.join("/");
+  const targetLabel = b.rules?.effect?.startsWith("enemy") ? "" : b.scope.targetTags.join("/");
   const toggleChip = `<button type="button" class="chip" data-action="toggle-global-buff" data-buff-id="${escapeHtml(b.id)}" aria-pressed="${on}">${escapeHtml(b.name)} ${escapeHtml(targetLabel)}</button>`;
   if (!on) {
     return `<div class="cond-source-card">${toggleChip}</div>`;
@@ -182,10 +293,12 @@ export function renderConditionalSourceCard(b) {
   const levels = buffLevels(b);
   const linkedOp = linkedOperatorFor(b);
   const { controls, hint, value } = renderBuffAxisControls(b, levels, linkedOp);
-  const valueLabel = b.kind === "pct" ? `+${fmtPct(value)}%` : `+${trimNum(value)}`;
+  const valueLabel = buffValueLabel(b, value, levels);
 
   return `<div class="cond-source-card cond-source-on" data-buff-id="${escapeHtml(b.id)}">
     <div class="cond-source-header">${toggleChip}<span class="cond-source-value">${valueLabel}</span></div>
+    ${b.rules && b.note ? `<p class="field-hint">${escapeHtml(b.note)}</p>` : ""}
+    ${b.id === "silverash_alter" ? `<p class="field-hint">初回配置コスト${WIND_EYE_COST}以下で自動ON。各オペレーターの素質・特性から変更できます。</p>` : ""}
     ${hint}
     <div class="cond-source-controls">${controls}</div>
   </div>`;
@@ -197,9 +310,10 @@ function renderIndividualBuffLevelCard(b) {
   const levels = buffLevels(b);
   const linkedOp = linkedOperatorFor(b);
   const { controls, hint, value } = renderBuffAxisControls(b, levels, linkedOp);
-  const valueLabel = b.kind === "pct" ? `+${fmtPct(value)}%` : `+${trimNum(value)}`;
+  const valueLabel = buffValueLabel(b, value, levels);
   return `<div class="cond-source-card cond-source-on" data-buff-id="${escapeHtml(b.id)}">
     <div class="cond-source-header"><span class="cond-source-name">${escapeHtml(b.name)}</span><span class="cond-source-value">${valueLabel}</span></div>
+    ${b.rules && b.note ? `<p class="field-hint">${escapeHtml(b.note)}</p>` : ""}
     ${hint}
     <div class="cond-source-controls">${controls}</div>
   </div>`;

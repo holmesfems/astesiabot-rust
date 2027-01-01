@@ -1,55 +1,88 @@
-<!DOCTYPE html>
-<html lang="ja">
+<!doctype html>
+<html lang="ja"{% if preview %} data-preview{% endif %}>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="dark">
-<title>フレームキル計算機 | アステシアちゃんbot</title>
+{% if preview %}<meta name="robots" content="noindex">{% endif %}
+<title>星詠みの作戦室 ｜ アークナイツ ダメージ計算 ｜ astesiabot</title>
 {% include "head_icons.html" %}
-<meta name="description" content="アークナイツのフレームキル(FK)情報をもとに、オペレーターのスキルダメージが敵を撃破できるか計算するツール。攻撃力・防御/術耐性・モジュール・潜在を入力すると、撃破可否と不足分の目安をその場で表示します。">
+<meta name="description" content="アークナイツのダメージ計算機。オペレーターとスキルを選び、敵の防御・術耐性、素質やバフを反映したダメージとフレームキル（FK）の成否を確認できます。">
 <link rel="canonical" href="{{ base }}/FrameKillCalculator">
 <meta property="og:type" content="website">
-<meta property="og:title" content="フレームキル計算機">
-<meta property="og:description" content="アークナイツのFK情報からスキルダメージの撃破可否を計算するツール。">
+<meta property="og:title" content="星詠みの作戦室 ｜ アークナイツ ダメージ計算">
+<meta property="og:description" content="編成やバフを変えながら、撃破まであとどれだけダメージが必要か試せます。">
 <meta property="og:url" content="{{ base }}/FrameKillCalculator">
 <meta property="og:locale" content="ja_JP">
 {% include "og_square_image.html" %}
-<link rel="stylesheet" href="/FrameKillCalculator/static/v3/style.css">
+<link rel="stylesheet" href="{{ assets }}/style.css">
+<link rel="stylesheet" href="{{ assets }}/lab/full.css">
+<link rel="stylesheet" href="{{ assets }}/lab/effects.css">
+<link rel="stylesheet" href="{{ assets }}/lab/roster.css">
+<link rel="stylesheet" href="{{ assets }}/lab/editor.css">
+<link rel="stylesheet" href="{{ assets }}/lab/enemy.css">
+<link rel="stylesheet" href="{{ assets }}/lab/personal.css">
+<link rel="stylesheet" href="{{ assets }}/lab/observatory.css">
 <script type="application/ld+json">
 {
   "@context": "https://schema.org",
   "@type": "WebApplication",
-  "name": "フレームキル計算機",
+  "name": "星詠みの作戦室",
+  "alternateName": "フレームキル計算機",
   "url": "{{ base }}/FrameKillCalculator",
   "inLanguage": "ja",
   "applicationCategory": "GameApplication",
   "operatingSystem": "Web",
   "isAccessibleForFree": true,
-  "description": "アークナイツのフレームキル(FK)情報をもとに、オペレーターのスキルダメージが敵を撃破できるか計算するツール。"
+  "description": "アークナイツの通常攻撃やスキルのダメージと、フレームキルの成否を計算できます。"
 }
 </script>
 </head>
 <body>
-{% include "toolnav.html" %}
+{% if !preview %}{% include "toolnav.html" %}{% endif %}
 <div id="toast-container" aria-live="polite"></div>
-<!-- 判定欄は #app ごと差し替わって読み上げに載らないので、判定の平文はここ（差し替えない場所）に出す -->
 <div id="verdict-live" class="visually-hidden" role="status"></div>
+<div id="buff-preview-live" class="visually-hidden" role="status"></div>
+{% include "fkc_art.html" %}
+<dialog id="share-fallback" aria-labelledby="share-title" closedby="any">
+  <form method="dialog">
+    <label id="share-title" for="manual-url">共有URLを手動でコピーしてください</label>
+    <input type="text" id="manual-url" readonly autofocus>
+    <button type="submit">閉じる</button>
+  </form>
+</dialog>
 <div class="wrap">
-  <main>
-    <h1 class="visually-hidden">フレームキル計算機</h1>
-    <div id="app">読み込み中…</div>
-  </main>
+  <header class="mast">
+    <div class="mast-brand">
+      <svg aria-hidden="true" viewBox="0 0 40 40">
+        <g fill="none" stroke="currentColor" stroke-width="1.45">
+          <ellipse cx="20" cy="20" rx="18.5" ry="7.4" transform="rotate(-32 20 20)"/>
+          <path d="M8 33 20 5l12 28-12-7.5Z" stroke-width="1.9"/>
+        </g>
+        <path d="m20 12 1.7 6.3L27 20l-5.3 1.6L20 27l-1.6-5.4L13 20l5.4-1.7Z" fill="currentColor"/>
+      </svg>
+      <h1>星詠みの作戦室</h1>
+      <span>ダメージ計算</span>
+      {% if preview %}
+      <button type="button" id="lab-switcher" popovertarget="lab-pages" aria-label="試作・通常版の切り替え">試作</button>
+      {% endif %}
+    </div>
+    <a id="roster-workspace" href="{% if preview %}./full.html{% else %}/FrameKillCalculator{% endif %}" hidden>編成に戻る</a>
+  </header>
+  {% if preview %}
+  <nav id="lab-pages" popover aria-label="計算機のページ">
+    <a id="single-workspace" href="./full.html?quick=1">単体へ</a>
+    <a href="/FrameKillCalculator">通常版へ</a>
+  </nav>
+  {% endif %}
+  <main id="app">カタログを読み込んでいます…</main>
   <footer>
     <a href="https://github.com/holmesfems/astesiaBot-rust" target="_blank" rel="noopener noreferrer">GitHub</a>
-    ｜ © <span id="year"></span> holmesfems. Licensed under the
+    <span>© <span id="year"></span> holmesfems</span>
     <a href="https://opensource.org/license/mit/" target="_blank" rel="noopener noreferrer">MIT License</a>
   </footer>
 </div>
-<script>document.getElementById('year').textContent = new Date().getFullYear();</script>
-<script src="/FrameKillCalculator/static/v3/lz-string.min.js"></script>
-<script type="module">
-  import { initUi } from "/FrameKillCalculator/static/v3/ui.js";
-  initUi();
-</script>
+<script src="{{ assets }}/lz-string.min.js"></script>
+<script type="module" src="{{ assets }}/lab/full.js"></script>
 </body>
 </html>

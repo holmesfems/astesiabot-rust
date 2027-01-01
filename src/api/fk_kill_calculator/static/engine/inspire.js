@@ -128,18 +128,20 @@ export function computeInspireSource(source, cfg, catalog, globalBuffIds = [], g
   const ratio = resolveInspireRatioAtLevel(skillEntry, cfg.skillLevel ?? 10);
   const atk = resolveInspireSourceAtk(source, cfg);
   const selfParts = computeInspireSelfParts(source, cfg);
-  const pseudoRow = { buffIds: cfg.buffIds || [] };
+  // 「風雪の眼」の初回配置コストも、鼓舞を出す本人の育成状態で判定する。
+  const pseudoRow = { ...cfg, opId: source.operatorId, buffIds: cfg.buffIds || [] };
   const pseudoEntry = { tags: (source && source.tags) || [] };
   const breakdown = computeBuffBreakdown(pseudoRow, pseudoEntry, catalog, globalBuffIds, globalBuffLevels);
   const manualPct = cfg.buffPct || 0;
-  const selfPct = selfParts.pct + breakdown.extraPct + manualPct;
-  const amount = atk * (1 + selfPct) * ratio;
-  return { amount, atk, ratio, skillNum: skillEntry.skillNum, selfPct, selfParts, breakdown, manualPct };
+  const selfPct = selfParts.pct + breakdown.extraPct + manualPct + breakdown.shared.vigor;
+  const attack = (atk + breakdown.shared.atkFlat) * (1 + selfPct);
+  const amount = attack * ratio;
+  return { amount, atk, attack, ratio, skillNum: skillEntry.skillNum, selfPct, selfParts, breakdown, manualPct };
 }
 
 /**
- * 行が受け取る鼓舞を決める。ONになっている鼓舞ソースのうち`amount`が最大の1件だけを
- * 採用する(合算しない)。`row.inspireOn`がfalseの間は常に`null`。鼓舞ソース自身の行
+ * 指定があればその1人だけ、未指定なら有効な鼓舞のうち最大の1件を採用する。
+ * 指定した人がOFFでも、配置範囲外かもしれない別の人に切り替えない。鼓舞ソース自身の行
  * (`row.opId === source.operatorId`)にはそのソース自身の鼓舞は乗らない。
  * @returns {null|{sourceId:string, sourceName:string, amount:number}}
  */
@@ -149,6 +151,7 @@ export function computeInspireForRow(catalog, row, inspireSourceStates, globalBu
   const states = inspireSourceStates || {};
   let best = null;
   for (const source of sources) {
+    if (row.inspireSourceId && source.id !== row.inspireSourceId) continue;
     const cfg = states[source.id];
     if (!cfg || !cfg.on) continue;
     if (row.opId && row.opId === source.operatorId) continue;

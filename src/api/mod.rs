@@ -219,18 +219,25 @@ where
 /// 現時点ではリクエスト間キャッシュはしない(重くなるようなら`Source`と同じ
 /// 「メモリ保持+TTL」方式に寄せて再検討する)。
 fn catalog_provider_for(state: Arc<AppState>) -> fk_kill_calculator::CatalogProvider {
-    Arc::new(move || {
-        let state = state.clone();
-        Box::pin(async move {
-            let fk = state.fk_data_search.snapshot(&state.external_source).await;
-            let ops = state.external_source.operator_data.get().await;
-            let combat = state.external_source.operator_combat.get().await;
-            let skills = state.external_source.skill_data.get().await;
-            let build =
-                fk_kill_calc::build_catalog(&fk, &ops, &combat, &skills, Overrides::global());
-            Arc::new(build.catalog)
-        })
-    })
+    let skill_state = state.clone();
+    fk_kill_calculator::CatalogProvider {
+        skills: Arc::new(move || {
+            let state = skill_state.clone();
+            Box::pin(async move { state.external_source.skill_data.get().await })
+        }),
+        catalog: Arc::new(move || {
+            let state = state.clone();
+            Box::pin(async move {
+                let fk = state.fk_data_search.snapshot(&state.external_source).await;
+                let ops = state.external_source.operator_data.get().await;
+                let combat = state.external_source.operator_combat.get().await;
+                let skills = state.external_source.skill_data.get().await;
+                let build =
+                    fk_kill_calc::build_catalog(&fk, &ops, &combat, &skills, Overrides::global());
+                Arc::new(build.catalog)
+            })
+        }),
+    }
 }
 
 pub async fn run_api(state: Arc<AppState>) {

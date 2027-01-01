@@ -22,13 +22,15 @@
 
 
 import { $, showToast } from "./ui/dom.js";
-import { onAppChange, onAppClick, onAppInput } from "./ui/events.js";
+import { onAppChange, onAppClick, onAppInput, onAppSubmit } from "./ui/events.js";
 import { render } from "./ui/page_view.js";
+import { onSkillInfoToggle } from "./ui/row_view.js";
 import { onStageFocusIn, onStageKeydown, restoreStage } from "./ui/stage_events.js";
 import {
   autoOpenIdx,
   defaultEnemy,
   fetchCatalog,
+  flushState,
   loadSavedState,
   saveState,
   setCatalog,
@@ -43,15 +45,28 @@ import {
 export async function initUi() {
   setCatalog(await fetchCatalog());
   const shared = takeStateFromSharedUrl();
-  const freshState = () => ({ v: 1, enemy: defaultEnemy(), rows: [], globalBuffIds: [], globalBuffLevels: {}, inspire: { sources: {} } });
-  setState(shared ?? loadSavedState() ?? freshState());
-  setExpandedIdx(state.rows.length ? 0 : null);
+  const freshState = () => ({ v: 1, buffRevision: 1, enemy: defaultEnemy(), rows: [], globalBuffIds: [], globalBuffLevels: {}, inspire: { sources: {} } });
+  const restored = shared ?? loadSavedState();
+  setState(restored ?? freshState(), !!shared);
+  window.addEventListener("pagehide", flushState);
+  // 同じタブで共有URLを開くと、フラグメントだけが変わって初期化を通らない。
+  // 新しいページで開く場合と同じ検証・敵履歴の退避を経て復元する。
+  window.addEventListener("hashchange", () => {
+    if (/^#state=.+/.test(location.hash)) location.reload();
+  });
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "hidden") flushState();
+  });
+  const solo = state.rows.findIndex(row => row.solo);
+  const first = state.rows.findIndex(row => row.enabled !== false);
+  setExpandedIdx(state.rows.length ? solo >= 0 ? solo : Math.max(0,first) : null);
   setEnemyOpen(state.enemy.hp <= 0);
 
   const app = $("app");
   app.addEventListener("input", onAppInput);
   app.addEventListener("change", onAppChange);
   app.addEventListener("click", onAppClick);
+  app.addEventListener("submit", onAppSubmit);
   app.addEventListener("focusin", onStageFocusIn);
   app.addEventListener("keydown", onStageKeydown);
   // 判定欄(上部sticky)をツール切り替えバーの直下に貼り付けるため、バーの高さを実測して
@@ -67,6 +82,7 @@ export async function initUi() {
     "toggle",
     (ev) => {
       if (ev.target && ev.target.id === "verdict-suggestions") setVerdictSuggestOpen(ev.target.open);
+      if (ev.target?.classList.contains("skill-info")) onSkillInfoToggle(ev.target);
       // 行の「スキルの値」(<details data-role="row-auto">)の開閉もrender()を跨いで覚えておく。
       if (ev.target && ev.target.dataset && ev.target.dataset.role === "row-auto") {
         const idx = Number(ev.target.dataset.idx);
@@ -98,4 +114,6 @@ export async function initUi() {
     showToast("共有URLの内容を読み込みました");
     saveState();
   }
+  // 空の編成を保存した人に、再読み込みでお試し用のメンバーを追加しない。
+  return !restored;
 }

@@ -2,7 +2,8 @@
 
 import { describeModifiers, findStageEnemy, isEnemyEdited, searchStages, stageLabel } from "../engine.js";
 import { escapeHtml, fmtInt } from "./dom.js";
-import { stagePicker, state } from "./store.js";
+import { enemyHeading, enemyListKey, enemyPinKey, renameEnemyForm, renderEnemyList as renderBook } from "./enemy_list_view.js";
+import { enemyBook, stagePicker, state } from "./store.js";
 
 const MAX_CANDIDATES = 20;
 const MAX_ENEMIES = 10;
@@ -20,7 +21,7 @@ const TYPE_LABELS = {
 const LEVEL_TYPE_LABELS = { BOSS: "ボス", ELITE: "精鋭" };
 
 function difficultyLabel(difficulty) {
-  return DIFFICULTY_LABELS[difficulty] ?? difficulty;
+  return Object.hasOwn(DIFFICULTY_LABELS,difficulty) ? DIFFICULTY_LABELS[difficulty] : difficulty;
 }
 
 function countLabel(e) {
@@ -40,7 +41,8 @@ export function renderStageCandidates() {
       const notes = [TYPE_LABELS[s.type] ?? s.type, s.variants.map((v) => difficultyLabel(v.difficulty)).join(" / ")];
       const mainland = s.mainland ? `<span class="pick-sub pick-tag">大陸版</span> ` : "";
       const id = s.ambiguous ? ` <span class="pick-sub">${escapeHtml(s.variants[0].id)}</span>` : "";
-      return `<li><button type="button" class="pick-item" data-action="pick-stage" data-stage-id="${escapeHtml(s.variants[0].id)}">
+      const current = enemyBook && s.variants.find(v => v.id === stagePicker.preferredStage);
+      return `<li><button type="button" class="pick-item" data-action="pick-stage" data-stage-id="${escapeHtml(current?.id ?? s.variants[0].id)}">
         <span>${mainland}${escapeHtml(stageLabel(s))}${id}</span><span class="pick-sub">${escapeHtml(notes.join("・"))}</span></button></li>`;
     })
     .join("");
@@ -67,15 +69,21 @@ function lastMark(stage, e) {
 function renderEnemyList(stage) {
   const lasts = stage.enemies.filter((e) => e.last).sort((a, b) => a.last[0].wave - b.last[0].wave);
   const others = stage.enemies.filter((e) => !e.last);
+  const current = enemyBook && state.enemySource?.stageId === stage.id ? state.enemySource.enemyId : null;
+  // 選択中の敵は「もっと見る」に隠さず、Wave の最後に出る敵の直後に置く。
+  const selected = others.findIndex(e => e.id === current);
+  if (selected > 0) others.unshift(others.splice(selected,1)[0]);
   const shown = stagePicker.showAll ? others : others.slice(0, MAX_ENEMIES);
   const rest = others.length - shown.length;
   const enemies = [...lasts, ...shown];
   const rows = enemies
     .map((e) => {
-      const sub = [LEVEL_TYPE_LABELS[e.level_type], countLabel(e)].filter(Boolean).join(" ");
-      return `<li${e.last ? ' class="is-last"' : ""}><button type="button" class="pick-item" data-action="pick-enemy" data-enemy-id="${escapeHtml(e.id)}">
-        <span>${lastMark(stage, e)}${escapeHtml(e.name)} <span class="pick-sub">${escapeHtml(sub)}</span></span>
-        <span class="pick-sub">HP ${fmtInt(e.hp)} / 防 ${fmtInt(e.def)} / 術 ${Number(e.res)}</span></button></li>`;
+      const sub = [LEVEL_TYPE_LABELS[e.level_type], countLabel(e), e.flying && "飛行",
+        e.frozen_immune && "凍結無効", e.levitate_immune && "浮遊無効"].filter(Boolean).join(" ");
+      const active = e.id === current;
+      return `<li${e.last ? ' class="is-last"' : ""}><button type="button" class="pick-item" data-action="pick-enemy" data-enemy-id="${escapeHtml(e.id)}"${active ? ' aria-current="true"' : ""}>
+        <span>${lastMark(stage, e)}${active ? '<small class="pick-current">選択中</small> ' : ""}${escapeHtml(e.name)} <span class="pick-sub">${escapeHtml(sub)}</span></span>
+        <span class="pick-sub">HP ${fmtInt(e.hp)} / 防 ${fmtInt(e.def)} / 術 ${Number(e.res)} / 重量 ${e.weight ?? "—"}</span></button></li>`;
     })
     .join("");
   const more = rest > 0 ? `<li><button type="button" class="pick-item" data-action="show-all-enemies"><span>もっと見る（残り${rest}種類）</span></button></li>` : "";
@@ -85,6 +93,11 @@ function renderEnemyList(stage) {
 /** 選んだ敵の名前と、値を手で直したかどうか。数値欄の打鍵中もここだけ差し替える。 */
 export function renderStagePicked() {
   const { stage } = stagePicker;
+  if (enemyBook) {
+    const e = stage && state.enemySource && findStageEnemy(stage, state.enemySource.enemyId);
+    const edited = e && isEnemyEdited(state.enemy,e);
+    return `<strong>ステータス</strong>${edited ? '<span class="badge-changed">変更あり</span><button type="button" data-action="reset-enemy">元の値に戻す</button>' : ""}`;
+  }
   if (!stage) return "";
   const picked = state.enemySource && findStageEnemy(stage, state.enemySource.enemyId);
   if (!picked) return "";
@@ -101,15 +114,67 @@ export function renderStagePicked() {
     ${buttons ? `<div class="chip-row">${buttons}</div>` : ""}`;
 }
 
+function stageSearch() {
+  return `<label class="stage-search">ステージから選ぶ<input type="text" id="stage-query" data-role="stage" data-field="stageQuery" value="${escapeHtml(stagePicker.query)}" placeholder="番号か名前（例: 5-10）" autocomplete="off" enterkeyhint="search"></label>
+    <div id="stage-candidates">${renderStageCandidates()}</div>`;
+}
+
+function currentTarget() {
+  const { stage, loadError, mode } = stagePicker;
+  const source = state.enemySource;
+  const picked = source && findStageEnemy(stage,source.enemyId);
+  const variants = stage?.variants.length > 1;
+  const subtitle = source && [source.name || (!source.code && source.stageId), !variants && difficultyLabel(source.difficulty),
+    state.enemyName && source.enemyName !== state.enemyName && source.enemyName].filter(Boolean).join(" ・ ");
+  const details = picked && describeModifiers(picked.modifiers);
+  const title = mode === "rename" ? renameEnemyForm() :
+    `<div class="enemy-line target-identity">
+      <button type="button" class="target-edit" data-action="rename-enemy" data-field="rename-enemy" title="敵の名前を変更">
+        ${enemyHeading(state)} <svg aria-label="名前を変更" viewBox="0 0 24 24"><path d="m4 16 12-12 4 4-12 12H4z M13 7l4 4"/></svg>
+      </button>${enemyListKey()}
+    </div>`;
+  return `${title}
+    ${subtitle ? `<div class="stage-name">${escapeHtml(subtitle)}</div>` : ""}
+    ${source ? `<div class="target-actions">
+      <button type="button" data-action="change-stage">ステージ変更</button>
+      ${picked ? '<button type="button" data-action="open-enemies">敵を選び直す</button>' :
+        loadError ? '<button type="button" data-action="retry-stage">再読み込み</button>' : '<small>読込中…</small>'}
+      ${enemyPinKey()}
+    </div>` : `<div class="manual-search">${stageSearch()}${enemyPinKey()}</div>`}
+    ${loadError ? '<p class="field-hint" role="alert">参照元を読み込めないため、保存した数値を使っています。</p>' : ""}
+    ${variants ? `<div class="stage-variants">難度 ${renderDifficulties(stage)}</div>` : ""}
+    ${details ? `<div class="field-hint">${escapeHtml(details)}</div>` : ""}
+    ${picked?.other_effects ? '<p class="field-hint">素質・スキルなど、数値に含まれない補正があります。</p>' : ""}`;
+}
+
+function previewPicker() {
+  const { mode, draft } = stagePicker;
+  if (mode === "list") return renderBook(difficultyLabel);
+  if (mode === "search" || draft) {
+    const back = '<button type="button" data-action="enemy-back">キャンセル</button>';
+    if (!draft) return `<div class="enemy-line"><strong>1　ステージを選択</strong>${back}</div>${stageSearch()}`;
+    const variant = draft.variants.find(v => v.id === draft.id);
+    return `<div class="enemy-line"><strong>2　敵を選択</strong>${back}</div>
+      <div class="enemy-line stage-choice"><span><b class="target-code">${escapeHtml(draft.code)}</b> ${escapeHtml(draft.name)}</span>
+      <button type="button" data-action="change-stage">ステージ変更</button></div>
+      ${draft.variants.length > 1 ? renderDifficulties(draft) : escapeHtml(difficultyLabel(variant?.difficulty ?? ""))}
+      ${draft.enemies.length ? renderEnemyList(draft) : '<p class="field-hint">敵のデータがありません。別のステージを選んでください。</p>'}`;
+  }
+  return currentTarget();
+}
+
 export function renderStagePicker() {
-  const { stage, query, enemiesOpen } = stagePicker;
+  const { stage, enemiesOpen } = stagePicker;
+  if (enemyBook) {
+    const separate = ["list","search","pick"].includes(stagePicker.mode);
+    return `<div id="stage-picker" class="${separate ? "enemy-subpage" : ""}">${previewPicker()}</div><div id="stage-picked">${renderStagePicked()}</div>`;
+  }
   const chosen = stage
     ? `<p class="stage-name">${escapeHtml(stageLabel(stage))} <button type="button" class="badge badge-reset" data-action="clear-stage" aria-label="ステージの選択を外す" title="ステージの選択を外す（値は残ります）">×</button></p>
       ${renderDifficulties(stage)}${enemiesOpen ? renderEnemyList(stage) : ""}`
     : "";
   return `<div id="stage-picker">
-    <label>ステージから選ぶ<input type="text" id="stage-query" data-role="stage" data-field="stageQuery" value="${escapeHtml(query)}" placeholder="番号か名前（例: 5-10）" autocomplete="off" enterkeyhint="search"></label>
-    <div id="stage-candidates">${renderStageCandidates()}</div>
+    ${stageSearch()}
     ${chosen}
     <div id="stage-picked">${renderStagePicked()}</div>
   </div>`;

@@ -66,9 +66,9 @@
 #
 # targets/bonus.tagsに書けるタグ名は`tags.rs::tag_vocabulary()`の語彙のみ
 # (`cargo test`のドリフト検知テスト`buffers.rs::every_target_tag_is_in_the_known_vocabulary`
-# が保証する)。固定値(pct/flat)は全てオーナー提供の参照スプレッドシートに基づく(出典:
-# 各行のnote参照)。`source`付きの値は`operator_combat`/`skill_data`から機械抽出するため
-# ここには数値を書かない(実データ検証結果は各行のnote参照)。
+# が保証する)。固定値(pct/flat)は全てオーナー提供の参照スプレッドシートに基づく。
+# `source`付きの値は`operator_combat`/`skill_data`から機械抽出する。
+# noteは画面表示・検索用の条件と注意点。出典や抽出キー、検証結果はコメントに残す。
 
 ## individual の実データ検証結果(CN gamedata。conditionalのブロックと同じ出典
 ## character_table.json/skill_table.json/battle_equip_table.jsonから確認済み。数値自体は
@@ -78,11 +78,11 @@ individual:
   # ワルファリン(char_171_bldsk)S2(skchr_bldsk_2)のblackboard"atk"はスキルLv1〜10
   # (Lv8〜10=特化1〜3)で.30〜.90まで変化する(スキルLvで値が変わるので固定値にしない)。
   # 「自身と攻撃範囲内ランダムな味方1人」に付与するためsingle_target。
-  - { id: plasma, name: ワルファリンS2, single_target: true, source: { operator: char_171_bldsk, skill_num: "2", key: atk }, note: "スキルLv別blackboard(atk)そのもの。自身と攻撃範囲内ランダムな味方1人に付与" }
+  - { id: plasma, name: ワルファリンS2, single_target: true, source: { operator: char_171_bldsk, skill_num: "2", key: atk }, rules: { only_allies: true }, note: "味方1名（本人分はスキルに含む）" }
   # ア(char_225_haak)S3(skchr_haak_3、CN名"爆发剂・榴莲味"/JP名"劇性増強剤・ドリアン")の
   # blackboard"atk"はスキルLv1〜10で.25〜.50まで変化する(スキルLvで値が変わるので固定値に
   # しない)。ワルファリンS2と同様「自身と1名」に付与する効果のためsingle_target。
-  - { id: durian, name: アS3, single_target: true, source: { operator: char_225_haak, skill_num: "3", key: atk }, note: "スキルLv別blackboard(atk)そのもの。スキル名は「爆发剂・榴莲味」(JP: 劇性増強剤・ドリアン)" }
+  - { id: durian, name: アS3, single_target: true, source: { operator: char_225_haak, skill_num: "3", key: atk }, rules: { only_allies: true }, note: "味方1名（本人分はスキルに含む）" }
   # 素質「天使の祝福」(能天使/Exusiai, char_103_angel)talent1.atk: E2のみ(E0/E1は候補が
   # 無く0)。潜在1(potentialRank0)=.06/潜在6(potentialRank5)=.08。モジュールX
   # (uniequip_002_angel)Lv2は素質未強化時と同値(.06/.08)、Lv3で.08/.10まで上昇する。
@@ -92,25 +92,29 @@ individual:
   - id: exusiai
     name: エクシア
     single_target: true
+    rules: { only_allies: true }
     source: { operator: char_103_angel, talent: 1, key: atk, max_targets_by_module: { module: uniequip_002_angel, min_level: 2, count: 2 } }
-    note: "素質「天使の祝福」。E2でのみ解放(E0/E1は0)。モジュールX Lv2以上装備で対象が2名になる"
-  # スワイヤー(char_308_swire)talent0.atk: E0(.03/潜在5で.05)/E1(.06/.08)/E2(.10/.12)。
-  # モジュール上書き無し。この素質値にスキル1(skchr_swire_1)のtalent_scale(全レベル2.0で
-  # 固定。dedupeによりスキルLv軸は非表示になる)を掛けたものがS1の効果。
-  - { id: swire_s1, name: スワイヤーS1, source: { operator: char_308_swire, talent: 0, key: atk, scale_skill_num: "1", scale_key: talent_scale }, note: "素質(talent0.atk)×スキル1のtalent_scale(全レベル2.0固定なのでスキル軸は非表示)" }
-  # スワイヤーの同じ素質(talent0.atk)に、スキル2(skchr_swire_2)のtalent_scale
-  # (Lv1〜10で2.1〜3.0まで変化)を掛けたものがS2の効果(swire_s1と素質は共通、スキル軸だけ違う)。
-  - { id: swire_s2, name: スワイヤーS2, source: { operator: char_308_swire, talent: 0, key: atk, scale_skill_num: "2", scale_key: talent_scale }, note: "素質(talent0.atk。swire_s1と同じ素質)×スキル2のtalent_scale(2.1〜3.0)" }
+    note: "昇進2で味方1名、モジュールX Lv2以上で2名"
+  # 単体・装置前方・抽選の効果。味方全員には配らず、受け手の行で選ぶ。
+  - { id: rosmontis, name: ロスモンティス, single_target: true, source: { operator: char_391_rosmon, talent: 1, key: atk }, rules: { recipient_tags: [術師] } }
+  - { id: proviso, name: プロヴァイゾX, single_target: true, source: { operator: char_4032_provs, talent: 0, key: atk }, rules: { only_allies: true, recipient_tags: [カジミエーシュ] } }
+  - { id: virtuosa_s3, name: ヴィルトゥオーサS3, single_target: true, source: { operator: char_245_cello, skill_num: "3", key: "cello_s_3[atk].atk" }, rules: { only_allies: true }, note: "範囲内で攻撃力が最高の味方" }
+  - { id: senshi_s1, name: センシS1, single_target: true, source: { operator: char_4143_sensi, skill_num: "1", key: atk }, note: "攻撃力が上がった味方1名" }
+  - { id: pallas_s3, name: パラスS3, single_target: true, source: { operator: char_485_pallas, skill_num: "3", key: "attack@peak_performance.atk" }, rules: { effect: vigor }, note: "前方の味方または本人が勇猛の条件を満たす" }
+  - { id: hoederer, name: ヘドリー, single_target: true, source: { operator: char_4088_hodrer, talent: 1, key: damage_scale }, rules: { only_allies: true, effect: physical_scale }, note: "モジュール装備時の後方1マス" }
+  - { id: windflit, name: ウインドフリット, source: { operator: char_433_windft, talent: 0, key: atk, scale_skill_num: "2", scale_key: talent_scale }, rules: { recipient_tags: [術師, 補助], optional_scale: true }, note: "バッテリー前方" }
+  - { id: alanna, name: アランナ, source: { operator: char_4178_alanna, talent: 0, key: def_penetrate_fixed_bb, scale_skill_num: "2", scale_key: multi }, rules: { effect: def_ignore_flat, optional_scale: true }, note: "支援装置の前方。重複不可" }
   # ステインレス(char_4072_ironmn)S1の装置本体(token_10027_ironmn_pile1)の素質+12%は
   # トークンでoperator_combatに存在しないため固定値(base_pct)として持つ。これにスキル1
   # (skchr_ironmn_1)のfake_scale(Lv1〜10で2〜4まで変化)を掛けたものが効果値。
   # 装置を2台設置した場合は効果が2倍になるためtoggleで表現する(1エントリ+toggle。
   # 旧2エントリ制のstateはengine.jsのdropStaleRowsが移行する)。
+  - { id: tocka_s3, name: トスカS3, single_target: true, source: { operator: char_4244_tocka, skill_num: "3", key: bonus_init_atk }, rules: { only_allies: true }, note: "効果を受けた味方の発動直後。15秒間で減衰" }
   - id: stainless_s1
     name: ステインレスS1
     source: { operator: char_4072_ironmn, base_pct: 0.12, scale_skill_num: "1", scale_key: fake_scale }
     toggle: { label: "装置2台（×2）", mult: 2.0 }
-    note: "装置本体の素質+12%(base_pct。トークンのためoperator_combatに存在しない)×スキル1のfake_scale。装置2台なら効果2倍(toggle)"
+    note: "装置の攻撃力補正にS1の倍率を適用"
   # ナスティ(char_4212_nasti)S3のトークンスキル(sktok_nasti_nstbld)は、スキルLvではなく
   # 装置のアップグレード段階(1〜3段階)で値が変わる。最大Lv(特化3)のblackboardが
   # "attack@nasti_nstbld[m4_bonus/m5_bonus/m6_bonus].atk"という3つのキーを同時に持ち、
@@ -124,16 +128,16 @@ individual:
         stage_keys: ["attack@nasti_nstbld[m4_bonus].atk", "attack@nasti_nstbld[m5_bonus].atk", "attack@nasti_nstbld[m6_bonus].atk"],
         stage_labels: ["1段階", "2段階", "3段階"],
       }
-    note: "装置アップグレード段階(トークンスキルsktok_nasti_nstbld、最大Lvのblackboard)。スキルLvではなく段階で値が変わる"
+    note: "装置の強化段階で効果が変化"
   # スプリア(char_4015_spuria)S2(skchr_spuria_2)のblackboard"atk"はスキルLv1〜10で
   # .10〜.30まで変化する(スキルLvで値が変わるので固定値にしない)。
-  - { id: sprria_s2, name: スプリアS2, single_target: true, source: { operator: char_4015_spuria, skill_num: "2", key: atk }, note: "スキルLv別blackboard(atk)そのもの" }
+  - { id: sprria_s2, name: スプリアS2, single_target: true, source: { operator: char_4015_spuria, skill_num: "2", key: atk }, rules: { only_allies: true, recipient_tags: [狙撃] }, note: "前方の味方狙撃1名。本人はスキルに反映" }
 
 ## conditional の実データ検証結果(CN gamedata。全て`character_table.json`の
 ## `talents[i].candidates[]`(素質)/`skill_table.json`の`levels[].blackboard`(スキル)/
 ## `battle_equip_table.json`の`addOrOverrideTalentDataBundle`(モジュールの素質上書き)から
 ## 確認済み。数値自体はここには書かず、上記ゲームデータから`build_catalog`が機械抽出する
-## (`conditional_source.rs`参照)。ここのnoteは出典と「dedupeで軸が消える/残る」の注記のみ):
+## (`conditional_source.rs`参照)。各バフのコメントに出典と値が変わる条件を記す。
 conditional:
   # Castle(char_286_cast3)talent0.atk: PHASE_0のみ(昇進では変わらない)。潜在1〜6で
   # 0.10刻み(0.10/0.12/0.14/0.16/0.18/0.20)。モジュール上書き無し。
@@ -174,8 +178,7 @@ conditional:
       name: 前衛アーミヤ,
       targets: [全員],
       source: { operator: char_1001_amiya2, talent: 0, key: atk },
-      toggle: { label: "スキル中(効果2倍)", mult: 2.0 },
-      note: "素質「愤怒的松弛」E2最大潜在の値。スキル使用中は効果が2倍になる",
+      toggle: { label: "スキル発動中（効果2倍）", mult: 2.0 },
     }
   # ホルン(異格。char_4039_horn)素質「軍事要塞」talent0.atk: E1(.10/潜在3で.13)/
   # E2(.20/潜在3で.23)。モジュールX(uniequip_002_horn「模範たる人」)Lv2(.25/潜在3で.28)/
@@ -201,12 +204,120 @@ conditional:
       name: 異格エクシア,
       targets: [弾薬スキル],
       source: { operator: char_1041_angel2, talent: 1, key: atk },
-      bonus: { tags: [ラテラーノ], mult: 2.0, note: "素質「铳弹协约」: ラテラーノ勢は効果2倍" },
-      note: "新約能天使(char_1041_angel2)素質「铳弹协约」E2最大潜在の値",
+      bonus: { tags: [ラテラーノ], mult: 2.0, note: "ラテラーノは効果2倍" },
     }
 
-# 鼓舞(インスパイア)ソース。濁心スカジ(char_1012_skadi2)が現時点で唯一の対象
-# (オーナー確認済み: 彼女はFKする側ではなく、味方に鼓舞を撒く側のオペレーター)。
+  # 全体バフ。所属は nationId / groupId / teamId を別々に照合する。
+  # manual は配置・人数・敵状態などが別途必要なもの。recipient はさらに行別で切り替え可能。
+  - { id: closure, name: クロージャ, targets: [ロドス], source: { operator: char_4228_closur, talent: 1, key: atk } }
+  - { id: angelina_alter, name: 予願アンジェリーナ, targets: [離陸可能], source: { operator: char_1015_aglna2, talent: 1, key: atk }, rules: { recipient: 離陸中 }, note: "離陸中の味方のみ" }
+  - { id: siege, name: シージ, targets: [先鋒], source: { operator: char_112_siege, talent: 0, key: atk } }
+  - { id: dobermann, name: ドーベルマン, targets: ["★3"], source: { operator: char_130_doberm, talent: 0, key: atk, scale_skill_num: "2", scale_key: talent_scale }, rules: { optional_scale: true } }
+  - { id: gavial, name: ガヴィル, targets: [医療], source: { operator: char_187_ccheal, talent: 0, key: atk }, rules: { manual: true }, note: "配置直後の効果時間内" }
+  - { id: mulberry, name: マルベリー, targets: [医療], source: { operator: char_473_mberry, talent: 0, key: atk }, rules: { manual: true }, note: "他の医療を1名以上配置中" }
+  - { id: makiri, name: マツキリ, targets: [重装, 補助], source: { operator: char_4199_makiri, talent: 0, key: atk }, rules: { manual: true }, note: "配置から30秒後の効果を獲得" }
+  - { id: gnosis, name: ノーシスY, targets: [イェラグ], source: { operator: char_206_gnosis, talent: 1, key: atk }, rules: { manual: true }, note: "配置後の必要時間が経過" }
+  - { id: skadi, name: スカジ, targets: [アビサルハンター], source: { operator: char_263_skadi, talent: 0, key: atk } }
+  - id: ulpianus
+    name: ウルピアヌス
+    targets: [アビサルハンター]
+    source: { operator: char_4145_ulpia, talent: 1, key: "ulpia_t_1[abyssal].atk" }
+    rules: { effect: atk_flat, only_allies: true, stacks: 撃破数, limit_key: "ulpia_t_1[abyssal].max_stack_cnt" }
+    note: "他のアビサルの基礎攻撃力に加算。編成時は本人の撃破数を使用"
+  - { id: varkis, name: ヴァルカリス, targets: [ミノス], source: { operator: char_4166_varkis, talent: 0, key: talent_atk_scale }, rules: { effect: attack_scale, manual: true, recipient: 敵のHP割合が自身以下 } }
+  - { id: pallas, name: パラス, targets: [ミノス], source: { operator: char_485_pallas, talent: 0, key: peak_performance.atk }, rules: { effect: vigor, manual: true, recipient: 勇猛発動 }, note: "HP条件を満たす味方。勇猛は最大の効果だけ適用" }
+  - id: rosa
+    name: ロサ
+    targets: [ウルサス学生自治団]
+    source: { operator: char_197_poca, talent: 1, key: atk }
+    rules:
+      module_bonus: { module: uniequip_003_poca, values: [0, 0.11, 0.15], label: スキル発動中の学生数, limit: 3 }
+  - id: zima_alter
+    name: 怒潮ズィマー
+    targets: [全員]
+    source: { operator: char_1051_headb2, talent: 1, key: atk }
+    rules: { active_skill: "*" }
+    bonus: { tags: [ウルサス学生自治団], mult: 2.0 }
+    note: "スキル発動中。ウルサス学生自治団は効果2倍"
+  - id: shu
+    name: シュウ
+    targets: [全員]
+    source: { operator: char_2025_shu, talent: 1, key: atk }
+    rules:
+      manual: true
+      module_bonus: { module: uniequip_003_shu, values: [0, 0.03, 0.05], label: 3条件中2つ以上を達成, limit: 1 }
+    note: "【歳】4名以上を編成。Yの追加分だけでも指定可能"
+  - { id: shu_s3, name: シュウS3, targets: [全員], source: { operator: char_2025_shu, skill_num: "3", key: e_atk }, rules: { manual: true, recipient: スキル範囲内 }, note: "育種マスに敵がいる場合" }
+  - { id: silverash_alter, name: 凛御シルバーアッシュX, targets: [全員], source: { operator: char_1045_svash2, talent: 0, key: atk }, rules: { recipient: 風雪の眼の左側 }, note: "本人と「風雪の眼」の左側の味方。付与斬撃とは別の効果" }
+  - { id: archet, name: アルケットA, targets: [攻撃回復スキル], source: { operator: char_332_archet, talent: 0, key: atk }, rules: { manual: true }, note: "統合戦略で攻撃回復スキル発動中" }
+  # 同じ素質の通常 / S1 / S2 は同時に使わない。
+  - { id: swire, name: スワイヤー, targets: [近距離], exclusive_group: swire, source: { operator: char_308_swire, talent: 0, key: atk }, rules: { only_allies: true, manual: true, recipient: 周囲8マス } }
+  - { id: swire_s1, name: スワイヤーS1, targets: [近距離], exclusive_group: swire, source: { operator: char_308_swire, talent: 0, key: atk, scale_skill_num: "1", scale_key: talent_scale }, rules: { only_allies: true, active_skill: "1", recipient: 拡大範囲内 } }
+  - { id: swire_s2, name: スワイヤーS2, targets: [近距離], exclusive_group: swire, source: { operator: char_308_swire, talent: 0, key: atk, scale_skill_num: "2", scale_key: talent_scale }, rules: { only_allies: true, active_skill: "2", recipient: 周囲8マス } }
+  - { id: heidi_s1, name: ハイディS1, targets: [全員], source: { operator: char_4045_heidi, talent: 0, key: atk }, rules: { active_skill: "1", recipient: 攻撃範囲内 }, note: "S1装着時の素質。鼓舞は別途選択" }
+  - { id: mon3tr, name: Mon3tr, targets: [全員], source: { operator: char_4179_monstr, talent: 0, key: atk }, rules: { manual: true, recipient: 再構成核の周囲 } }
+  - { id: aphris, name: アフリッサ, targets: [全員], source: { operator: char_4229_aphris, talent: 1, key: magic_resist_penetrate_fixed }, rules: { effect: res_ignore_flat, recipient: 攻撃範囲内 } }
+  - { id: lemuen, name: レミュアン, targets: [ラテラーノ], source: { operator: char_4193_lemuen, talent: 0, key: damage_scale }, rules: { effect: damage_scale, manual: true, secondary_key: damage_scale_add }, note: "指名手配中の敵。モジュールXによる本人への追加分も反映" }
+  - { id: mlynar_s3, name: ムリナールS3, targets: [カジミエーシュ], source: { operator: char_4064_mlynar, skill_num: "3", key: atk_scale }, rules: { effect: extra_true, recipient: 効果範囲内の敵 }, note: "ムリナールS3の攻撃力を使用。編成にない場合は最大育成、待機0秒。追加確定ダメージには再適用しません" }
+  - { id: halo_arts, name: 溯光アステジーニX, targets: [全員], source: { operator: char_1047_halo2, talent: 1, key: "text:ba.magicarcane" }, rules: { effect: arts_amp, recipient: 本人または隣接4マス }, note: "術増幅。モジュールXのLv2以上" }
+  - { id: yukari_s2, name: 岳羽ゆかりS2, targets: [全員], source: { operator: char_4219_yukari, skill_num: "2", key: damage_up }, rules: { effect: arts_amp, manual: true, recipient: 付与後スキル発動から15秒以内 }, note: "術増幅を得た味方を各行で選択（最大4名）。同名効果は最大値のみ" }
+  # 同じ敵を攻撃する全員で共有する状態。発動の有無は手動で選択する。
+  - { id: astesia_weak, name: アステシアY（ブロック中）, targets: [全員], source: { operator: char_274_astesi, trait_module: uniequip_002_astesi, key: damage_scale }, rules: { effect: enemy_arts_weak, manual: true }, note: "アステシア自身がブロックしている敵" }
+  - { id: sideroca_weak, name: シデロカY（ブロック中）, targets: [全員], source: { operator: char_333_sidero, trait_module: uniequip_002_sidero, key: damage_scale }, rules: { effect: enemy_arts_weak, manual: true }, note: "シデロカ自身がブロックしている敵" }
+  - { id: surtr_weak, name: スルトY（ブロック中）, targets: [全員], source: { operator: char_350_surtr, trait_module: uniequip_003_surtr, key: damage_scale }, rules: { effect: enemy_arts_weak, manual: true }, note: "スルト自身がブロックしている敵" }
+  - { id: viviana_weak, name: ヴィヴィアナY（ブロック中）, targets: [全員], source: { operator: char_4098_vvana, trait_module: uniequip_003_vvana, key: damage_scale }, rules: { effect: enemy_arts_weak, manual: true }, note: "ヴィヴィアナ自身がブロックしている敵" }
+  - { id: gavial_alter_weak, name: 百錬ガヴィルY（ブロック中）, targets: [全員], source: { operator: char_1026_gvial2, talent: 1, key: damage_scale }, rules: { effect: enemy_physical_weak, manual: true }, note: "百錬ガヴィル自身がブロックしている敵" }
+  - { id: virtuosa_y, name: ヴィルトゥオーサY（範囲内）, targets: [全員], source: { operator: char_245_cello, trait_module: uniequip_003_cello, key: "text:ba.elementfragile" }, rules: { effect: enemy_elemental_weak, manual: true } }
+  - id: suzuran_weak
+    name: スズラン（足止め）
+    targets: [全員]
+    source: { operator: char_358_lisa, talent: 1, key: damage_scale, scale_skill_num: "3", scale_key: scale_delta_to_one }
+    rules: { effect: enemy_vulnerable, optional_scale: true, manual: true }
+    note: "範囲内で足止め中。S3中は脆弱の増加分にスキル倍率を適用"
+  - id: halo_weak
+    name: 溯光アステジーニ（範囲内）
+    targets: [全員]
+    source: { operator: char_1047_halo2, talent: 1, key: "halo2_t_1[weak].damage_scale" }
+    rules: { effect: enemy_vulnerable, manual: true, secondary_key: "halo2_t_1[weak].damage_scale_add" }
+    toggle: { label: 必要な滞在時間を満たした, mult: 1.0 }
+  - { id: pramanix, name: プラマニクス（HP40%未満）, targets: [全員], source: { operator: char_174_slbell, talent: 0, key: "damage_scale" }, rules: { effect: enemy_vulnerable, manual: true } }
+  - { id: shamare, name: シャマレ（HP40%未満）, targets: [全員], source: { operator: char_254_vodfox, talent: 0, key: "damage_scale" }, rules: { effect: enemy_vulnerable, manual: true } }
+  - { id: lappland, name: ラップランドX（無効化）, targets: [全員], source: { operator: char_140_whitew, talent: 0, key: "damage_scale" }, rules: { effect: enemy_vulnerable, manual: true } }
+  - { id: gnosis_cold, name: ノーシス（寒冷）, targets: [全員], exclusive_group: gnosis_weak, source: { operator: char_206_gnosis, talent: 0, key: "damage_scale_cold" }, rules: { effect: enemy_vulnerable, manual: true } }
+  - { id: gnosis_frozen, name: ノーシス（凍結）, targets: [全員], exclusive_group: gnosis_weak, source: { operator: char_206_gnosis, talent: 0, key: "damage_scale_freeze" }, rules: { effect: enemy_vulnerable, manual: true } }
+  - { id: thermex, name: THRM-EX（爆発後）, targets: [全員], source: { operator: char_376_therex, talent: 0, key: "damage_scale" }, rules: { effect: enemy_vulnerable, manual: true } }
+  - { id: toledo, name: デ・トレド（ブロック中）, targets: [全員], source: { operator: char_393_toledo, talent: 0, key: "damage_scale" }, rules: { effect: enemy_vulnerable, manual: true } }
+  - { id: justice, name: ジャスティスナイト（空中）, targets: [全員], source: { operator: char_4000_jnight, talent: 0, key: "damage_scale" }, rules: { effect: enemy_vulnerable, manual: true } }
+  - { id: lucilla, name: ルシーラ（通常敵）, targets: [全員], source: { operator: char_4079_haini, talent: 0, key: "damage_scale" }, rules: { effect: enemy_vulnerable, manual: true } }
+  - { id: iana, name: Iana（身替り）, targets: [全員], source: { operator: char_4124_iana, talent: 0, key: "damage_scale" }, rules: { effect: enemy_vulnerable, manual: true } }
+  - { id: nyamu_weak, name: 祐天寺にゃむ（脆弱発動）, targets: [全員], source: { operator: char_4185_amoris, talent: 0, key: "damage_scale" }, rules: { effect: enemy_vulnerable, manual: true } }
+  - { id: silverash_s3, name: 凛御シルバーアッシュS3, targets: [全員], source: { operator: char_1045_svash2, skill_num: "3", key: "damage_scale" }, rules: { effect: enemy_vulnerable, manual: true } }
+  - { id: ela_s3, name: Ela S3（マイン）, targets: [全員], source: { operator: char_4123_ela, skill_num: "3", key: "damage_scale" }, rules: { effect: enemy_vulnerable, manual: true } }
+  - { id: saileach_s3, name: サイラッハS3（軍旗の周囲）, targets: [全員], source: { operator: char_479_sleach, skill_num: "3", key: "damage_scale" }, rules: { effect: enemy_vulnerable, manual: true } }
+  - { id: reed_alter, name: 焔影リード（灼けつく炎）, targets: [全員], source: { operator: char_1020_reed2, talent: 0, key: "damage_scale" }, rules: { effect: enemy_arts_weak, manual: true } }
+  - { id: hibiscus_alter, name: 濯塵ハイビスカス（攻撃後）, targets: [全員], source: { operator: char_1024_hbisc2, talent: 0, key: "damage_scale" }, rules: { effect: enemy_arts_weak, manual: true } }
+  - { id: qanipalaat, name: カニパラート（空中）, targets: [全員], source: { operator: char_466_qanik, talent: 0, key: "damage_scale" }, rules: { effect: enemy_arts_weak, manual: true } }
+  - { id: ho_olheyak, name: ホルハイヤY（HP50%未満）, targets: [全員], source: { operator: char_4027_heyak, talent: 1, key: "text:ba.magicfragile" }, rules: { effect: enemy_arts_weak, manual: true } }
+  - { id: radian_s3, name: レイディアンS3（命中後）, targets: [全員], source: { operator: char_4195_radian, skill_num: "3", key: "damage_scale" }, rules: { effect: enemy_arts_weak, manual: true } }
+  - { id: eunectes, name: ユーネクテスA（生息演算）, targets: [全員], source: { operator: char_416_zumama, talent: 1, key: "text:ba.physicfragile" }, rules: { effect: enemy_physical_weak, manual: true } }
+  - { id: virtuosa_weak, name: ヴィルトゥオーサX（壊死爆発中）, targets: [全員], source: { operator: char_245_cello, talent: 1, key: "damage_scale" }, rules: { effect: enemy_elemental_weak, manual: true } }
+  - { id: phonor, name: PhonoR-0（配置直後）, targets: [全員], source: { operator: char_4136_phonor, talent: 0, key: "damage_scale" }, rules: { effect: enemy_arts_elemental_weak, manual: true } }
+  - { id: skyfire, name: スカイフレア（ブロック中）, targets: [全員], source: { operator: char_166_skfire, talent: 0, key: "damage_scale" }, rules: { effect: enemy_arts_taken, manual: true } }
+  - { id: sesa, name: シェーシャ（ブロック中）, targets: [全員], source: { operator: char_379_sesa, talent: 0, key: "damage_scale" }, rules: { effect: enemy_physical_taken, manual: true } }
+  - { id: w, name: W（スタン中）, targets: [全員], source: { operator: char_113_cqbw, talent: 1, key: "damage_scale" }, rules: { effect: enemy_physical_taken, manual: true } }
+
+  - id: alga
+    name: オリガ
+    targets: [全員]
+    source: { operator: char_4245_alga, talent: 0, key: "alga[atk_up].atk", scale_skill_num: "2", scale_key: talent_scale }
+    rules: { only_allies: true, manual: true, recipient: 周囲8マス, secondary_key: "alga[check_enemy].atk", optional_scale: true }
+    toggle: { label: 範囲内にエリート・ボスあり, mult: 1.0 }
+  - { id: nyamu, name: 祐天寺にゃむ, targets: ["Ave Mujica"], source: { operator: char_4185_amoris, talent: 1, key: atk } }
+  - { id: umiri, name: 八幡海鈴, targets: ["Ave Mujica"], source: { operator: char_4186_tmoris, talent: 1, key: damage_scale }, rules: { manual: true, effect: damage_scale }, note: "足止め・恐怖中の敵" }
+  - { id: saki, name: 豊川祥子, targets: ["Ave Mujica"], source: { operator: char_4182_oblvns, talent: 0, key: def_penetrate_ratio }, rules: { effect: penetration, stacks: 音符の数, limit_key: max_cnt, secondary_key: magic_resist_penetrate_ratio } }
+  - { id: uika, name: 三角初華, targets: ["Ave Mujica"], source: { operator: char_4184_dolris, talent: 1, key: atk_scale }, rules: { effect: extra_arts, recipient: 攻撃範囲内 }, note: "三角初華の攻撃力を使用。編成にいない場合は鼓舞の育成設定を参照" }
+
+# 鼓舞（攻撃力の加算を付与するスキルのみ）。同時に複数が有効な場合は最大値。
 #
 # 実データ検証結果(character_table.json talents + battle_equip_table.json):
 #   - スキル: skill_table.jsonのblackboardは"atk_scale"ではなく"atk"キーに倍率が入っている
@@ -284,3 +395,51 @@ inspire:
         requires_module: uniequip_002_skadi2
         pct_by_module_level: [0.08, 0.08, 0.08]
         default_on: true
+  - id: sora
+    operator: char_101_sora
+    name: ソラ
+    skills: [{ skill_num: "2", ratio_key: atk }]
+    self_parts:
+      - id: module_x_two_ops
+        label: 攻撃範囲内に他オペ2名以上(モジュールX)
+        short_label: X
+        description: "攻撃範囲内に自身以外のオペレーターが2名以上いる時、攻撃力+8%。"
+        requires_module: uniequip_002_sora
+        pct_by_module_level: [0.08, 0.08, 0.08]
+        default_on: false
+  - id: heidi
+    operator: char_4045_heidi
+    name: ハイディ
+    skills: [{ skill_num: "1", ratio_key: atk }]
+    self_parts:
+      - id: module_x_two_ops
+        label: 攻撃範囲内に他オペ2名以上(モジュールX)
+        short_label: X
+        description: "攻撃範囲内に自身以外のオペレーターが2名以上いる時、攻撃力+8%。"
+        requires_module: uniequip_002_heidi
+        pct_by_module_level: [0.08, 0.08, 0.08]
+        default_on: false
+  - id: cetsyr
+    operator: char_4134_cetsyr
+    name: シヴィライト・エテルナ
+    skills: [{ skill_num: "2", ratio_key: "attack@atk" }]
+    self_parts:
+      - id: module_x_two_ops
+        label: 攻撃範囲内に他オペ2名以上(モジュールX)
+        short_label: X
+        description: "攻撃範囲内に自身以外のオペレーターが2名以上いる時、攻撃力+8%。"
+        requires_module: uniequip_002_cetsyr
+        pct_by_module_level: [0.08, 0.08, 0.08]
+        default_on: false
+  - id: dolris
+    operator: char_4184_dolris
+    name: 三角初華
+    skills: [{ skill_num: "1", ratio_key: "attack@atk" }, { skill_num: "2", ratio_key: "attack@atk" }]
+    self_parts:
+      - id: module_x_two_ops
+        label: 攻撃範囲内に他オペ2名以上(モジュールX)
+        short_label: X
+        description: "攻撃範囲内に自身以外のオペレーターが2名以上いる時、攻撃力+8%。"
+        requires_module: uniequip_002_dolris
+        pct_by_module_level: [0.08, 0.08, 0.08]
+        default_on: false

@@ -37,24 +37,34 @@ export function escapeHtml(s) {
   return String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 }
 
-export function showToast(msg) {
+export function showToast(msg, undo, undoLabel = "取り消す") {
   const container = $("toast-container");
   if (!container) return;
   const el = document.createElement("div");
   el.className = "toast";
   el.textContent = msg;
+  if (undo) {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.textContent = undoLabel;
+    button.addEventListener("click", () => { el.remove(); undo(); });
+    el.classList.add("toast-action");
+    el.append(button);
+  }
   container.appendChild(el);
   setTimeout(() => el.classList.add("toast-show"), 10);
   setTimeout(() => {
     el.classList.remove("toast-show");
     setTimeout(() => el.remove(), 300);
-  }, 4000);
+  }, undo ? 8000 : 4000);
+  return el;
 }
 
 /* ---------------- フォーカス保持付き再描画 ---------------- */
 
 export function withPreservedFocus(fn) {
-  const active = document.activeElement;
+  // 装飾可能なselectでは、確定時もフォーカスは選択肢にある。再描画後は元の選択欄へ戻す。
+  const active = document.activeElement?.closest("select") ?? document.activeElement;
   // 同じdata-fieldの欄は複数ある(例: 各バフカードのskillLevel/toggleOn)ので、
   // role/idx/buff-id/source-idまで一致する要素にフォーカスを戻す。
   const keys = ["role", "field", "idx", "buffId", "sourceId"];

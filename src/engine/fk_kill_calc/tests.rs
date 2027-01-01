@@ -26,6 +26,22 @@ fn build_from_seeds() -> CatalogBuild {
 }
 
 #[test]
+fn deployment_cost_uses_promotion_potential_and_module_data() {
+    let built = build_from_seeds();
+    let ops = &built.catalog.operators;
+    let orchid = ops.iter().find(|o| o.id == "char_1048_orchd2").unwrap();
+    assert_eq!(orchid.cost_by_elite, [16.0, 18.0, 20.0]);
+    assert_eq!(orchid.cost_potential_by_rank[0], 0.0);
+    assert_eq!(orchid.cost_potential_by_rank[1], -1.0);
+    assert_eq!(orchid.cost_potential_by_rank[5], -2.0);
+    let dusk = ops.iter().find(|o| o.id == "char_2015_dusk").unwrap();
+    assert!(dusk.modules.iter().any(|m| m.cost_by_level == [-8.0; 3]));
+    for op in ops {
+        assert_eq!(op.cost_by_elite.len(), op.phases.len(), "{}", op.name);
+    }
+}
+
+#[test]
 fn catalog_builds_from_seeds() {
     let result = build_from_seeds();
     assert!(!result.catalog.operators.is_empty());
@@ -33,6 +49,554 @@ fn catalog_builds_from_seeds() {
         !result.catalog.buffers.is_empty(),
         "buffers.yaml起点のバフが入るはず"
     );
+}
+
+#[test]
+fn shared_buffs_match_their_sources_and_target_tags() {
+    use dto::BufferScope;
+    use passives::Stat;
+    let catalog = build_from_seeds().catalog;
+    let mut unique = std::collections::HashSet::new();
+    let op = |id: &str| {
+        catalog
+            .operators
+            .iter()
+            .find(|o| o.id == id)
+            .unwrap_or_else(|| panic!("バフの発生元が存在しない {id}"))
+    };
+    let check_tag = |tag: &String| {
+        assert!(
+            tags::tag_vocabulary().contains(&tag.as_str()),
+            "未知のタグ {tag}"
+        );
+        assert!(
+            tag == tags::ALL_TAG
+                || catalog.operators.iter().any(|o| {
+                    o.tags.contains(tag)
+                        || o.fk_entries
+                            .iter()
+                            .chain(&o.skill_entries)
+                            .any(|e| e.tags.contains(tag))
+                }),
+            "受け手がいないタグ {tag}"
+        );
+    };
+    for b in &catalog.buffers {
+        assert!(unique.insert(&b.id), "バフIDの重複 {}", b.id);
+        assert!(b.value.is_finite() && b.value >= 0., "{}", b.id);
+        if let BufferScope::Conditional { target_tags } = &b.scope {
+            assert!(!target_tags.is_empty(), "{}", b.id);
+            target_tags.iter().for_each(check_tag);
+        }
+        let Some(src) = &b.source else { continue };
+        let owner = op(&src.operator_id);
+        if src.talent.is_some() && matches!(b.scope, BufferScope::Conditional { .. }) {
+            assert!(
+                owner
+                    .passives
+                    .iter()
+                    .flat_map(|g| &g.choices)
+                    .flat_map(|c| &c.effects)
+                    .any(|e| e.stat == Stat::Global && e.key == Some(b.id.as_str())),
+                "{}の素質に全体バフ{}へのリンクがない",
+                owner.name,
+                b.id
+            );
+        }
+        let Some(r) = &b.rules else { continue };
+        r.recipient_tags.iter().for_each(check_tag);
+        assert_eq!(r.secondary_key.is_some(), r.secondary.is_some(), "{}", b.id);
+        assert_eq!(r.stacks.is_some(), r.stack_limit.is_some(), "{}", b.id);
+        assert_eq!(r.limit_key.is_some(), r.stack_limit.is_some(), "{}", b.id);
+        assert!(!r.optional_scale || src.scale.is_some(), "{}", b.id);
+        if let Some(extra) = &r.module_bonus {
+            assert!(
+                extra.limit > 0 && extra.values.iter().any(|v| *v > 0.),
+                "{}",
+                b.id
+            );
+            assert!(
+                src.talent
+                    .as_ref()
+                    .unwrap()
+                    .modules
+                    .iter()
+                    .any(|m| m.module_id == extra.module),
+                "{}の追加効果を選べるモジュールがない",
+                b.id
+            );
+        }
+        if let Some(t) = &r.stack_limit {
+            let values = t
+                .values_by_elite_and_potential
+                .iter()
+                .chain(
+                    t.modules
+                        .iter()
+                        .flat_map(|m| &m.values_by_level_and_potential),
+                )
+                .flatten();
+            assert!(
+                values.clone().any(|v| *v > 0.)
+                    && values
+                        .clone()
+                        .all(|v| v.fract() == 0. && (0.0..=100.0).contains(v)),
+                "{}の重複上限が不正",
+                b.id
+            );
+        }
+        if let Some(num) = &r.active_skill {
+            assert!(
+                owner
+                    .skill_entries
+                    .iter()
+                    .any(|e| num == "*" || &e.skill_num == num),
+                "発動元スキルがない {}",
+                b.id
+            );
+        }
+    }
+    for (id, tag) in [
+        ("char_002_amiya", "ロドス"),
+        ("char_1015_aglna2", "ロドス"),
+        ("char_4165_ctrail", "離陸可能"),
+        ("char_4182_oblvns", "Ave Mujica"),
+        ("char_4145_ulpia", "アビサルハンター"),
+        ("char_197_poca", "ウルサス学生自治団"),
+        ("char_208_melan", "★3"),
+    ] {
+        assert!(op(id).tags.iter().any(|v| v == tag), "{id}の{tag}が消失");
+    }
+    assert!(!op("char_456_ash")
+        .tags
+        .iter()
+        .any(|v| matches!(v.as_str(), "離陸可能" | "ロドス")));
+}
+
+#[test]
+fn shared_module_values_do_not_pick_unrelated_percentages() {
+    use conditional_source::module_text_value;
+    let desc = "50%未満の敵に20%の<$ba.magicfragile>対術脆弱</>を付与";
+    assert_eq!(module_text_value("text:ba.magicfragile", desc), Some(1.2));
+    assert_eq!(module_text_value("text:ba.magicarcane", desc), None);
+    assert_eq!(
+        module_text_value("text:ba.magicarcane", "获得12%<$ba.magicarcane>术法充盈</>"),
+        Some(0.12)
+    );
+}
+
+#[test]
+fn passives_cover_the_roster_and_follow_module_and_potential_data() {
+    use passives::Stat;
+    let data = build_from_seeds().catalog;
+    let combat: OperatorCombat = load_seed(operator_combat::SEED_PATH);
+    for op in &data.operators {
+        assert_eq!(op.passives[0].id, "trait", "{}", op.name);
+        for (idx, t) in combat.operators[&op.id].talents.iter().enumerate() {
+            let visible = t.candidates.iter().any(|v| {
+                !v.is_hide && !v.name.is_empty() && v.name != "-" && !v.description.is_empty()
+            });
+            if visible {
+                assert!(
+                    op.passives
+                        .iter()
+                        .any(|g| g.id == format!("talent{}", idx + 1)),
+                    "{}",
+                    op.name
+                );
+            }
+        }
+        for group in &op.passives {
+            let mut keys = std::collections::HashSet::new();
+            for c in &group.choices {
+                assert!(
+                    !c.name.is_empty() && !c.description.is_empty(),
+                    "{}",
+                    op.name
+                );
+                assert!(
+                    keys.insert((c.phase, c.level, c.potential, &c.module_id, c.module_lv)),
+                    "{} {} is ambiguous",
+                    op.name,
+                    group.id
+                );
+                if let Some(module) = &c.module_id {
+                    assert!(op.modules.iter().any(|m| m.id == *module));
+                    assert!(matches!(c.module_lv, Some(1..=3)));
+                }
+                for effect in &c.effects {
+                    assert!(
+                        effect.value.is_finite() && effect.value != 0.,
+                        "{}",
+                        op.name
+                    );
+                    assert!(effect.limit.is_none_or(|n| (1..=300).contains(&n)));
+                    if effect.stat == Stat::Global {
+                        assert!(
+                            data.buffers
+                                .iter()
+                                .any(|b| Some(b.id.as_str()) == effect.key),
+                            "{}",
+                            op.name
+                        );
+                    }
+                }
+            }
+        }
+        for entry in op.fk_entries.iter().chain(&op.skill_entries) {
+            if let Some(s) = &entry.skill {
+                if !s.passive_scale_by_level.is_empty() {
+                    assert_eq!(
+                        s.passive_scale_by_level.len(),
+                        entry.multiplier_by_level.len(),
+                        "{}",
+                        s.id
+                    );
+                }
+            }
+        }
+    }
+    let find = |id: &str| data.operators.iter().find(|o| o.id == id).unwrap();
+    let angel = find("char_1015_aglna2");
+    let t = angel.passives[1].choices.last().unwrap();
+    assert_eq!(
+        (t.phase, t.potential, t.effects[0].base, t.effects[0].value),
+        (2, 2, Some(0.30), 0.45)
+    );
+    let u = find("char_4145_ulpia");
+    let y3 = u.passives[2]
+        .choices
+        .iter()
+        .rev()
+        .find(|c| c.module_id.as_deref() == Some("uniequip_003_ulpia") && c.module_lv == Some(3))
+        .unwrap();
+    assert_eq!(
+        (y3.effects[0].stat, y3.effects[0].value, y3.effects[0].limit),
+        (Stat::AtkFlat, 38., Some(10))
+    );
+    let spec = find("char_1023_ghost2");
+    assert!(
+        spec.passives[1]
+            .choices
+            .iter()
+            .any(|c| c.module_id.as_deref() == Some("uniequip_002_ghost2")
+                && c.module_lv == Some(3)
+                && c.effects
+                    .iter()
+                    .any(|e| e.stat == Stat::ExtraArts && e.value == 0.8)),
+        "分割パッチの倍率を維持する"
+    );
+    let gavial = find("char_1026_gvial2");
+    let y3 = gavial.passives[2]
+        .choices
+        .iter()
+        .filter(|c| c.module_id.as_deref() == Some("uniequip_003_gvial2") && c.module_lv == Some(3))
+        .collect::<Vec<_>>();
+    assert_eq!(y3.len(), 2);
+    for c in y3 {
+        assert!(
+            c.effects
+                .iter()
+                .any(|e| e.stat == Stat::Global && e.key == Some("gavial_alter_weak")),
+            "潜在別の補正があっても共通の対物理脆弱を維持する"
+        );
+        assert!(c.effects.iter().all(|e| e.stat != Stat::PhysicalScale));
+    }
+    let weak = data
+        .buffers
+        .iter()
+        .find(|b| b.id == "gavial_alter_weak")
+        .unwrap()
+        .source
+        .as_ref()
+        .unwrap()
+        .talent
+        .as_ref()
+        .unwrap();
+    let by_level = &weak
+        .modules
+        .iter()
+        .find(|m| m.module_id == "uniequip_003_gvial2")
+        .unwrap()
+        .values_by_level_and_potential;
+    assert_eq!(by_level[0], [0.; 6]);
+    assert_eq!(by_level[1], [1.05; 6]);
+    assert_eq!(by_level[2], [1.10; 6]);
+    let pozy = &find("char_4055_bgsnow").passives[2].choices;
+    assert_eq!(pozy[0].effects[0].value, 0.18);
+    assert_eq!(pozy.last().unwrap().effects[1].value, 0.35);
+    let gg = &find("char_377_gdglow").passives[0].choices;
+    assert!(gg.iter().any(|c| {
+        c.effects
+            .iter()
+            .any(|e| e.stat == Stat::Drone && e.limit == Some(7) && e.cap == Some(1.2))
+    }));
+}
+
+#[test]
+fn passives_change_attack_type_and_skill_behavior() {
+    use dto::DamageType::{Arts, Physical};
+    let data = build_from_seeds().catalog;
+    let op = |id: &str| data.operators.iter().find(|o| o.id == id).unwrap();
+    for id in ["char_4064_mlynar", "char_376_therex", "char_4080_lin"] {
+        assert!(op(id).basic_damage_type.is_none(), "{id}");
+    }
+    for (id, basic, skill) in [
+        ("char_260_durnar", Physical, Arts),
+        ("char_411_tomimi", Arts, Physical),
+    ] {
+        let o = op(id);
+        assert_eq!(o.basic_damage_type, Some(basic));
+        assert!(
+            o.fk_entries
+                .iter()
+                .chain(&o.skill_entries)
+                .filter(|e| e.skill.is_some())
+                .all(|e| e.damage_type.value == skill),
+            "{id}"
+        );
+    }
+    let blessing = op("char_492_quercu");
+    assert!(blessing.skill_entries.iter().all(|e| e.hits.value == 0));
+    let yato = op("char_1029_yato2");
+    let s2 = yato
+        .fk_entries
+        .iter()
+        .chain(&yato.skill_entries)
+        .find(|e| e.skill_num == "2")
+        .unwrap()
+        .skill
+        .as_ref()
+        .unwrap();
+    assert_eq!(s2.passive_scale_by_level.first(), Some(&1.575));
+    assert_eq!(s2.passive_scale_by_level.last(), Some(&3.75));
+}
+
+#[test]
+fn all_combat_operators_and_granted_slash_are_independent_of_fk_sheet() {
+    let combat: OperatorCombat = load_seed(operator_combat::SEED_PATH);
+    let ops = load_seed(operator_data::SEED_PATH);
+    let skills = load_seed(skill_data::SEED_PATH);
+    let fk = FkSheetData {
+        by_operator: Default::default(),
+    };
+    let catalog = build_catalog(&fk, &ops, &combat, &skills, Overrides::global()).catalog;
+    let ids: std::collections::HashSet<_> = catalog.operators.iter().map(|op| &op.id).collect();
+    assert_eq!(ids.len(), catalog.operators.len());
+    assert_eq!(ids.len(), combat.operators.len());
+    assert!(combat.operators.keys().all(|id| ids.contains(id)));
+    for op in &catalog.operators {
+        assert!(op.fk_entries.is_empty());
+        for (idx, skill) in ops.operators[&op.id].skills.iter().enumerate() {
+            assert!(
+                op.skill_entries
+                    .iter()
+                    .any(|e| e.skill_num == (idx + 1).to_string()
+                        && e.skill.as_ref().is_some_and(|i| i.id == skill.skill_id)),
+                "{}",
+                op.name
+            );
+        }
+        assert!(!op.phases.is_empty(), "{}", op.name);
+        let expected = match combat.operators[&op.id].detail.damage_type.as_str() {
+            _ if combat.operators[&op.id].detail.sub_profession_id == "librator"
+                || op.id == "char_376_therex" =>
+            {
+                None
+            }
+            "PHYSICAL" => Some(dto::DamageType::Physical),
+            "MAGICAL" => Some(dto::DamageType::Arts),
+            "HEAL" | "NONE" => None,
+            other => panic!("{}: 未対応の通常攻撃属性 {other}", op.name),
+        };
+        assert_eq!(op.basic_damage_type, expected, "{}", op.name);
+    }
+    let levels = catalog.silverash_slash.unwrap();
+    assert_eq!(levels.len(), 10);
+    for (level, expected) in levels
+        .iter()
+        .zip([2.0, 2.2, 2.4, 2.6, 2.8, 3.0, 3.2, 3.4, 3.6, 3.8])
+    {
+        assert_eq!(level.multiplier, expected);
+        assert_eq!(level.max_stacks, 2);
+    }
+}
+
+#[test]
+fn all_operator_skills_have_distinct_keys_and_consistent_levels() {
+    let ops: OperatorData = load_seed(operator_data::SEED_PATH);
+    let skills: SkillData = load_seed(skill_data::SEED_PATH);
+    let catalog = build_from_seeds().catalog;
+    for op in &catalog.operators {
+        let mut keys = std::collections::HashSet::new();
+        let mut numbers = std::collections::HashSet::new();
+        let expected = &ops.operators[&op.id].skills;
+        for entry in op.fk_entries.iter().chain(&op.skill_entries) {
+            let id = entry.skill.as_ref().map_or(&entry.skill_num, |s| &s.id);
+            assert!(keys.insert((id, &entry.variant_label)), "{}: {id}", op.name);
+            let Ok(number) = entry.skill_num.parse::<usize>() else {
+                assert!(entry.skill.is_none());
+                continue;
+            };
+            let info = entry.skill.as_ref().unwrap();
+            assert_eq!(info.id, expected[number - 1].skill_id);
+            assert!(!entry.skill_label.is_empty(), "{id}");
+            assert!(!info.description.is_empty(), "{id}");
+            numbers.insert(number);
+            let n = skills.get_blackboard_by_level(id).unwrap().len();
+            assert_eq!(entry.multiplier_by_level.len(), n, "{id}");
+            assert_eq!(entry.self_atk_pct_by_level.len(), n, "{id}");
+            assert!(
+                entry
+                    .multiplier_by_level
+                    .iter()
+                    .all(|&v| v > 0.0 && v.is_finite()),
+                "{id}"
+            );
+            assert!(
+                info.hits_by_level.len() <= 1 || info.hits_by_level.len() == n,
+                "{id}"
+            );
+            assert!(
+                info.ignore_def_by_level.is_empty() || info.ignore_def_by_level.len() == n,
+                "{id}"
+            );
+            assert_eq!(
+                entry.hits.value == 0,
+                matches!(
+                    info.scope,
+                    dto::AttackScope::Manual | dto::AttackScope::NoDamage
+                ),
+                "{id}"
+            );
+            for part in &entry.parts {
+                assert_eq!(part.multiplier_by_level.len(), n, "{id}");
+            }
+        }
+        assert_eq!(numbers.len(), expected.len(), "{}", op.id);
+    }
+}
+
+#[test]
+fn hit_groups_match_the_seed_at_every_skill_level() {
+    let catalog = build_from_seeds().catalog;
+    let skills: SkillData = load_seed(skill_data::SEED_PATH);
+    for id in hit_groups::ids() {
+        let mut matches = catalog
+            .operators
+            .iter()
+            .flat_map(|o| &o.skill_entries)
+            .filter(|e| {
+                e.skill.as_ref().is_some_and(|s| s.id == id)
+                    && e.parts.first().is_some_and(|p| p.hit_group.is_some())
+            });
+        let entry = matches
+            .next()
+            .unwrap_or_else(|| panic!("段別攻撃のID・倍率・回数を確認: {id}"));
+        assert!(matches.next().is_none(), "{id}");
+        assert!(entry.fk_num.is_empty() && entry.parts.len() >= 2);
+        let item = skills.get(id).unwrap();
+        let mut labels = std::collections::HashSet::new();
+        for p in &entry.parts {
+            assert!(labels.insert(&p.label), "{id}");
+            let group = p.hit_group.as_ref().unwrap();
+            assert_eq!(group.max_by_level.len(), item.levels.len(), "{id}");
+            if id == "skchr_orchd2_1" {
+                let second = p.label == "剛連射";
+                assert_eq!(group.unlock, if second { 4 } else { 1 });
+                for (i, level) in item.levels.iter().enumerate() {
+                    let template = &item.templates[level.template];
+                    assert_eq!(
+                        i + 1 >= group.unlock as usize,
+                        template.contains(if second { "atk_scale_2" } else { "atk_scale_1" })
+                    );
+                    assert_eq!(group.max_by_level[i], if second { 5 } else { 4 });
+                    assert_eq!(
+                        p.multiplier_by_level[i],
+                        item.blackboard_by_level[i]
+                            [if second { "atk_scale_2" } else { "atk_scale_1" }]
+                    );
+                }
+            }
+        }
+        assert!(
+            entry
+                .parts
+                .iter()
+                .filter(|p| p.hit_group.as_ref().is_some_and(|g| g.exclusive && !g.off))
+                .count()
+                <= 1
+        );
+    }
+}
+
+#[test]
+fn skill_defaults_follow_level_attack_phase_and_damage_source() {
+    use dto::DamageType::{Arts, Physical};
+    let catalog = build_from_seeds().catalog;
+    let op = |id: &str| catalog.operators.iter().find(|op| op.id == id).unwrap();
+    let skill = |id: &str, num: &str, variant: usize| {
+        let operator = op(id);
+        operator
+            .fk_entries
+            .iter()
+            .chain(&operator.skill_entries)
+            .filter(|e| e.skill_num == num)
+            .nth(variant)
+            .unwrap()
+    };
+    let amiya = skill("char_002_amiya", "2", 0);
+    assert_eq!(
+        amiya.skill.as_ref().unwrap().hits_by_level,
+        [6, 6, 6, 7, 7, 7, 7, 8, 8, 8]
+    );
+    assert_eq!(amiya.multiplier_by_level[0], 0.33);
+    assert_eq!(amiya.multiplier.value, 0.6);
+    let silver = skill("char_172_svrash", "3", 0);
+    assert_eq!(silver.self_atk_pct.value, 2.0);
+    assert_eq!(silver.hits.value, 1, "攻撃対象が6体でも1体には1回");
+    let pine = skill("char_440_pinecn", "1", 0);
+    assert_eq!(
+        pine.skill.as_ref().unwrap().ignore_def_by_level,
+        [150., 160., 170., 180., 190., 200., 210., 220., 230., 250.]
+    );
+    assert_eq!(skill("char_440_pinecn", "2", 3).self_atk_pct.value, 1.2);
+    assert_eq!(
+        skill("char_293_thorns", "3", 1).self_atk_pct_by_level[0],
+        0.52
+    );
+    assert_eq!(skill("char_293_thorns", "3", 1).self_atk_pct.value, 1.2);
+    let chen = skill("char_010_chen", "2", 0);
+    assert_eq!(chen.parts.len(), 2);
+    assert_eq!(chen.parts[0].damage_type.value, Physical);
+    assert_eq!(chen.parts[1].damage_type.value, Arts);
+    assert_eq!(chen.parts[1].multiplier_by_level[0], 3.3);
+    let texas = op("char_1028_texas2");
+    assert_eq!(texas.fk_entries[0].skill_num, "2");
+    assert_eq!(texas.fk_entries[1].skill_num, "3");
+    assert_eq!(texas.fk_entries[1].hits.value, 2);
+    assert_eq!(texas.fk_entries[1].multiplier.value, 1.65);
+    let rain = skill("char_1028_texas2", "3", 1);
+    assert_eq!(rain.hits.value, 1);
+    assert_eq!(rain.multiplier.value, 1.3);
+    assert!(rain.fk_num.is_empty() && rain.detail.is_empty());
+    assert_eq!(
+        skill("char_1035_wisdel", "3", 0).hits.value,
+        1,
+        "弾薬数は連撃数ではない"
+    );
+    assert_eq!(
+        skill("char_4123_ela", "3", 0).multiplier.value,
+        1.0,
+        "脆弱は攻撃倍率ではない"
+    );
+    assert_eq!(skill("char_4146_nymph", "1", 0).multiplier.value, 1.0);
+    assert_eq!(skill("char_003_kalts", "3", 0).hits.value, 0);
+    assert_eq!(skill("char_102_texas", "1", 0).hits.value, 0);
+    let phantom = skill("char_250_phatom", "2", 0);
+    assert_eq!(phantom.self_atk_pct_by_level[0], 0.7);
+    assert_eq!(phantom.self_atk_pct.value, 2.0);
+    assert_eq!(skill("char_4121_zuole", "3", 1).multiplier.value, 4.9);
 }
 
 #[test]
@@ -409,12 +973,14 @@ fn weedy_s3_special_add_values_match_module_x_levels() {
 #[test]
 fn fullwidth_paren_operator_name_resolves() {
     let result = build_from_seeds();
-    let found = result
-        .catalog
-        .operators
-        .iter()
-        .any(|op| op.name.contains("アーミヤ"));
-    assert!(found, "fk_dataの「アーミヤ（前衛）」(全角括弧)がoperator_combatの半角括弧表記へ解決できること。skipped={:?}", result.skipped);
+    let found = result.catalog.operators.iter().any(|op| {
+        normalize_operator_name(&op.name) == "アーミヤ(前衛)" && !op.fk_entries.is_empty()
+    });
+    assert!(
+        found,
+        "fk_dataの「アーミヤ（前衛）」(全角括弧)がoperator_combatの半角括弧表記へ解決できること。skipped={:?}",
+        result.skipped
+    );
     assert!(
         !result.skipped.iter().any(|n| n.contains("アーミヤ")),
         "アーミヤ(前衛)はもうskippedに残らないはず: {:?}",
@@ -1210,7 +1776,12 @@ fn every_override_level_field_points_to_an_existing_blackboard_key() {
 #[test]
 fn coverage_report() {
     let result = build_from_seeds();
-    let resolved = result.catalog.operators.len();
+    let resolved = result
+        .catalog
+        .operators
+        .iter()
+        .filter(|op| !op.fk_entries.is_empty())
+        .count();
     let skipped = result.skipped.len();
     println!(
         "fk_kill_calc coverage: resolved={resolved} skipped={skipped} skipped_names={:?}",

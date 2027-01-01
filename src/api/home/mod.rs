@@ -105,11 +105,11 @@ static SCENES: [Scene; 12] = [
     Scene {
         id: "fencer",
         name: "剣士座",
-        short: "FK計算機",
-        tool: "フレームキル計算機",
+        short: "ダメージ計算",
+        tool: "星詠みの作戦室",
         omen: "その一突きは、<wbr>すでに星に記されている",
-        about: "スキルダメージが敵を撃破できるか計算",
-        link: link("計算機を開く", "/FrameKillCalculator"),
+        about: "編成とバフを選んでダメージと撃破の成否を計算",
+        link: link("作戦室を開く", "/FrameKillCalculator"),
         sub: None,
     },
     Scene {

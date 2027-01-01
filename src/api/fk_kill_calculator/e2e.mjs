@@ -8,11 +8,24 @@
 // bot も ExternalSourceRegistry も起こさない dev サーバーに対して Playwright で検証する。
 // 後始末（サーバー停止）は正常・異常・例外いずれの経路でも必ず行う。
 
+import { openBaseForm } from "./e2e_base.mjs";
+import { runWorkspaceScenario } from "./e2e_workspace.mjs";
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { resolvePlaywright } from '../e2e_playwright.mjs';
 import { getFreePort, killProcessTree, waitForHealth } from '../e2e_server.mjs';
+import { verifySharedBuffs } from './e2e_buffs.mjs';
+import { verifyHitGroups, runHitGroupScenario } from './e2e_hit_groups.mjs';
+import { runBuffCardScenario, runInspireNavigationScenario, runPreviewScenario } from './e2e_preview.mjs';
+import { runReceivingScenario } from './e2e_receiving.mjs';
+import { runRosterScenario, runRosterTouchScenario } from './e2e_roster.mjs';
+import { verifyPassiveGrowth, runPassiveGrowthScenario } from './e2e_passive_growth.mjs';
+import { verifyEnemyStatus, runEnemyScenario } from './e2e_enemy_status.mjs';
+import { runEnemyBookScenario } from './e2e_enemy_book.mjs';
+import { runObservatoryScenario } from './e2e_observatory.mjs';
+import { runComparisonScenario, runGlobalImpactScenario, runPersonalScenario } from './e2e_comparison.mjs';
+import { attackEntries, BASIC_ATTACK, computeTotal, dropStaleRows, makeDefaultExtraParts, makeDefaultRow, resolveEntryValues } from './static/engine.js';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 // このファイルは src/api/fk_kill_calculator/e2e.mjs なので、リポジトリルートは3階層上。
@@ -38,8 +51,7 @@ async function selectEntryByLabel(page, substring) {
   const labels = await select.locator('option').allTextContents();
   const idx = labels.findIndex((l) => l.includes(substring));
   if (idx < 0) throw new Error(`entry containing "${substring}" not found in [${labels.join(', ')}]`);
-  await select.selectOption(String(idx));
-  return idx;
+  await select.selectOption({ index: idx });
 }
 
 async function addOperator(page, name, entrySubstring) {
@@ -93,9 +105,9 @@ async function runMainScenario(browser, baseUrl) {
 
   try {
     await page.setViewportSize({ width: 420, height: 900 });
-    await page.goto(baseUrl + '/FrameKillCalculator', { waitUntil: 'networkidle' });
+    await openBaseForm(page, baseUrl + '/FrameKillCalculator', { waitUntil: 'networkidle' });
 
-    ok('page has title', (await page.title()).includes('フレームキル計算機'));
+    ok('page has title', (await page.title()).includes('星詠みの作戦室'));
 
     // --- カタログ読み込み ---
     await page.waitForSelector('#add-row-btn', { timeout: 5000 });
@@ -350,7 +362,7 @@ async function runMainScenario(browser, baseUrl) {
     try {
       const other = await otherContext.newPage();
       await other.setViewportSize({ width: 420, height: 900 });
-      await other.goto(sharedUrl, { waitUntil: 'networkidle' });
+      await openBaseForm(other, sharedUrl, { waitUntil: 'networkidle' });
       await other.waitForTimeout(300);
       ok('shared URL restores the same rows in a fresh browser', (await other.locator('.op-tile').count()) === rowsBefore);
       ok('shared URL restores the same verdict', (await other.locator('#verdict-text').innerText()) === verdictBefore);
@@ -421,7 +433,7 @@ async function runStaleRowScenario(browser, baseUrl) {
   const bootstrapPage = await bootstrapContext.newPage();
   let hashValue;
   try {
-    await bootstrapPage.goto(baseUrl + '/FrameKillCalculator', { waitUntil: 'networkidle' });
+    await openBaseForm(bootstrapPage, baseUrl + '/FrameKillCalculator', { waitUntil: 'networkidle' });
     hashValue = await bootstrapPage.evaluate(() => {
       const state = {
         v: 1,
@@ -442,7 +454,7 @@ async function runStaleRowScenario(browser, baseUrl) {
   const context = await browser.newContext();
   const page = await context.newPage();
   try {
-    await page.goto(baseUrl + '/FrameKillCalculator#' + hashValue, { waitUntil: 'networkidle' });
+    await openBaseForm(page, baseUrl + '/FrameKillCalculator#' + hashValue, { waitUntil: 'networkidle' });
     await page.waitForTimeout(300);
     ok('stale row is dropped on load', (await page.locator('.op-tile').count()) === 0);
     const toastTexts = await page.locator('.toast').allTextContents();
@@ -462,7 +474,7 @@ async function runHostileShareLinkScenario(browser, baseUrl) {
   const bootstrapPage = await bootstrapContext.newPage();
   let hashValue;
   try {
-    await bootstrapPage.goto(baseUrl + '/FrameKillCalculator', { waitUntil: 'networkidle' });
+    await openBaseForm(bootstrapPage, baseUrl + '/FrameKillCalculator', { waitUntil: 'networkidle' });
     hashValue = await bootstrapPage.evaluate(() => {
       const state = {
         v: 1,
@@ -482,7 +494,7 @@ async function runHostileShareLinkScenario(browser, baseUrl) {
   const context = await browser.newContext();
   const page = await context.newPage();
   try {
-    await page.goto(baseUrl + '/FrameKillCalculator#' + hashValue, { waitUntil: 'networkidle' });
+    await openBaseForm(page, baseUrl + '/FrameKillCalculator#' + hashValue, { waitUntil: 'networkidle' });
     await page.waitForTimeout(800); // 保存のデバウンス(300ms)より長く待つ
     ok('hostile share link: page renders the row', (await page.locator('.op-tile').count()) === 1);
     ok('hostile share link: verdict is shown', (await page.locator('#verdict-text').innerText()).length > 0);
@@ -519,7 +531,7 @@ async function runBuffScenario(browser, baseUrl) {
   const page = await context.newPage();
   try {
     await page.setViewportSize({ width: 420, height: 900 });
-    await page.goto(baseUrl + '/FrameKillCalculator', { waitUntil: 'networkidle' });
+    await openBaseForm(page, baseUrl + '/FrameKillCalculator', { waitUntil: 'networkidle' });
     await page.waitForSelector('#add-row-btn', { timeout: 5000 });
 
     // --- ブレイズを追加(entrySubstring指定なし。S3が唯一のFKエントリ)。
@@ -756,7 +768,7 @@ async function runBuffScenario(browser, baseUrl) {
     try {
       const other = await otherContext.newPage();
       await other.setViewportSize({ width: 420, height: 900 });
-      await other.goto(sharedUrl, { waitUntil: 'networkidle' });
+      await openBaseForm(other, sharedUrl, { waitUntil: 'networkidle' });
       await other.waitForTimeout(300);
       ok('shared URL restores the global buff ON state', (await buffTileText(other)).includes('1件'), await buffTileText(other));
       ok('shared URL restores the row buffs', /バフ\d+/.test(await tileTitle(other, 0)), await tileTitle(other, 0));
@@ -789,7 +801,7 @@ async function runInspireScenario(browser, baseUrl) {
   const page = await context.newPage();
   try {
     await page.setViewportSize({ width: 420, height: 900 });
-    await page.goto(baseUrl + '/FrameKillCalculator', { waitUntil: 'networkidle' });
+    await openBaseForm(page, baseUrl + '/FrameKillCalculator', { waitUntil: 'networkidle' });
     await page.waitForSelector('#add-row-btn', { timeout: 5000 });
 
     // --- Ashを追加してS3/400%、敵HPを設定(鼓舞ONで撃破に変わる値にする) ---
@@ -974,7 +986,7 @@ async function runInspireScenario(browser, baseUrl) {
     try {
       const other = await otherContext.newPage();
       await other.setViewportSize({ width: 420, height: 900 });
-      await other.goto(sharedUrl, { waitUntil: 'networkidle' });
+      await openBaseForm(other, sharedUrl, { waitUntil: 'networkidle' });
       await other.waitForTimeout(300);
       const otherSummary = await buffTileText(other);
       await openBuffs(other);
@@ -1007,7 +1019,7 @@ async function runConditionalSourceScenario(browser, baseUrl) {
   const page = await context.newPage();
   try {
     await page.setViewportSize({ width: 420, height: 900 });
-    await page.goto(baseUrl + '/FrameKillCalculator', { waitUntil: 'networkidle' });
+    await openBaseForm(page, baseUrl + '/FrameKillCalculator', { waitUntil: 'networkidle' });
     await page.waitForSelector('#add-row-btn', { timeout: 5000 });
     await openBuffs(page);
     await page.waitForTimeout(50);
@@ -1094,7 +1106,7 @@ async function runIndividualBuffLevelsScenario(browser, baseUrl) {
   const page = await context.newPage();
   try {
     await page.setViewportSize({ width: 420, height: 900 });
-    await page.goto(baseUrl + '/FrameKillCalculator', { waitUntil: 'networkidle' });
+    await openBaseForm(page, baseUrl + '/FrameKillCalculator', { waitUntil: 'networkidle' });
     await page.waitForSelector('#add-row-btn', { timeout: 5000 });
 
     // --- 何も選んでいない間は育成カードが無い ---
@@ -1140,15 +1152,18 @@ async function runIndividualBuffLevelsScenario(browser, baseUrl) {
       (await page.locator('#global-buffs-section').count()) === 0 && (await page.locator('.row-expanded').count()) === 1);
 
     // --- スワイヤーS1(scale固定値なのでスキルLv軸は非表示)/S2(scaleが変化するので表示) ---
-    await page.locator('.row-expanded .chip[data-buff-id="swire_s1"]').click();
-    await page.locator('.row-expanded .chip[data-buff-id="swire_s2"]').click();
-    await page.waitForTimeout(100);
-    const swireS1Card = section.locator('.cond-source-card[data-buff-id="swire_s1"]');
-    const swireS2Card = section.locator('.cond-source-card[data-buff-id="swire_s2"]');
+    ok('swire has moved out of individual buffs', !await page.locator('.row-expanded .chip[data-buff-id="swire_s1"]').count());
+    await openBuffs(page);
+    const buffs = page.locator('#global-buffs-section');
+    await buffs.locator('.chip[data-buff-id="swire_s1"]').click();
+    const swireS1Card = buffs.locator('.cond-source-card[data-buff-id="swire_s1"]');
+    const swireS2Card = buffs.locator('.cond-source-card[data-buff-id="swire_s2"]');
     ok('swire_s1 card has elite/potential selects (talent varies) but no skill level select (scale is constant 2.0)',
       (await swireS1Card.locator('select[data-field="elite"]').count()) === 1 &&
         (await swireS1Card.locator('select[data-field="potential"]').count()) === 1 &&
         (await swireS1Card.locator('select[data-field="skillLevel"]').count()) === 0);
+    await buffs.locator('.chip[data-buff-id="swire_s2"]').click();
+    ok('swire S2 replaces S1', !await swireS1Card.count());
     ok('swire_s2 card DOES have a skill level select (scale varies 2.1〜3.0)',
       (await swireS2Card.locator('select[data-field="skillLevel"]').count()) === 1);
     const swireS2ValueBefore = (await swireS2Card.locator('.cond-source-value').innerText()).trim();
@@ -1156,7 +1171,8 @@ async function runIndividualBuffLevelsScenario(browser, baseUrl) {
     await swireS2Card.locator('select[data-field="skillLevel"]').selectOption('1');
     await page.waitForTimeout(100);
     const swireS2ValueLv1 = (await swireS2Card.locator('.cond-source-value').innerText()).trim();
-    ok('switching swire_s2 to skill level 1 changes the resolved value to +25% (25.2 rounded)', swireS2ValueLv1 === '+25%', swireS2ValueLv1);
+    ok('switching swire_s2 to skill level 1 changes the resolved value to +25.2%', swireS2ValueLv1 === '+25.2%', swireS2ValueLv1);
+    await openRow(page, 0);
 
     // --- ナスティS3: 段階セレクト(1段階/2段階/3段階) ---
     await page.locator('.row-expanded .chip[data-buff-id="nasty_s3"]').click();
@@ -1179,10 +1195,11 @@ async function runIndividualBuffLevelsScenario(browser, baseUrl) {
     await page.waitForTimeout(300);
     const stainlessValueReloaded = (await page.locator('.row-expanded .buff-levels .cond-source-card[data-buff-id="stainless_s1"] .cond-source-value').innerText()).trim();
     ok('stainless_s1 toggle survives reload (+96%)', stainlessValueReloaded === '+96%', stainlessValueReloaded);
-    const swireS2ValueReloaded = (await page.locator('.row-expanded .buff-levels .cond-source-card[data-buff-id="swire_s2"] .cond-source-value').innerText()).trim();
-    ok('swire_s2 skill level selection survives reload (+25%)', swireS2ValueReloaded === '+25%', swireS2ValueReloaded);
     const nastyValueReloaded = (await page.locator('.row-expanded .buff-levels .cond-source-card[data-buff-id="nasty_s3"] .cond-source-value').innerText()).trim();
     ok('nasty_s3 stage selection survives reload (+20%)', nastyValueReloaded === '+20%', nastyValueReloaded);
+    await openBuffs(page);
+    const swireS2ValueReloaded = (await swireS2Card.locator('.cond-source-value').innerText()).trim();
+    ok('swire_s2 skill level selection survives reload (+25.2%)', swireS2ValueReloaded === '+25.2%', swireS2ValueReloaded);
   } catch (e) {
     fail++;
     console.log(`FAIL  individual-buff-levels scenario unexpected exception -> ${e && e.stack ? e.stack : e}`);
@@ -1203,7 +1220,7 @@ async function runOldShapeLocalStorageScenario(browser, baseUrl) {
   const context = await browser.newContext();
   const page = await context.newPage();
   try {
-    await page.goto(baseUrl + '/FrameKillCalculator', { waitUntil: 'networkidle' });
+    await openBaseForm(page, baseUrl + '/FrameKillCalculator', { waitUntil: 'networkidle' });
     await page.evaluate(() => {
       // buffIds/specialOn/globalBuffIds を持たない古い形のstate。
       const oldState = {
@@ -1242,7 +1259,7 @@ async function runPotentialScenario(browser, baseUrl) {
   const page = await context.newPage();
   try {
     await page.setViewportSize({ width: 420, height: 900 });
-    await page.goto(baseUrl + '/FrameKillCalculator', { waitUntil: 'networkidle' });
+    await openBaseForm(page, baseUrl + '/FrameKillCalculator', { waitUntil: 'networkidle' });
     await page.waitForSelector('#add-row-btn', { timeout: 5000 });
 
     // --- ATK潜在を持つオペレーター(Ash。潜在4で+27の1段階のみ)は潜在セレクトが出て、
@@ -1301,7 +1318,7 @@ async function runFwSpecialScenario(browser, baseUrl) {
   const page = await context.newPage();
   try {
     await page.setViewportSize({ width: 420, height: 900 });
-    await page.goto(baseUrl + '/FrameKillCalculator', { waitUntil: 'networkidle' });
+    await openBaseForm(page, baseUrl + '/FrameKillCalculator', { waitUntil: 'networkidle' });
     await page.waitForSelector('#add-row-btn', { timeout: 5000 });
 
     await addOperator(page, 'ファイヤーウォッチ', null);
@@ -1378,7 +1395,7 @@ async function runEliteLevelTrustScenario(browser, baseUrl) {
   const context = await browser.newContext({ permissions: ['clipboard-read', 'clipboard-write'] });
   const page = await context.newPage();
   try {
-    await page.goto(baseUrl + '/FrameKillCalculator', { waitUntil: 'networkidle' });
+    await openBaseForm(page, baseUrl + '/FrameKillCalculator', { waitUntil: 'networkidle' });
     await page.waitForSelector('#add-row-btn', { timeout: 5000 });
 
     await addOperator(page, 'Ash', '400%');
@@ -1513,7 +1530,7 @@ async function runSkillLevelScenario(browser, baseUrl) {
   const context = await browser.newContext({ permissions: ['clipboard-read', 'clipboard-write'] });
   const page = await context.newPage();
   try {
-    await page.goto(baseUrl + '/FrameKillCalculator', { waitUntil: 'networkidle' });
+    await openBaseForm(page, baseUrl + '/FrameKillCalculator', { waitUntil: 'networkidle' });
     await page.waitForSelector('#add-row-btn', { timeout: 5000 });
 
     await addOperator(page, 'Ash', '400%');
@@ -1639,7 +1656,7 @@ async function runStoneBoardScenario(browser, baseUrl) {
   const page = await context.newPage();
   try {
     await page.setViewportSize({ width: 420, height: 900 });
-    await page.goto(baseUrl + '/FrameKillCalculator', { waitUntil: 'networkidle' });
+    await openBaseForm(page, baseUrl + '/FrameKillCalculator', { waitUntil: 'networkidle' });
     await page.waitForSelector('#add-row-btn', { timeout: 5000 });
     await page.locator('#enemy-res').fill('50');
     await addOperator(page, 'ウァン', 'S3');
@@ -1710,7 +1727,7 @@ async function runLinkedBuffScenario(browser, baseUrl) {
   const page = await context.newPage();
   try {
     await page.setViewportSize({ width: 420, height: 900 });
-    await page.goto(baseUrl + '/FrameKillCalculator', { waitUntil: 'networkidle' });
+    await openBaseForm(page, baseUrl + '/FrameKillCalculator', { waitUntil: 'networkidle' });
     await page.waitForSelector('#add-row-btn', { timeout: 5000 });
 
     const selectRowModuleByType = async (typeSuffix) => {
@@ -1828,7 +1845,7 @@ async function runDatalistPickScenario(browser, baseUrl) {
   const page = await context.newPage();
   try {
     await page.setViewportSize({ width: 420, height: 900 });
-    await page.goto(baseUrl + '/FrameKillCalculator', { waitUntil: 'networkidle' });
+    await openBaseForm(page, baseUrl + '/FrameKillCalculator', { waitUntil: 'networkidle' });
     await page.waitForSelector('#add-row-btn', { timeout: 5000 });
     await page.click('#add-row-btn');
     await page.waitForTimeout(50);
@@ -1867,7 +1884,7 @@ async function runMixedSkillPartsScenario(browser, baseUrl) {
   const page = await context.newPage();
   try {
     await page.setViewportSize({ width: 420, height: 900 });
-    await page.goto(baseUrl + '/FrameKillCalculator', { waitUntil: 'networkidle' });
+    await openBaseForm(page, baseUrl + '/FrameKillCalculator', { waitUntil: 'networkidle' });
     await page.waitForSelector('#add-row-btn', { timeout: 5000 });
 
     // --- FK対象の選択肢は「物理」「術」の2つではなく「物理+術」1つにまとまっている ---
@@ -1951,7 +1968,7 @@ async function runStagePickerScenario(browser, baseUrl) {
 
   try {
     await page.setViewportSize({ width: 420, height: 900 });
-    await page.goto(baseUrl + '/FrameKillCalculator', { waitUntil: 'networkidle' });
+    await openBaseForm(page, baseUrl + '/FrameKillCalculator', { waitUntil: 'networkidle' });
     ok('stage: list is not fetched before the field is touched', !requests.some((u) => u.includes('stages.json')));
 
     // --- 検索 → Enter で先頭の候補 ---
@@ -1994,6 +2011,7 @@ async function runStagePickerScenario(browser, baseUrl) {
 
     // --- 共有 URL・再読み込み ---
     await page.click('#share-url-btn');
+    await page.locator('.toast').filter({hasText:'URLをコピーしました'}).waitFor();
     const url = await page.evaluate(() => navigator.clipboard.readText());
     const other = await context.newPage();
     await other.goto(url, { waitUntil: 'networkidle' });
@@ -2033,6 +2051,348 @@ async function runStagePickerScenario(browser, baseUrl) {
   }
 }
 
+async function runSkillCatalogScenario(browser, baseUrl) {
+  const page = await browser.newPage({ viewport: { width: 375, height: 812 } });
+  const errors = [];
+  page.on('pageerror', (err) => errors.push(String(err)));
+  const field = (name) => page.locator(`.row-expanded [data-role="row"][data-field="${name}"]`);
+  const value = (name) => field(name).inputValue();
+  try {
+    await openBaseForm(page, baseUrl + '/FrameKillCalculator');
+    await page.waitForSelector('#add-row-btn');
+    await addOperator(page, 'シルバーアッシュ', '真銀斬');
+    ok('non-FK skill has self ATK and does not multiply by target count',
+      await value('selfPct') === '200' && await value('hits') === '1' && await page.locator('.row-fkinfo').count() === 0);
+    await field('skillLevel').selectOption('7');
+    ok('skill self ATK follows level', await value('selfPct') === '140');
+    await field('slashMode').selectOption('add');
+    await selectEntryByLabel(page, '通常攻撃');
+    ok('basic attack clears self ATK but preserves slashes', await value('selfPct') === '0' && await value('slashMode') === 'add');
+    await addOperator(page, 'アーミヤ', 'ソウルブースト');
+    ok('Amiya S2 defaults to 8 attacks at M3', await value('hits') === '8' && await value('multiplier') === '60');
+    await field('skillLevel').selectOption('1');
+    ok('Amiya S2 restores hits and multiplier on level change', await value('hits') === '6' && await value('multiplier') === '33');
+    await page.locator('.skill-info summary').click();
+    const description = page.locator('.skill-info');
+    await description.getByText(/33%.*6回連続攻撃/).waitFor({ timeout: 5000 });
+    ok('skill description matches SLv1', (await description.innerText()).includes('SLv1'));
+    await field('skillLevel').selectOption('10');
+    ok('open skill description follows level changes', (await description.innerText()).includes('8回連続攻撃'));
+    await addOperator(page, 'クルース', 'S1 ');
+    ok('three star skill caps at Lv7', await value('skillLevel') === '7'
+      && await field('skillLevel').locator('option').count() === 7 && await value('hits') === '2');
+    await addOperator(page, 'パインコーン', 'S1 ');
+    ok('Pinecone S1 uses fixed DEF ignore', await value('ignoreDef') === '250');
+    await field('skillLevel').selectOption('1');
+    ok('DEF ignore follows level', await value('ignoreDef') === '150');
+    await selectEntryByLabel(page, '4回目以降');
+    ok('switching skill clears DEF ignore', await value('ignoreDef') === '0');
+    await field('skillLevel').selectOption('10');
+    ok('Pinecone S2 stacked effect', await value('selfPct') === '120');
+    await addOperator(page, 'チェン', '物理+術');
+    ok('Chen S2 includes both parts', await field('multiplier').count() === 2 && await page.locator('.row-fkinfo').count() === 1);
+    await field('skillLevel').selectOption('1');
+    ok('both multipliers track skill level', await field('multiplier').nth(0).inputValue() === '330'
+      && await field('multiplier').nth(1).inputValue() === '330');
+    await selectEntryByLabel(page, 'S3 ');
+    ok('switching from a mixed attack clears extra parts', await field('multiplier').count() === 1 && await value('hits') === '10');
+    await addOperator(page, 'テキサス', 'S1 ');
+    ok('DP recovery starts at zero hits', await value('hits') === '0');
+    await addOperator(page, '血掟テキサス', 'S3 ');
+    ok('Texas S3 landing uses 165% twice', await value('hits') === '2' && await value('multiplier') === '165');
+    await selectEntryByLabel(page, '剣雨');
+    ok('Texas S3 separate periodic part', await value('hits') === '1' && await value('multiplier') === '130'
+      && await page.locator('.row-fkinfo').count() === 0);
+    ok('skill view fits 375px', await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));
+    const initialBuffs = await buffTileText(page);
+    await addOperator(page, 'ズィマー', 'S1 ');
+    ok('Zima S1 does not grant the S2 buff', await buffTileText(page) === initialBuffs);
+    await selectEntryByLabel(page, 'S2 ');
+    ok('Zima S2 grants its buff once', await buffTileText(page) !== initialBuffs && await value('selfPct') === '0');
+    await selectEntryByLabel(page, 'S1 ');
+    ok('leaving Zima S2 clears only its automatic buff', await buffTileText(page) === initialBuffs);
+    ok('no skill page errors', errors.length === 0, errors);
+  } finally {
+    await page.close();
+  }
+}
+
+async function runSlashScenario(browser, baseUrl) {
+  const page = await browser.newPage({ viewport: { width: 420, height: 900 } });
+  const errors = [];
+  page.on('pageerror', (err) => errors.push(String(err)));
+  const field = (name) => page.locator(`.row-expanded [data-role="row"][data-field="${name}"]`);
+  const total = async () => Number((await page.locator('#verdict-numbers b, .verdict-pending .verdict-diff b').first().textContent()).replaceAll(',', ''));
+  try {
+    await openBaseForm(page, baseUrl + '/FrameKillCalculator');
+    await page.waitForSelector('#add-row-btn');
+    const catalog = await (await page.request.get(baseUrl + '/FrameKillCalculator/catalog.json')).json();
+    verifySharedBuffs(catalog);
+    verifyHitGroups(catalog);
+    verifyPassiveGrowth(catalog);
+    verifyEnemyStatus(catalog);
+    ok('shared buffs: recipients, slash, inspire, stacking, links and old saves', true);
+    const names = await page.locator('#operator-datalist option').evaluateAll((options) => options.map((o) => o.value));
+    ok('all operators are selectable by distinct names', names.length === catalog.operators.length && new Set(names).size === names.length, names.length);
+    // 実カタログ全件。FK固有の混合パーツや盤面が付与攻撃を重複させないことも確認。
+    const enemy = { hp: 1, def: 1000, res: 50, defPct: 0, defFlat: 0, resFlat: 0, vulnPct: 0 };
+    const bad = [];
+    for (const op of catalog.operators) {
+      const entries = attackEntries(op);
+      for (const idx of [BASIC_ATTACK, ...entries.keys()]) {
+        const base = makeDefaultRow(op, idx);
+        const entry = entries[idx];
+        const levels = entry?.skill ? entry.multiplierByLevel.map((_, i) => i + 1) : [base.skillLevel];
+        for (const level of levels) {
+          const row = entry?.skill ? { ...base, skillLevel: level, ...resolveEntryValues(entry, level),
+            extraParts: makeDefaultExtraParts(entry, level) } : base;
+          const own = computeTotal(catalog, [row], enemy).total;
+          for (const slashMode of ['off', 'only', 'add']) {
+            const v = { ...row, slashMode, slashCount: 2 };
+            const r = computeTotal(catalog, [v], enemy).results[0];
+            const { state } = dropStaleRows({ v: 1, enemy, rows: [v] }, catalog);
+            if (r.slashes.length !== (slashMode === 'off' ? 0 : 2) || !Number.isFinite(r.rowDamage)
+              || r.ownDamage !== (slashMode === 'only' ? 0 : own)
+              || state.rows[0]?.entryIdx !== idx || state.rows[0]?.skillLevel !== level
+              || computeTotal(catalog, state.rows, enemy).total !== r.rowDamage) bad.push([op.name, idx, level, slashMode]);
+          }
+        }
+      }
+    }
+    ok('all basic, FK and skill attacks support slashes and restore correctly', bad.length === 0, JSON.stringify(bad));
+    await addOperator(page, 'シルバーアッシュ');
+    ok('basic attack has no FK metadata or skill level', await field('entryIdx').inputValue() === '-1'
+      && await field('skillLevel').count() === 0 && await page.locator('.row-fkinfo').count() === 0);
+    // 潜在6・X3のカリスマ+27%。領主Xの追加術10%は付与斬撃の参照値に含めない。
+    const atk = (763 + 26 + 70) * 1.27;
+    ok('basic physical hit and Lord X extra arts are separate', await total() === Math.round(atk * 1.1), await total());
+    ok('no HP needed for damage total', (await page.locator('#verdict-text').innerText()).includes('ダメージ合計'));
+    ok('basic physical attack has nonzero damage', atk > 0, atk);
+    await field('slashMode').selectOption('only');
+    ok('one granted slash, recipient ATK', await total() === Math.round(atk * 3.8), await total());
+    await field('slashCount').selectOption('2');
+    await fillEnemy(page, '#enemy-def', '1000');
+    await fillEnemy(page, '#enemy-hp', '13200');
+    await field('slashAtk1').fill('2000');
+    await field('slashAtk2').fill('2000');
+    ok('two hits pass exact HP check', await total() === 13200 && (await page.locator('#verdict-text').innerText()).includes('撃破できる'));
+    await field('slashLevel').selectOption('1');
+    await field('slashAtk2').fill('3000');
+    ok('separate 33F/48F snapshots at Lv1', await total() === 8000 && (await page.locator('.slash-result').innerText()).includes('48F'));
+    await field('slashMode').selectOption('add');
+    await field('hits').fill('3');
+    const combined = 8000 + (Math.max(atk * 0.05, atk - 1000) + atk * 0.1) * 3;
+    ok('only recipient attack repeats', await total() === Math.round(combined), await total());
+    ok('no horizontal overflow with slash controls', await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    await page.waitForFunction(() => JSON.parse(localStorage.getItem('fkc-state-v1'))?.rows[0]?.hits === 3);
+    const sharedUrl = await page.evaluate(() => location.href + '#state=' + window.LZString.compressToEncodedURIComponent(localStorage.getItem('fkc-state-v1')));
+    await page.reload();
+    await page.locator('.op-tile').first().click();
+    ok('basic attack and slash survive reload', await field('slashAtk2').inputValue() === '3000' && await total() === Math.round(combined));
+    await field('slashAtk2').fill('');
+    await field('slashMode').selectOption('only');
+    ok('empty snapshot returns to auto', await total() === 3000 + Math.round(Math.max(atk * 0.1, atk * 2 - 1000)));
+    await field('slashMode').selectOption('off');
+    ok('turning slashes off restores original hits', await field('hits').inputValue() === '3' && await page.locator('.slash-result').count() === 0);
+    await page.goto('about:blank');
+    await page.goto(sharedUrl);
+    ok('shared URL restores mode, level and both snapshots', await field('slashMode').inputValue() === 'add'
+      && await field('slashLevel').inputValue() === '1' && await field('slashAtk1').inputValue() === '2000'
+      && await field('slashAtk2').inputValue() === '3000' && await total() === Math.round(combined));
+    await addOperator(page, 'ホルン', '物理+術');
+    await field('slashMode').selectOption('only');
+    ok('mixed skill can also use slash only', await field('hits').count() === 0 && (await page.locator('.row-formula').innerText()).includes('斬撃 33F'));
+    await selectEntryByLabel(page, '通常攻撃');
+    ok('basic attack selectable alongside FK', await field('entryIdx').inputValue() === '-1' && await page.locator('.row-fkinfo').count() === 0);
+    await addOperator(page, 'スルト', '通常攻撃');
+    ok('arts fighter uses arts even though class is guard', await field('dmgType').inputValue() === 'arts');
+    for (const name of ['シャイニング', 'ソラ']) {
+      await addOperator(page, name, '手入力');
+      const before = await total();
+      ok(name + ' starts at zero hits', await field('hits').inputValue() === '0');
+      await field('slashMode').selectOption('add');
+      await field('slashAtk1').fill('2000');
+      ok(name + ' adds a single physical slash without own damage', await total() === before + 6600);
+    }
+    ok('no slash page errors', errors.length === 0, errors);
+  } finally {
+    await page.close();
+  }
+}
+
+async function runPassiveScenario(browser, baseUrl) {
+  const page = await browser.newPage({ viewport: { width: 340, height: 910 } });
+  const errors = [];
+  page.on('pageerror', (e) => errors.push(String(e)));
+  const field = (name) => page.locator(`.row-expanded [data-role="row"][data-field="${name}"]`);
+  const toggle = (key) => page.locator(`input[data-passive="${key}"]`);
+  const count = (key) => page.locator(`select[data-passive="${key}"]`);
+  const total = async () => Number((await page.locator('#verdict-numbers b, .verdict-pending .verdict-diff b').first().textContent()).replaceAll(',', ''));
+  try {
+    await openBaseForm(page, baseUrl + '/FrameKillCalculator');
+    await page.waitForSelector('#add-row-btn');
+    await fillEnemy(page, '#enemy-def', '1000');
+    await addOperator(page, '予願アンジェリーナ', '通常攻撃');
+    ok('passives: physical floor and innate 30% arts', await total() === Math.round(869 * 0.35), await total());
+    const openTrait = () => page.locator('.passive-group summary').first().click();
+    const form = page.locator('form[data-group="trait"]');
+    await openTrait();
+    await form.locator('[name="stat"]').selectOption('atkFlat');
+    await form.locator('input').fill('100');
+    await fillEnemy(page, '#enemy-weight', '3');
+    await fillEnemy(page, '#enemy-def', '1001');
+    ok('passives: pending editor survives toggles and live enemy updates',
+      await form.isVisible() && await form.locator('input').inputValue() === '100' &&
+      await form.locator('select').inputValue() === 'atkFlat');
+    await fillEnemy(page, '#enemy-def', '1000');
+    await fillEnemy(page, '#enemy-weight', '4');
+    await form.locator('button').first().click();
+    ok('passives: manual adjustment to a read-only trait', await total() === Math.round(969 * 0.35), await total());
+    await toggle('trait:custom').uncheck();
+    ok('passives: manual adjustment can be switched off', await total() === Math.round(869 * 0.35), await total());
+    await openTrait();
+    await form.locator('[name="clear"]').click();
+    ok('passives: manual adjustment can be removed', !await toggle('trait:custom').count());
+    const target = page.locator('.passive-panel [data-action="focus-enemy"][data-target="weight"]');
+    await target.click();
+    ok('passives: weight comes from enemy settings', await page.locator('#enemy-weight:focus').count() === 1 &&
+      !await toggle('talent1:extraArts').count());
+    await page.fill('#enemy-weight', '3');
+    ok('passives: weight condition replaces 30% with 45%', await total() === Math.round(869 * 0.5), await total());
+    const flight = page.locator('[data-role="receiving"][data-buff-id="angelina_alter"]');
+    await flight.check();
+    ok('passives: airborne buffs both components', await total() === Math.round(869 * 1.18 * 0.5), await total());
+    await field('slashMode').selectOption('only');
+    ok('passives: slash inherits only ATK', await total() === Math.round(869 * 1.18 * 3.8 - 1000), await total());
+    await field('slashMode').selectOption('off');
+    await field('potential').selectOption('1');
+    ok('passives: potential 1-2 applies 35% and 13%', await total() === Math.round(836 * 1.13 * 0.4), await total());
+    await field('elite').selectOption('0');
+    ok('passives: promotion locks both talents', await page.locator('.passive-group.is-locked').count() === 2 && !await flight.count());
+    await field('elite').selectOption('2');
+    ok('passives: choices return on promotion', (await target.innerText()).includes('35%') && await flight.isChecked());
+    await page.click('[data-action="dup-row"]');
+    await flight.uncheck();
+    await openRow(page, 0);
+    ok('passives: duplicate is independent', await flight.isChecked());
+    await addOperator(page, 'ウルピアヌス', '錨');
+    await count('talent2:atkFlat').selectOption('8');
+    await toggle('talent2:atkFlat').uncheck();
+    await toggle('talent2:atkFlat').check();
+    ok('passives: re-enabling restores previous stacks', await count('talent2:atkFlat').inputValue() === '8');
+    ok('passives: module Y3 eight kills before skill bonus', (await page.locator('.passive-result').innerText()).includes('7,733'));
+    await field('moduleLv').selectOption('1');
+    ok('passives: Y1 uses base 30 instead of 38', (await page.locator('.passive-result').innerText()).includes('7,322'), await page.locator('.passive-result').innerText());
+    await field('level').fill('59');
+    ok('passives: below module unlock, module effects disappear live', !await toggle('trait:damageScale').count());
+    await field('level').fill('60');
+    ok('passives: module effect returns at Lv60', await toggle('trait:damageScale').count() === 1);
+    await toggle('trait:damageScale').check();
+    const before = await total();
+    await page.waitForFunction(() => JSON.parse(localStorage.getItem('fkc-state-v1'))?.rows[2]?.passiveSettings?.['trait:damageScale'] === 1);
+    const url = await page.evaluate(() => location.href + '#state=' + window.LZString.compressToEncodedURIComponent(localStorage.getItem('fkc-state-v1')));
+    await page.goto('about:blank');
+    await page.goto(url);
+    await page.waitForSelector('.op-tile');
+    if (!await count('talent2:atkFlat').count()) await openRow(page, 2);
+    ok('passives: URL restores stacks, toggles and totals', await count('talent2:atkFlat').inputValue() === '8'
+      && await toggle('trait:damageScale').isChecked() && await total() === before);
+    await addOperator(page, 'エイヤフィヤトラ', '通常攻撃');
+    const linked = page.locator('.passive-link[data-buff-id="aya"]');
+    const on = await total();
+    await linked.click();
+    ok('passives: global talent is linked and counted once', await linked.getAttribute('aria-pressed') === 'false' && (await total()) < on);
+    await linked.click();
+    ok('passives: no double counting after reactivation', await total() === on);
+    await addOperator(page, '聖約イグゼキュター', 'S1');
+    await field('moduleId').selectOption('uniequip_002_excu2');
+    await toggle('talent1:extraHit').check();
+    const followup = await page.locator('.row-formula').innerText();
+    ok('passives: extra 300 DEF ignore is restricted to the follow-up hit', followup.includes('実効防御600') && followup.includes('実効防御300'));
+    await addOperator(page, 'ゴールデングロー', 'S3');
+    await count('trait:units').selectOption('3');
+    await count('trait:drone').selectOption('5');
+    const drone = await page.locator('.row-formula').innerText();
+    ok('passives: Goldenglow S3 attacks with drones only', drone.includes('浮遊ユニット') && drone.includes('× 3Hit') && !drone.includes('合計 ='));
+    await addOperator(page, 'ムリナール', '通常攻撃');
+    await selectEntryByLabel(page, 'S3');
+    await count('trait:wait').selectOption('40');
+    await count('trait:kills').selectOption('2');
+    ok('passives: Mlynar wait and S3 kills', (await page.locator('.row-formula').innerText()).includes('素質・特性360%'));
+    ok('passives: no overflow on narrow screens', await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    ok('passives: no page errors', errors.length === 0, errors);
+  } finally {
+    await page.close();
+  }
+}
+
+async function runSharedBuffScenario(browser, baseUrl) {
+  const page = await browser.newPage({ viewport: { width: 340, height: 870 } });
+  const errors = [];
+  page.on('pageerror', (error) => errors.push(String(error)));
+  const globalChip = (id) => page.locator(`[data-action="toggle-global-buff"][data-buff-id="${id}"]`);
+  const search = page.locator('#buff-search');
+  const status = () => page.locator('.row-conditional-status').innerText();
+  const noOverflow = () => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth);
+  try {
+    await openBaseForm(page, baseUrl + '/FrameKillCalculator');
+    await page.waitForSelector('#add-row-btn');
+    await addOperator(page, 'クロージャ', '通常攻撃');
+    await addOperator(page, '予願アンジェリーナ', '通常攻撃');
+    const fly = page.locator('[data-role="receiving"][data-buff-id="angelina_alter"]');
+    ok('ground: Rhodes only', !(await fly.isChecked()) && (await status()).includes('クロージャ +8%') && !(await status()).includes('予願'));
+    await fly.check();
+    ok('air: Rhodes and airborne together', (await status()).includes('予願アンジェリーナ +18%') &&
+      (await page.locator('.passive-result b').innerText()) === '1,095', await status());
+    await addOperator(page, 'コントレイル', '通常攻撃');
+    const ctrail = page.locator('input[data-passive="talent1:attackScale"]');
+    ok('Contrail has one linked flight control', await ctrail.count() === 1 && !await fly.count());
+    await ctrail.check();
+    ok('Contrail airborne enables the allied talent without Rhodes', (await status()).includes('予願') && !(await status()).includes('クロージャ'));
+    await page.locator('select[data-role="row"][data-field="elite"]').selectOption('0');
+    await fly.check();
+    ok('Contrail at E0 can receive the buff even without the personal talent', (await status()).includes('予願'));
+    await addOperator(page, 'Ash', '通常攻撃');
+    ok('unrelated operator has no airborne control or Rhodes buff', !await fly.count() && !await page.locator('.row-conditional-status').count());
+    await openBuffs(page);
+    await search.fill('ろどす');
+    ok('search matches recipient in hiragana', await globalChip('closure').isVisible() && !await globalChip('angelina_alter').isVisible());
+    await globalChip('closure').click();
+    ok('search survives a full redraw', await search.inputValue() === 'ろどす' && !await globalChip('angelina_alter').isVisible());
+    await search.fill('離陸');
+    ok('search finds just airborne buff', await globalChip('angelina_alter').isVisible() &&
+      await page.locator('[data-action="toggle-global-buff"]:visible').count() === 1);
+    await search.fill('"><svg id="bad">');
+    ok('unmatched search is plain text', !await page.locator('#bad').count() && await page.locator('#buff-search-result').textContent() === '該当なし');
+    await search.fill('鼓舞');
+    const heidi = page.locator('[data-action="toggle-inspire-source"][data-source-id="heidi"]');
+    ok('inspire filter lists all five sources', await page.locator('[data-action="toggle-inspire-source"]:visible').count() >= 5);
+    await heidi.click();
+    await search.fill('ハイディ');
+    ok('Heidi inspire activates linked S1 talent', (await globalChip('heidi_s1').getAttribute('aria-pressed')) === 'true' &&
+      (await page.locator('.cond-source-card[data-buff-id="heidi_s1"]').innerText()).includes('鼓舞（ハイディ）'));
+    await heidi.click();
+    ok('removing the inspire source clears its automatic talent', await globalChip('heidi_s1').getAttribute('aria-pressed') === 'false');
+    await search.fill('脆弱');
+    await globalChip('suzuran_weak').click();
+    await page.locator('[data-buff-id="suzuran_weak"][data-field="scaleOn"]').check();
+    ok('Suzuran S3 doubles the increase only', await page.locator('.cond-source-card[data-buff-id="suzuran_weak"] .cond-source-value').innerText() === '脆弱+50%');
+    await search.fill('');
+    ok('all buff groups fit the narrow layout', await noOverflow());
+    await page.waitForTimeout(420);
+    await page.reload();
+    await page.waitForSelector('#add-row-btn');
+    await openRow(page, 1);
+    ok('reload preserves selected recipient and explicit OFF', await fly.isChecked() &&
+      (await status()).includes('予願') && !(await status()).includes('クロージャ') && (await status()).includes('脆弱+50%'));
+    await page.locator('select[data-field="slashMode"]').selectOption('add');
+    ok('the slash formula includes the effective enemy modifier', (await page.locator('.row-formula').innerText()).includes('1.5（敵側補正）'));
+    ok('shared buffs have no page errors', errors.length === 0, errors);
+  } finally {
+    await page.close();
+  }
+}
+
 let browser = null;
 let cleanedUp = false;
 function cleanup() {
@@ -2065,6 +2425,25 @@ try {
 
   browser = await playwright.chromium.launch();
 
+  await runWorkspaceScenario(browser, baseUrl);
+  await runPassiveGrowthScenario(browser, baseUrl);
+  await runEnemyScenario(browser, baseUrl);
+  await runHitGroupScenario(browser, baseUrl);
+  await runPreviewScenario(browser, baseUrl);
+  await runBuffCardScenario(browser, baseUrl);
+  await runInspireNavigationScenario(browser, baseUrl);
+  await runReceivingScenario(browser, baseUrl);
+  await runRosterScenario(browser, baseUrl);
+  await runRosterTouchScenario(browser, baseUrl);
+  await runComparisonScenario(browser, baseUrl);
+  await runPersonalScenario(browser, baseUrl);
+  await runGlobalImpactScenario(browser, baseUrl);
+  await runEnemyBookScenario(browser, baseUrl);
+  await runObservatoryScenario(browser, baseUrl);
+  await runSlashScenario(browser, baseUrl);
+  await runPassiveScenario(browser, baseUrl);
+  await runSharedBuffScenario(browser, baseUrl);
+  await runSkillCatalogScenario(browser, baseUrl);
   await runMainScenario(browser, baseUrl);
   await runStaleRowScenario(browser, baseUrl);
   await runHostileShareLinkScenario(browser, baseUrl);

@@ -1,0 +1,97 @@
+/* 個別・全体・鼓舞で共通。ON/OFFで本文・設定・試算の置き場所を変えない。 */
+.effect-card {
+  --control:clamp(44px,17%,51px);
+  display:flex;align-items:center;position:relative;isolation:isolate;
+  min-width:0;min-height:84px;border-radius:10px;box-shadow:0 4px 10px #010a1c28;
+}
+:is(.effect-grid>.effect-card,.buff-choice):nth-child(4n+2) {--orbit-angle:-12deg}
+:is(.effect-grid>.effect-card,.buff-choice):nth-child(4n+3) {--orbit-angle:-33deg}
+:is(.effect-grid>.effect-card,.buff-choice):nth-child(4n) {--orbit-angle:-19deg}
+.effect-toggle,.adjust {
+  display:flex;align-items:center;align-self:stretch;border:0;background:none;
+}
+.effect-toggle {
+  flex:1;min-width:0;text-align:left;border-radius:10px 0 0 10px;
+  padding:10px min(24%,70px) 10px min(5.5%,18px);
+}
+.effect-label {display:flex;flex-flow:column;gap:5px;min-width:0;overflow-wrap:anywhere;line-height:1.35}
+.effect-name {display:flex;align-items:baseline;flex-wrap:wrap;gap:2px 7px}
+.effect-name strong {font-size:14px;font-weight:650;color:#dce8ff;text-wrap:balance}
+.effect-name small,.effect-condition {font-size:11.5px;font-weight:500;color:#b7cbe7}
+.effect-condition {display:inline-block;max-width:100%;text-wrap:balance}
+.effect-name small {text-wrap:balance}
+.effect-name .impact-note {font-size:10.5px;white-space:nowrap}
+.effect-name small:empty {display:none}
+.effect-values {display:flex;align-items:center;gap:6px;color:#bacee9}
+.effect-values b {font-size:12px;font-weight:500;min-width:0;text-wrap:balance}
+.effect-values b span {font-size:14.5px;font-weight:650;color:#d2e3ff;white-space:nowrap;margin-inline:1px}
+.effect-values .ui-icon {width:15px;height:15px;stroke-width:2.5;visibility:hidden}
+.effect-toggle[aria-pressed=true] .effect-name strong {color:#f2fffc}
+.effect-toggle[aria-pressed=true] :is(.effect-name small,.effect-condition,.effect-values) {color:#c8ffef}
+.effect-toggle[aria-pressed=true] .effect-values b span {color:#97ffe2}
+.effect-toggle[aria-pressed=true] .effect-values .ui-icon {visibility:visible;color:#a6ffe5}
+.personal .no-impact .effect-name small,.effect-name .impact-note {color:#ffda9b}
+
+/* 背景だけを減光。星は本文から離して設定ボタンの手前に置く。 */
+.effect-sky {
+  position:absolute;inset:0;z-index:-1;overflow:hidden;border-radius:10px;pointer-events:none;
+}
+.effect-sky::before {
+  content:"";position:absolute;inset:0;filter:brightness(.9);
+  background:radial-gradient(ellipse 77% 149% at 97% 110%,#8375ee33,transparent 78%),
+    linear-gradient(114deg,transparent 30%,#a6bafa07 59%,transparent 60%),
+    linear-gradient(118deg,#293b5b,#1e2f4b 56%,#1a2742);
+}
+.effect-sky svg {
+  position:absolute;right:var(--control);top:50%;translate:0 -50%;
+  width:min(64%,188px);height:auto;overflow:visible;
+}
+.effect-dust {color:#aad9ff;opacity:.12}
+.effect-arcs {opacity:.07}
+.star-orbit,.effect-star {visibility:hidden}
+.star-rings,.effect-star {transform-origin:157px 49px}
+.star-rings {transform:rotate(var(--orbit-angle,-24deg))}
+.effect-card:has(.effect-toggle[aria-pressed=true]) {box-shadow:0 0 19px #1cdecd14,0 4px 12px #04112445}
+.effect-toggle[aria-pressed=true] .effect-sky::before {
+  filter:brightness(.75);
+  background:
+    radial-gradient(ellipse 29% 106% at calc(100% - var(--control) - min(14.75%,43px)) 54%,#36fcd491,transparent 92%),
+    radial-gradient(ellipse 64% 80% at 66% 133%,#b6fff891,transparent 84%),
+    radial-gradient(ellipse 66% 139% at 3% -52%,#36fcd4ad,transparent 86%),
+    linear-gradient(114deg,#064642,#075260 43%,#068484 72%,#103968 98%);
+}
+.effect-toggle[aria-pressed=true] .effect-sky::after {
+  content:"";position:absolute;inset:0;padding:1px;border-radius:inherit;
+  background:linear-gradient(121deg,#dcfff3,#36fcd4 19%,#49e3cd 53%,#8bd6fe);
+  mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);
+  mask-composite:exclude;
+}
+.effect-toggle[aria-pressed=true] .effect-dust {opacity:.74;color:#e0fff8}
+.effect-toggle[aria-pressed=true] .effect-arcs {opacity:.62}
+.effect-toggle[aria-pressed=true] :is(.star-orbit,.effect-star) {visibility:visible}
+.effect-toggle[aria-pressed=false].previewing .effect-sky::before {filter:brightness(1)}
+.effect-toggle[aria-pressed=false].previewing .effect-arcs {opacity:.25}
+.effect-toggle[aria-pressed=false].previewing .effect-dust {opacity:.29}
+
+.adjust {
+  width:var(--control);flex:none;position:relative;justify-content:center;
+  padding:0;border-radius:0 10px 10px 0;color:#a7bfdf;
+}
+.adjust::before {
+  content:"";position:absolute;left:0;top:23%;height:54%;width:1px;
+  background:linear-gradient(#b8e7ff20,#b8e7ff62 50%,#b8e7ff20);
+}
+.adjust .ui-icon {width:19px;height:19px}
+.effect-toggle[aria-pressed=true]+.adjust {color:#d2fff5}
+.effect-card .adjust:is(:hover,:focus-visible,[aria-expanded=true]) {background:#a3d4ff18;color:#f4fbff}
+.effect-card .adjust[aria-expanded=true] {box-shadow:inset 0 0 0 1px var(--accent)}
+@media(max-width:595px) {
+  .effect-card {min-height:76px}
+  .effect-name strong {font-size:13.5px}
+}
+@media(forced-colors:active) {
+  .effect-sky {display:none}
+  .effect-values .ui-icon {stroke:ButtonText}
+  .effect-card {outline:1px solid ButtonBorder}
+  .effect-card:has(.effect-toggle[aria-pressed=true]) {outline:2px solid Highlight}
+}
