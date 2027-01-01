@@ -1,5 +1,5 @@
 // 通常版と同じテストサーバー、独立したブラウザーコンテキストで試作を確認する。
-import { openBaseForm } from "./e2e_base.mjs";
+import { leadWithAngelina, openBaseForm } from "./e2e_base.mjs";
 import assert from "node:assert/strict";
 
 async function checkAttackPicker(page,skill) {
@@ -100,7 +100,9 @@ export async function runPreviewScenario(browser, baseUrl) {
     assert.equal(await page.locator("#page-footer-actions,.scope-note").count(),0);
     assert.deepEqual(await page.locator("footer a").allInnerTexts(),["GitHub","MIT License"]);
     assert.match(await page.locator("footer").innerText(),/© \d{4} holmesfems/);
-    await page.click(".demo");
+    await page.fill("#empty-panel input","予願 S3");
+    await page.keyboard.press("Enter");
+    await page.waitForSelector(".brief");
     const solo = await damage();
     await checkEditor(page);
     assert.equal(await damage(),solo);
@@ -253,6 +255,7 @@ export async function runBuffCardScenario(browser, baseUrl) {
   };
   try {
     await page.goto(baseUrl + "/FrameKillCalculator/static/lab/full.html?example=roster");
+    await leadWithAngelina(page);
     await page.click('.detail-nav [data-section="buffs"]');
     assert.equal(await loc(".personal-owner").innerText(),"予願アンジェリーナ S3");
     const base = await total();

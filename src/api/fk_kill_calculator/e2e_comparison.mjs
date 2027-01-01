@@ -1,4 +1,5 @@
 // 試作の編成比較と、ダメージに応じたバフの表示。各シナリオで保存先を分離する。
+import { leadWithAngelina } from "./e2e_base.mjs";
 import assert from "node:assert/strict";
 
 const sample = "/FrameKillCalculator?example=roster";
@@ -24,6 +25,7 @@ export async function runComparisonScenario(browser,baseUrl) {
   try {
     await page.goto(baseUrl+sample);
     await loc(".op-tile").nth(2).waitFor();
+    await leadWithAngelina(page);
     const original = await total();
     const slots = await placement();
     assert.deepEqual(await flags(),[true,true,true]);

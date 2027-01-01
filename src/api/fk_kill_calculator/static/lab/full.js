@@ -263,8 +263,10 @@ const params = new URLSearchParams(location.search);
 const example = ["orchid","wang","angelina","roster","clockwork"].find(key => params.get("example") === key) ?? "";
 const preview = document.documentElement.hasAttribute("data-preview");
 const quick = preview && params.get("quick") === "1";
-installMemory(example,preview);
-useWorkspaceStorage({preview,quick,example});
+// 顔ぶれを替えた編成例は保存名も替える。前の例を開いた端末でも新しい例から始まり、前の編集は元の保存先に残る。
+const exampleKey = { roster:"roster-2", clockwork:"clockwork-2" }[example] ?? example;
+installMemory(exampleKey,preview);
+useWorkspaceStorage({preview,quick,example,exampleKey});
 $("year").textContent = new Date().getFullYear();
 $("roster-workspace").hidden = !quick && !example;
 if (quick && !example) $("single-workspace").remove();
@@ -281,7 +283,7 @@ window.addEventListener("scroll", keepScrollRoom, {passive:true});
 window.addEventListener("resize", keepScrollRoom);
 initUi().then(fresh => {
   if ((example === "roster" || example === "clockwork") && fresh) {
-    openRosterExample(example === "clockwork" ? 30000 : 25000);
+    openRosterExample(example === "clockwork" ? 31500 : 25000);
   }
   if (example === "clockwork") document.querySelector('.detail-nav [data-section="buffs"]')?.click();
   if (example === "angelina") {

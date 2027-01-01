@@ -1,4 +1,5 @@
 // 配置ごとに異なる鼓舞と「風雪の眼」を、同じ編成で設定・保存・共有する。
+import { leadWithAngelina } from "./e2e_base.mjs";
 import assert from "node:assert/strict";
 
 export async function runReceivingScenario(browser, baseUrl) {
@@ -27,6 +28,7 @@ export async function runReceivingScenario(browser, baseUrl) {
   };
   try {
     await page.goto(baseUrl + "/FrameKillCalculator?example=roster");
+    await leadWithAngelina(page);
     await member(1, "buffs");
     const base = await damages();
     await loc('[data-field="inspire-list"]').click();
@@ -105,12 +107,12 @@ export async function runReceivingScenario(browser, baseUrl) {
     await page.click("#share-url-btn");
     await page.waitForFunction(()=>window.copied);
     const url = await page.evaluate(()=>window.copied);
-    await page.waitForFunction(() => JSON.parse(localStorage.getItem("fkc-state-v1-sample-roster"))
+    await page.waitForFunction(() => JSON.parse(localStorage.getItem("fkc-state-v1-sample-roster-2"))
       ?.rows[2]?.receiving?.silverash_alter === false);
     await page.reload();
     await members.first().waitFor();
     assert.deepEqual(await damages(), expected);
-    await page.evaluate(() => localStorage.removeItem("fkc-state-v1-sample-roster"));
+    await page.evaluate(() => localStorage.removeItem("fkc-state-v1-sample-roster-2"));
     await page.goto("about:blank");
     await page.goto(url);
     await members.first().waitFor();

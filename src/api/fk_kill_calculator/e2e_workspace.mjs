@@ -13,7 +13,41 @@ const previous = {
   globalBuffIds: [], globalBuffLevels: {}, inspire: { sources: {} },
 };
 
+// 最初の画面のボタンと3人の編成例。前の例を保存した端末でも、いまの例から始まる。
+async function checkExamples(browser,baseUrl) {
+  const page = await browser.newPage({viewport:{width:390,height:844}});
+  page.setDefaultTimeout(9000);
+  const names = () => page.locator(".op-tile .tile-name").allTextContents();
+  const verdict = () => page.locator("#verdict-section").innerText();
+  try {
+    await page.goto(baseUrl + "/FrameKillCalculator");
+    await page.getByRole("button",{name:"ブレイズ S3 で試す",exact:true}).click();
+    await page.locator(".row-expanded").waitFor();
+    assert.deepEqual(await names(),["ブレイズ"]);
+    assert.match(await page.locator(".attack-summary").innerText(),/400%/);
+    assert.equal(await page.locator(".op-tile .tile-value").innerText(),"6,656");
+
+    const old = { ...previous, enemy:{...previous.enemy,hp:30000} };
+    await page.evaluate(state => {
+      localStorage.setItem("fkc-state-v1-sample-clockwork",JSON.stringify(state));
+      localStorage.setItem("fkc-growth-v1-clockwork-char_017_huang",JSON.stringify({elite:0,level:1}));
+    },old);
+    await page.goto(baseUrl + "/FrameKillCalculator?example=clockwork");
+    await page.locator(".op-tile").nth(2).waitFor();
+    assert.deepEqual(await names(),["ブレイズ","ウァン","焔狐竜オーキッド"]);
+    assert.match(await verdict(),/足りない\s*あと\s*814/);
+    await page.click('.personal .effect-toggle[data-buff-id="durian"]');
+    assert.match(await verdict(),/撃破できる\s*余裕\s*1,064/,"バフを1つ足すと撃破できる");
+    await page.waitForFunction(() => JSON.parse(localStorage.getItem("fkc-state-v1-sample-clockwork-2"))?.rows[0].buffIds.length);
+    await page.reload();
+    await page.locator(".op-tile").nth(2).waitFor();
+    assert.match(await verdict(),/余裕\s*1,064/,"編集した編成例は次回も残る");
+    assert.deepEqual(await page.evaluate(() => JSON.parse(localStorage.getItem("fkc-state-v1-sample-clockwork"))),old,"前の例の編集は消さない");
+  } finally { await page.close(); }
+}
+
 export async function runWorkspaceScenario(browser,baseUrl) {
+  await checkExamples(browser,baseUrl);
   const url = baseUrl + "/FrameKillCalculator";
   const context = await browser.newContext({viewport:{width:390,height:844}});
   const errors = [];

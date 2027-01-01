@@ -155,7 +155,7 @@ export function openExample(skillId, preset) {
 // 編成例の読み込み中に、途中の合計との差分や撃破演出を出さない。
 export function openRosterExample(hp) {
   state.enemy = { ...state.enemy,hp,def:500,weight:4,res:50 };
-  const rows = [["skchr_aglna2_3"],["skchr_wang_3",{stones:[6,7,8]}],["skchr_orchd2_1"]];
+  const rows = [["skchr_huang_3"],["skchr_wang_3",{stones:[6,7,8]}],["skchr_orchd2_1"]];
   for (const [id,preset] of rows) {
     const skill = exampleSkill(id);
     if (skill) prepareRow(...skill,preset,true);
@@ -172,11 +172,11 @@ export function startScreen() {
       <label>オペレーターとスキル<input type="search"></label>
     </div>
     <div class="try-examples">
-      <button type="button" class="demo">予願アンジェリーナ S3 で試す</button>
+      <button type="button" class="demo">ブレイズ S3 で試す</button>
       <a href="?example=clockwork">3人の編成例を開く ↗</a>
     </div>`;
     search(empty.querySelector("input"));
-    empty.querySelector(".demo").onclick = () => openExample("skchr_aglna2_3");
+    empty.querySelector(".demo").onclick = () => openExample("skchr_huang_3");
   }
 }
 
@@ -265,9 +265,9 @@ export function summarize(root,row,r) {
   }
 }
 
-export function installMemory(example,preview) {
+export function installMemory(exampleKey,preview) {
   if (preview) memoryPrefix = "fkc-preview-growth-v1-";
-  if (example) memoryPrefix += example + "-";
+  if (exampleKey) memoryPrefix += exampleKey + "-";
   // #app の変更処理で育成が確定した後に保存。再描画で元のセレクトが外れてもイベントは届く。
   document.addEventListener("change",e => {
     if (e.target.dataset.role === "passive-growth" ||

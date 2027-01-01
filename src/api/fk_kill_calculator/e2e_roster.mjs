@@ -1,8 +1,9 @@
 // カード版だけの編成操作。通常版と別の保存先を使う実際のサンプルで試す。
+import { leadWithAngelina } from "./e2e_base.mjs";
 import assert from "node:assert/strict";
 
 const example = "/FrameKillCalculator?example=roster";
-const storageKey = "fkc-state-v1-sample-roster";
+const storageKey = "fkc-state-v1-sample-roster-2";
 const lineup = ["予願アンジェリーナ","ウァン","焔狐竜オーキッド"];
 
 export async function runRosterScenario(browser,baseUrl) {
@@ -41,6 +42,8 @@ export async function runRosterScenario(browser,baseUrl) {
   try {
     await page.goto(baseUrl+example);
     await card(2).waitFor();
+    assert.deepEqual(await names(),["ブレイズ",...lineup.slice(1)]);
+    await leadWithAngelina(page);
     assert.deepEqual(await names(),lineup);
     const sky = await charts();
     assert.equal(new Set(sky).size,3,"編成例の3人の星図が見分けられる");
