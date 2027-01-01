@@ -31,5 +31,4 @@ jobs:
           npm i --no-save playwright@1.63.0 && npx playwright install --with-deps chromium webkit >/dev/null
       - run: |
           PORT=3001 node tmpcheck/server.mjs & sleep 2
-          BASE=http://localhost:3001 OUT=shots node tmpcheck/blaze.mjs || true
-          node tmpcheck/print.mjs shots
+          BASE=http://localhost:3001 node tmpcheck/all.mjs || true
