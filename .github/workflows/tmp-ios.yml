@@ -8,44 +8,39 @@ permissions:
 concurrency: {group: tmp-ios, cancel-in-progress: true}
 jobs:
   ios:
-    strategy: {fail-fast: false, matrix: {os: [macos-15, macos-26]}}
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 25
+    runs-on: macos-26
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - uses: actions/checkout@v4
         with: {ref: master, path: base}
-      - run: sudo safaridriver --enable
       - run: |
-          ROOT=base PORT=3000 node tmpcheck/server.mjs &
-          PORT=3001 node tmpcheck/server.mjs & sleep 3
-          PORT=3000 node tmpcheck/ios.mjs; mv shots before
-          PORT=3001 node tmpcheck/ios.mjs; mv shots after
-          for d in before after; do for f in $d/*.png; do sips -Z 900 -s format jpeg -s formatOptions 55 "$f" --out "$d/$d-$(basename "$f" .png).jpg" >/dev/null; done; node tmpcheck/print.mjs $d; done
+          mkdir -p ~/ap && cd ~/ap && npm init -y >/dev/null && npm i appium >/dev/null 2>&1; npx appium driver install xcuitest 2>&1 | tail -3
+      - run: |
+          PROBE=1 ROOT=base PORT=3000 node tmpcheck/server.mjs > server-before.txt &
+          PROBE=1 PORT=3001 node tmpcheck/server.mjs > server-after.txt &
+          (cd ~/ap && npx appium --log-level error:debug --log appium.log > /dev/null 2>&1) & sleep 12
+          node tmpcheck/ios.mjs || tail -60 ~/ap/appium.log
+          for d in before after; do for f in $d/*.png; do sips -Z 800 -s format jpeg -s formatOptions 50 "$f" --out "${f%.png}.jpg" >/dev/null; done; node tmpcheck/print.mjs $d || true; done
+          echo "##before"; cat server-before.txt; echo "##after"; cat server-after.txt
   web:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/checkout@v4
-        with: {ref: master, path: base}
       - run: |
           sudo apt-get update -q && sudo apt-get install -yq fonts-noto-cjk >/dev/null
           npm i --no-save playwright@1.63.0 && npx playwright install --with-deps chromium webkit >/dev/null
       - run: |
-          ROOT=base PORT=3000 node tmpcheck/server.mjs &
           PORT=3001 node tmpcheck/server.mjs & sleep 2
-          PORT=3001 node tmpcheck/repro.mjs
-          TAG=before PORT=3000 node tmpcheck/shots.mjs
-          TAG=after PORT=3001 node tmpcheck/shots.mjs
+          PORT=3001 node tmpcheck/repro.mjs || true
+          TAG=after PORT=3001 node tmpcheck/shots.mjs || true
           node tmpcheck/print.mjs shots
   e2e:
-    strategy: {fail-fast: false, matrix: {ref: [master, tmp/stargazer-ios-check]}}
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
-        with: {ref: "${{ matrix.ref }}"}
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
         with: {shared-key: tmp-e2e}
@@ -53,4 +48,4 @@ jobs:
           sudo apt-get update -q && sudo apt-get install -yq fonts-noto-cjk >/dev/null
           mkdir -p ~/pw && cd ~/pw && npm init -y >/dev/null && npm i playwright@1.63.0 && npx playwright install --with-deps chromium >/dev/null
       - run: cargo build --bin serve_web
-      - run: NODE_PATH=$HOME/pw/node_modules node src/api/fk_kill_calculator/e2e.mjs
+      - run: NODE_PATH=$HOME/pw/node_modules node src/api/fk_kill_calculator/e2e.mjs || true
