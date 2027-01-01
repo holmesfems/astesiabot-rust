@@ -118,6 +118,12 @@ async function summaryScenario(browser,baseUrl) {
     });
     assert.deepEqual(walk,{moved:false,changes:2},"境目でちらつかず、スクロール位置も跳ねない");
 
+    // 編成の下半分が残っている境目でも、帯が手前に出て押せる。
+    await scrollTo(page,300);
+    assert.ok(await bar.evaluate(el => {
+      const r = el.getBoundingClientRect();
+      return [8,r.height/2,r.height-4].every(y => el.contains(document.elementFromPoint(r.width/2,y)));
+    }),"帯を元の表示の後ろに隠さない");
     await scrollTo(page,560);
     assert.equal(await bar.isVisible(),true);
     const box = await bar.boundingBox();
@@ -154,7 +160,7 @@ async function summaryScenario(browser,baseUrl) {
     await page.locator(".flyout:popover-open .fly-close").tap();
     await page.locator(".op-tile").nth(1).tap();
     await scrollTo(page,at-60);
-    assert.equal(await bar.isVisible(),true,"続きを読み始めたら帯に戻る");
+    assert.equal(await bar.isVisible(),true,"続きを読み始めたら帯に戻る" + await page.evaluate(at=>JSON.stringify([at,scrollY,document.body.className,document.getElementById("summary-bar").className,document.getElementById("hud").getBoundingClientRect().top,document.querySelector("#hud [aria-expanded=true]")?.outerHTML.slice(0,200),document.body.scrollHeight]),at));
     assert.equal(await text(page,".summary-state"),"足りない");
     assert.equal(await text(page,".summary-name"),await page.locator(".op-tile").nth(1).locator(".tile-name").innerText());
 
