@@ -15,6 +15,7 @@ import { setupPersonal, updatePersonal } from "./personal.js";
 import { updateGlobal } from "./impact.js";
 import { observeDamage } from "./observatory.js";
 import { installPreviews, resetPreviews } from "./preview.js";
+import { installSummaryBar, updateSummary } from "./summary_bar.js";
 
 // 共通フォームのうち、カードに紐づく設定だけを近くに開く。
 function enemyPanel(live, total) {
@@ -254,6 +255,7 @@ function enhance(live, calc) {
     updateGlobal(panel,calc);
   }
   if (!live) startScreen();
+  updateSummary(calc);
   restoreFlyout();
 }
 
@@ -268,6 +270,7 @@ $("roster-workspace").hidden = !quick && !example;
 if (quick && !example) $("single-workspace").remove();
 installFlyouts();
 installPreviews();
+installSummaryBar();
 // 撃破案は休止。HP やバフの変更時にも候補を探索しない。
 setPageEnhancer(enhance, { suggestions: false });
 // 内訳が短くなっても末尾でスクロール位置を強制的に戻されないようにする。

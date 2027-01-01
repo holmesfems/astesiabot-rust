@@ -1,10 +1,17 @@
 // 一覧のレイアウトに参加しないトップレイヤーで、押した項目の近くに表示する。
 import { icon } from "./icons.js";
+import { pinnedBottom } from "./summary_bar.js";
 
 let active;
 let serial = 0;
 const gap = 7;
 const find = (key) => document.querySelector(`[data-fly="${CSS.escape(key)}"]`);
+
+// 画面のキーボードで入力する欄。編集中はブラウザーが欄を見せるためにページを動かす。
+function typingField(box) {
+  const field = document.activeElement;
+  return box.contains(field) && field.matches("input:not([type=checkbox],[type=radio])") ? field : null;
+}
 
 // 針は選択肢の中での位置を示す。開いている設定だけを装飾し、入力・フォーカスは元のselectに任せる。
 function syncDials(box) {
@@ -56,6 +63,20 @@ function position() {
   const y = down ? rect.bottom + gap : rect.top - gap - height;
   box.style.left = Math.max(left + gap, Math.min(x, left + w - width - gap)) + "px";
   box.style.top = Math.max(top + gap, Math.min(y, top + h - height - gap)) + "px";
+}
+
+// キーボードで見える範囲が縮むと、設定の高さも縮む。入力中の欄をその外に残さない。
+function fitViewport() {
+  if (!active) return;
+  position();
+  const field = typingField(active.box);
+  if (!field) return;
+  const box = active.box.getBoundingClientRect();
+  const rect = field.getBoundingClientRect();
+  const top = box.top + active.box.querySelector(".fly-header").offsetHeight + 2 * gap;
+  const bottom = box.bottom - 2 * gap;
+  if (rect.bottom > bottom) active.box.scrollTop += rect.bottom - bottom;
+  else if (rect.top < top) active.box.scrollTop -= top - rect.top;
 }
 
 const observer = new ResizeObserver(position);
@@ -147,14 +168,16 @@ export function installFlyouts() {
   document.addEventListener("focusin", e => {
     if (active?.box.isConnected && !active.box.contains(e.target) && !active.anchor.contains(e.target)) closeFlyout();
   });
-  window.addEventListener("resize", position);
-  window.visualViewport?.addEventListener("resize", position);
+  window.addEventListener("resize", fitViewport);
+  window.visualViewport?.addEventListener("resize", fitViewport);
+  // iOS はキーボードを出すとき、ページではなく見える範囲だけを下へずらす。
+  window.visualViewport?.addEventListener("scroll", fitViewport);
   window.addEventListener("scroll", e => {
     if (!active || active.box.contains(e.target)) return;
     if (e.target === document || e.target.contains(active.anchor)) {
       const rect = active.anchor.getBoundingClientRect();
-      const edge = active.anchor.closest("#hud") ? 0 : document.getElementById("hud").getBoundingClientRect().bottom;
-      if (rect.bottom < edge || rect.top > innerHeight) closeFlyout();
+      const edge = active.anchor.closest("#hud") ? 0 : pinnedBottom();
+      if (!typingField(active.box) && (rect.bottom < edge || rect.top > innerHeight)) closeFlyout();
       else position();
     }
   },true);
