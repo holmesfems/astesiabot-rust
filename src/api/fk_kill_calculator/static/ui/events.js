@@ -1,25 +1,39 @@
 // フレームキル計算機 — #app に委譲したイベント処理。
 
 import {
+  BASIC_ATTACK,
+  attackKey,
   autoEnableSourcedBuffs,
+  cleanPassiveCustom,
+  enemyWeight,
   findEntry,
+  findModule,
   findOperator,
   makeDefaultExtraParts,
   makeDefaultRow,
   maxLevelForElite,
   normalizeStones,
   resolveEntryValues,
+  setHitGroup,
+  setPassiveCount,
+  syncSkillBuffs,
+  toggledBuffIds,
+  toggledGlobalBuff,
+  toggledInspireSource,
 } from "../engine.js";
 import { ENEMY_PERCENT_FIELDS, ROW_PERCENT_FIELDS, showToast } from "./dom.js";
-import { render, renderLive } from "./page_view.js";
+import { filterBuffs, render, renderLive } from "./page_view.js";
 import { catalogDefaults, partCatalogDefaults, valuesEqual } from "./row_view.js";
 import {
   changeStageDifficulty,
   clearStage,
+  onEnemyAction,
   onStageQueryInput,
+  openEnemyPanel,
   openStageEnemies,
   pickEnemy,
   pickStage,
+  renameEnemy,
   resetEnemyToSource,
   showAllEnemies,
 } from "./stage_events.js";
@@ -28,7 +42,9 @@ import {
   catalog,
   enemyOpen,
   expandedIdx,
+  formation,
   inspireDescOpenIds,
+  inspireOrigin,
   setBuffLevels,
   setBuffPanelOpen,
   setEnemyOpen,
@@ -37,6 +53,7 @@ import {
   shareUrlForState,
   sourceCfg,
   specialDescOpenIdx,
+  stagePicker,
   state,
 } from "./store.js";
 
@@ -51,7 +68,7 @@ function readFieldValue(el, isPercentField) {
 function onEnemyFieldChange(el) {
   const field = el.dataset.field;
   const isPercent = ENEMY_PERCENT_FIELDS.has(field);
-  const value = readFieldValue(el, isPercent);
+  const value = field === "weight" ? enemyWeight(el.valueAsNumber) : readFieldValue(el, isPercent);
   // inputで反映済みの値と同じなら何もしない。フォーカスが外れた瞬間のchangeで
   // 再描画すると、いまクリックされようとしているボタン(↺・共有URL)が差し替わって
   // クリックが失われるため。
@@ -66,14 +83,16 @@ function onOperatorNameChange(idx, name) {
     // 一致しない入力(未確定/誤入力)は無視するが、opId自体はクリアしておく
     // (存在しないオペレーターのまま計算に混ざらないようにする)。
     state.rows[idx] = { ...blankRow() };
+    Object.assign(state, syncSkillBuffs(catalog, state));
     render();
     return;
   }
-  state.rows[idx] = makeDefaultRow(op, 0);
+  state.rows[idx] = makeDefaultRow(op);
   // このオペレーターをsource.operatorIdに持つ条件付きバフ(例: ホルンの「軍事要塞」)を
   // 一度だけ自動でONにする(以後はユーザー操作でOFFにでき、行の他フィールド変更では
   // 再ONにならない。呼び出しタイミングをここ[opId確定時]だけに絞ることで実現している)。
   state.globalBuffIds = autoEnableSourcedBuffs(catalog, state.globalBuffIds || [], op.id);
+  Object.assign(state, syncSkillBuffs(catalog, state, state.rows[idx]));
   render();
 }
 
@@ -105,11 +124,31 @@ function onRowFieldChange(el) {
     onOperatorNameChange(idx, el.value);
     return;
   }
+  if (field === "slashMode" || field === "slashLevel" || field === "slashCount") {
+    row[field] = field === "slashMode" ? el.value : Number(el.value);
+    render();
+    return;
+  }
+  if (field === "slashAtk1" || field === "slashAtk2") {
+    const value = el.valueAsNumber;
+    const atk = Number.isFinite(value) && value >= 0 ? value : null;
+    if (row[field] !== atk) {
+      row[field] = atk;
+      renderLive();
+    }
+    return;
+  }
   if (field === "entryIdx") {
     const op = findOperator(catalog, row.opId);
     const newIdx = Number(el.value);
     const entry = op ? findEntry(op, newIdx) : null;
     row.entryIdx = newIdx;
+    delete row.hitGroups;
+    if (row.receiving) delete row.receiving.angelina_alter;
+    if (row.opId === "char_4165_ctrail" && row.passiveSettings) delete row.passiveSettings["talent1:attackScale"];
+    row.entryKey = newIdx === BASIC_ATTACK ? null : attackKey(entry);
+    Object.assign(state, syncSkillBuffs(catalog, state, row));
+    if (entry?.skill) row.skillLevel = Math.min(row.skillLevel, entry.multiplierByLevel.length);
     // FK対象を選び直しても、選んでいたスキルLvはそのまま保つ(育成状況はスキル間で
     // 揃っていることが多いため)。Lv数の少ないスキルでは値の解決時にクランプされる。
     snapRowToEntry(row, entry);
@@ -135,6 +174,14 @@ function onRowFieldChange(el) {
   }
   if (field === "inspireOn") {
     row.inspireOn = el.checked;
+    render();
+    return;
+  }
+  if (field === "inspireSourceId") {
+    const source = catalog.inspireSources.find(s => s.id === el.value);
+    if (el.value && (!source || source.operatorId === row.opId)) return;
+    if (source) row.inspireSourceId = source.id;
+    else delete row.inspireSourceId;
     render();
     return;
   }
@@ -208,10 +255,7 @@ function onResetField(idx, field, partIndex = 0) {
 function toggleRowBuff(idx, buffId) {
   const row = state.rows[idx];
   if (!row) return;
-  const set = new Set(row.buffIds || []);
-  if (set.has(buffId)) set.delete(buffId);
-  else set.add(buffId);
-  row.buffIds = Array.from(set);
+  row.buffIds = toggledBuffIds(row.buffIds,buffId);
   render();
 }
 
@@ -233,20 +277,7 @@ function clearStones(idx) {
 }
 
 function toggleGlobalBuff(buffId) {
-  const set = new Set(state.globalBuffIds || []);
-  if (set.has(buffId)) {
-    set.delete(buffId);
-  } else {
-    set.add(buffId);
-    // 同じexclusiveGroupの他のバフ(例: 前衛アーミヤの通常/スキル中)は同時に効かないのでOFFにする。
-    const group = (catalog.buffers || []).find((b) => b.id === buffId)?.exclusiveGroup;
-    if (group) {
-      for (const b of catalog.buffers) {
-        if (b.id !== buffId && b.exclusiveGroup === group) set.delete(b.id);
-      }
-    }
-  }
-  state.globalBuffIds = Array.from(set);
+  Object.assign(state, toggledGlobalBuff(catalog, state, buffId, formation.globalBuffIds));
   render();
 }
 
@@ -255,8 +286,10 @@ function toggleGlobalBuff(buffId) {
 function onGlobalBuffLevelChange(el) {
   const buffId = el.dataset.buffId;
   const field = el.dataset.field;
-  if (field === "toggleOn") {
-    setBuffLevels(buffId, { toggleOn: el.checked });
+  if (field === "baseOn") {
+    setBuffLevels(buffId, { baseOff: !el.checked });
+  } else if (el.type === "checkbox") {
+    setBuffLevels(buffId, { [field]: field === "bonusCount" ? Number(el.checked) : el.checked });
   } else if (field === "moduleId") {
     setBuffLevels(buffId, { moduleId: el.value || null });
   } else {
@@ -270,8 +303,7 @@ function onGlobalBuffLevelChange(el) {
 function toggleInspireSource(sourceId) {
   const source = (catalog.inspireSources || []).find((s) => s.id === sourceId);
   if (!source) return;
-  const cfg = sourceCfg(source);
-  setSourceCfg(sourceId, { on: !cfg.on });
+  Object.assign(state, toggledInspireSource(catalog, state, source));
   render();
 }
 
@@ -279,10 +311,7 @@ function toggleSourceBuff(sourceId, buffId) {
   const source = (catalog.inspireSources || []).find((s) => s.id === sourceId);
   if (!source) return;
   const cfg = sourceCfg(source);
-  const set = new Set(cfg.buffIds || []);
-  if (set.has(buffId)) set.delete(buffId);
-  else set.add(buffId);
-  setSourceCfg(sourceId, { buffIds: Array.from(set) });
+  setSourceCfg(sourceId, { buffIds:toggledBuffIds(cfg.buffIds,buffId) });
   render();
 }
 
@@ -305,6 +334,7 @@ function onInspireFieldChange(el) {
   if (field === "skillNum") {
     // スキルを選び直しても、選んでいたスキルLvはそのまま保つ(FK行のentryIdx変更と同じ扱い)。
     setSourceCfg(sourceId, { skillNum: el.value });
+    Object.assign(state, syncSkillBuffs(catalog, state, null, sourceId));
     render();
     return;
   }
@@ -353,9 +383,9 @@ function onInspireFieldChange(el) {
 
 // 札の下の欄を切り替える。欄は常に札のすぐ下から見せるので、ページの先頭へ戻す。
 // 敵のHPが入っていれば敵の欄は閉じる(開いたままだと、選んだ欄が画面の外へ押し出される)。
-function showPanel({ row = expandedIdx, buffs = false }) {
+function showPanel({ row = expandedIdx, buffs = false, origin = null }) {
   setExpandedIdx(row);
-  setBuffPanelOpen(buffs);
+  setBuffPanelOpen(buffs, origin);
   if (state.enemy.hp > 0) setEnemyOpen(false);
   render();
   window.scrollTo(0, 0);
@@ -369,12 +399,14 @@ function addRow() {
 
 function dupRow(idx) {
   const copy = JSON.parse(JSON.stringify(state.rows[idx]));
+  delete copy.solo;
   state.rows.splice(idx + 1, 0, copy);
   showPanel({ row: idx + 1 });
 }
 
 function delRow(idx) {
   state.rows.splice(idx, 1);
+  Object.assign(state, syncSkillBuffs(catalog, state));
   showPanel({ row: state.rows.length ? Math.min(idx, state.rows.length - 1) : null });
 }
 
@@ -384,12 +416,59 @@ function toggleEnemy() {
   window.scrollTo(0, 0);
 }
 
+function focusBard(bardId) {
+  const key = CSS.escape(bardId);
+  const query = document.getElementById("buff-search");
+  if (query) { query.value = ""; filterBuffs(query); }
+  const anchor = document.querySelector(`[data-fly="bard-${key}"]`);
+  const skill = document.querySelector(`select[data-source-id="${key}"][data-field="skillNum"]`);
+  (anchor ?? skill)?.scrollIntoView({block:"center"});
+  anchor?.click();
+  skill?.focus({preventScroll:true});
+}
+
+// 育成を他の行・鼓舞から参照するカードでは、参照元と同じフォームへ案内する。
+function focusSource(idx, bardId, target) {
+  if (bardId) {
+    showPanel({ buffs:true });
+    focusBard(bardId);
+  } else if (state.rows[idx]?.opId) {
+    showPanel({row:idx});
+    const skill = target === "skillLevel";
+    const anchor = document.querySelector(skill ? '[data-fly="auto"]' : '[data-fly="growth"]');
+    anchor?.scrollIntoView({block:"center"});
+    anchor?.click();
+    document.querySelector(`.row-expanded [data-role="row"][data-field="${skill ? "skillLevel" : "elite"}"]`)?.focus();
+  }
+}
+
+let shareAttempt = 0;
 async function shareUrl() {
+  // 連打時は直近のコピーだけが表示の更新と解除を行う。
+  const attempt = ++shareAttempt;
+  const feedback = document.getElementById("share-feedback");
+  if (feedback) feedback.textContent = "";
+  let url;
   try {
-    await navigator.clipboard.writeText(shareUrlForState());
-    showToast("URLをコピーしました");
+    url = shareUrlForState();
+    await navigator.clipboard.writeText(url);
+    if (attempt !== shareAttempt) return;
+    if (!feedback) return showToast("URLをコピーしました");
+    feedback.textContent = "✓ コピーしました";
+    setTimeout(() => {
+      if (attempt === shareAttempt) feedback.textContent = "";
+    },1600);
   } catch {
-    showToast("コピーに失敗しました（手動でコピーしてください）");
+    if (attempt !== shareAttempt) return;
+    const dialog = document.getElementById("share-fallback");
+    if (!url) return showToast("共有URLを作成できませんでした");
+    if (!dialog) return showToast("コピーに失敗しました（手動でコピーしてください）");
+    const input = dialog.querySelector("input");
+    input.value = url;
+    dialog.showModal();
+    // 長いリンクでも冒頭のドメインが見える向きで全選択する。
+    input.setSelectionRange(0,url.length,"backward");
+    input.scrollLeft = 0;
   }
 }
 
@@ -404,6 +483,11 @@ function isDatalistPick(ev) {
 export function onAppInput(ev) {
   const el = ev.target;
   if (!el.dataset) return;
+  if (el.id === "enemy-name") {
+    stagePicker.renameText = el.value;
+    el.setCustomValidity("");
+    return;
+  }
   // オペレーター名入力は「値がop.nameから導出される」フィールドなので、毎キー入力で
   // 再描画してしまうと確定前の文字列がop.nameで即座に上書きされ、入力できなくなる。
   // 確定は"change"（blur/Enter）に任せ、打鍵の"input"では何もしない。
@@ -414,15 +498,105 @@ export function onAppInput(ev) {
     }
     return;
   }
-  if (el.dataset.role === "stage") onStageQueryInput(el);
+  if (el.dataset.role === "buff-search") filterBuffs(el);
+  else if (el.dataset.role === "stage") onStageQueryInput(el);
   else if (el.dataset.role === "enemy") onEnemyFieldChange(el);
   else if (el.dataset.role === "row" && el.tagName === "INPUT" && el.type !== "checkbox") onRowFieldChange(el);
   else if (el.dataset.role === "inspire" && el.tagName === "INPUT" && el.type !== "checkbox") onInspireFieldChange(el);
 }
 
+export function onAppSubmit(ev) {
+  const form = ev.target;
+  if (form.dataset.role === "rename-enemy") {
+    ev.preventDefault();
+    renameEnemy(form.querySelector("#enemy-name"));
+    return;
+  }
+  if (form.dataset.role !== "passive-edit") return;
+  ev.preventDefault();
+  const row = state.rows[Number(form.dataset.idx)];
+  const op = row && findOperator(catalog, row.opId);
+  const id = form.dataset.group;
+  if (!op?.passives?.some((g) => g.id === id)) return;
+  const custom = { ...row.passiveCustom };
+  if (ev.submitter?.name === "clear") delete custom[id];
+  else {
+    const stat = form.elements.namedItem("stat").value;
+    const value = form.elements.namedItem("value").valueAsNumber;
+    const item = cleanPassiveCustom(op, { [id]: { stat, value } })[id];
+    if (!item) {
+      showToast("補正値を確認してください。防御・術耐性の無視率と最低保証は100%まで、追加Hit数は1〜100の整数です。");
+      return;
+    }
+    custom[id] = item;
+  }
+  row.passiveCustom = custom;
+  if (row.passiveSettings) delete row.passiveSettings[id + ":custom"];
+  form.closest("details").open = false;
+  render();
+}
+
 export function onAppChange(ev) {
   const el = ev.target;
   if (!el.dataset) return;
+  if (el.dataset.role === "status" && el.dataset.field === "flying") {
+    state.enemy.flying = el.checked;
+    if (el.checked) state.enemy.levitate = false;
+    render();
+    return;
+  }
+  if (el.id === "enemy-weight") el.value = enemyWeight(el.valueAsNumber) ?? "";
+  if (el.dataset.role === "passive-growth") {
+    const row = state.rows[Number(el.dataset.idx)];
+    if (!row) return;
+    if (el.dataset.growth === "potential") {
+      row.potential = Number(el.value);
+    } else if (!el.value) {
+      row.moduleId = null;
+    } else {
+      const [moduleId, lv] = el.value.split(":");
+      if (!findModule(findOperator(catalog, row.opId), moduleId) || !["1","2","3"].includes(lv)) return;
+      row.moduleId = moduleId;
+      row.moduleLv = Number(lv);
+    }
+    render();
+    return;
+  }
+  if (el.dataset.role === "hit-group") {
+    const row = state.rows[Number(el.dataset.idx)];
+    const entry = row && findEntry(findOperator(catalog,row.opId),row.entryIdx);
+    if (!entry) return;
+    setHitGroup(entry,row,Number(el.dataset.group),el.type === "checkbox" ? el.checked : Number(el.value));
+    render();
+    return;
+  }
+  if (el.dataset.role === "receiving") {
+    const { buffId, idx, sourceId } = el.dataset;
+    // 鼓舞をまだONにしていなくても、発生元の設定画面で受け取り条件を編集できる。
+    if (sourceId) {
+      const receiving = { ...state.inspire?.sources?.[sourceId]?.receiving, [buffId]: el.checked };
+      setSourceCfg(sourceId, { receiving });
+      render();
+      return;
+    }
+    const row = state.rows[Number(idx)];
+    if (!row) return;
+    row.receiving = { ...row.receiving, [buffId]: el.checked };
+    if (buffId === "angelina_alter" && row.opId === "char_4165_ctrail" && row.passiveSettings) {
+      delete row.passiveSettings["talent1:attackScale"];
+    }
+    render();
+    return;
+  }
+  if (el.dataset.role === "passive") {
+    const row = state.rows[Number(el.dataset.idx)];
+    const op = row && findOperator(catalog, row.opId);
+    if (!op) return;
+    const count = el.type === "checkbox" ? el.checked : Number(el.value);
+    setPassiveCount(op, row, el.dataset.passive, count);
+    render();
+    return;
+  }
   if (el.dataset.role === "enemy") onEnemyFieldChange(el);
   else if (el.dataset.role === "row") onRowFieldChange(el);
   else if (el.dataset.role === "inspire") onInspireFieldChange(el);
@@ -435,6 +609,21 @@ export function onAppClick(ev) {
   const action = btn.dataset.action;
   const idx = btn.dataset.idx !== undefined ? Number(btn.dataset.idx) : null;
   switch (action) {
+    case "reset-wind-eye": {
+      const id = btn.dataset.sourceId;
+      const row = id ? state.inspire?.sources?.[id] : state.rows[idx];
+      if (!row?.receiving) break;
+      row.receiving = { ...row.receiving };
+      delete row.receiving.silverash_alter;
+      render();
+      break;
+    }
+    case "select-groups": {
+      const select = btn.closest(".row-expanded").querySelector('[data-field="entryIdx"]');
+      select.value = btn.dataset.entry;
+      onRowFieldChange(select);
+      break;
+    }
     case "add-row":
       addRow();
       break;
@@ -450,8 +639,82 @@ export function onAppClick(ev) {
     case "open-buffs":
       showPanel({ buffs: true });
       break;
+    case "open-inspire": {
+      if (!state.rows[idx]?.opId) break;
+      const origin = { field:btn.dataset.field, top:window.scrollY };
+      showPanel({ row:idx, buffs:true, origin });
+      if (btn.dataset.sourceId) focusBard(btn.dataset.sourceId);
+      else {
+        // 通常版で敵の入力欄が開いていると鼓舞が画面外になるので、一覧の先頭に合わせる。
+        if (document.querySelector("#hud.hud-open")) {
+          document.getElementById("global-buffs-section").scrollIntoView({block:"start"});
+        }
+        document.querySelector('[data-action="back-from-inspire"]')?.focus({preventScroll:true});
+      }
+      break;
+    }
+    case "back-from-inspire": {
+      const origin = inspireOrigin;
+      if (!origin) break;
+      showPanel({ row:expandedIdx });
+      const link = document.querySelector(`[data-action="open-inspire"][data-field="${CSS.escape(origin.field)}"]`) ??
+        document.querySelector('[data-field="inspire-list"]');
+      window.scrollTo(0,origin.top);
+      link?.focus({preventScroll:true});
+      if (link) {
+        const rect = link.getBoundingClientRect();
+        if (rect.top < document.getElementById("hud").getBoundingClientRect().bottom || rect.bottom > innerHeight) {
+          link.scrollIntoView({block:"center"});
+        }
+      }
+      break;
+    }
     case "toggle-enemy":
       toggleEnemy();
+      break;
+    case "focus-enemy": {
+      const plate = document.getElementById("enemy-plate");
+      if (plate.getAttribute("aria-expanded") !== "true") plate.click();
+      if (stagePicker.mode) openEnemyPanel("");
+      const field = document.getElementById("enemy-" + btn.dataset.target);
+      if (!field) break;
+      const focus = field.disabled ? document.getElementById("enemy-status-title") : field;
+      focus.focus({ preventScroll: true });
+      if (focus.type === "number") focus.select();
+      field.scrollIntoView({ block: "nearest" });
+      break;
+    }
+    case "focus-source":
+      focusSource(idx, btn.dataset.sourceId, btn.dataset.target);
+      break;
+    case "focus-kills": {
+      if (state.rows[idx]?.opId !== "char_4145_ulpia") break;
+      showPanel({row:idx});
+      document.querySelector('.detail-nav [data-section="traits"][aria-expanded="false"]')?.click();
+      const field = document.querySelector('select[data-passive="talent2:atkFlat"]');
+      field?.scrollIntoView({block:"center"});
+      field?.focus({preventScroll:true});
+      break;
+    }
+    case "toggle-enemy-status": {
+      const key = btn.dataset.field;
+      if (!["weightless", "cold", "frozen", "levitate"].includes(key) || btn.disabled) break;
+      state.enemy[key] = btn.getAttribute("aria-pressed") !== "true";
+      if (key === "cold" || key === "frozen") {
+        const other = key === "cold" ? "frozen" : "cold";
+        state.enemy[other] = false;
+        // 寒冷と凍結は同じ素質の別の倍率。範囲に入れたノーシスは状態変更に追従する。
+        if (state.enemy[key] && state.globalBuffIds.includes("gnosis_" + other)) {
+          toggleGlobalBuff("gnosis_" + key);
+          break;
+        }
+      }
+      render();
+      break;
+    }
+    case "auto-weightless":
+      delete state.enemy.weightless;
+      render();
       break;
     case "reset-field":
       onResetField(idx, btn.dataset.field, btn.dataset.part ? Number(btn.dataset.part) : 0);
@@ -511,6 +774,7 @@ export function onAppClick(ev) {
       break;
     }
     default:
+      if (btn.closest("#enemy-section")) onEnemyAction(btn);
       break;
   }
 }

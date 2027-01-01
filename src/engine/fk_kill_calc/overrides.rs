@@ -91,7 +91,7 @@ use indexmap::IndexMap;
 use serde::Deserialize;
 use std::sync::OnceLock;
 
-use super::dto::DamageType;
+use super::dto::{AttackScope, DamageType};
 
 /// 特殊強化の乗算系(`mul_multiplier`。素質値テーブル参照)。
 /// フィールドの意味はファイル冒頭コメント参照。
@@ -144,12 +144,24 @@ pub struct OverrideVariant {
     /// スキルLv別に倍率を追従させたい場合、固定`multiplier`の代わりにこのキー名
     /// (そのスキルのblackboardキー)を指定する。`multiplier`と同時指定は不可。
     pub multiplier_key: Option<String>,
+    /// 倍率をさらに増やす係数（最終撃・飛行ユニットへの特効など）。
+    pub multiplier_factor_key: Option<String>,
     pub self_atk_pct: Option<f64>,
+    /// 段階別の自己強化など、通常のatk以外のレベル別キー。
+    pub self_atk_pct_key: Option<String>,
+    /// 攻撃力上昇の重複数をレベル別に掛ける（ファントムS2の初撃など）。
+    pub self_atk_pct_factor_key: Option<String>,
     /// Autoのスキルレベル別セルフ%("atk"キー)にこの係数を掛けた値を採用する。
     /// 各レベルの値は小数第4位に丸める(浮動小数のドリフト対策)。`self_atk_pct`と
     /// 同時指定は不可。
     pub self_atk_pct_factor: Option<f64>,
     pub hits: Option<u32>,
+    /// 1回分の計算対象。自動推定が難しい場合に指定。
+    pub scope: Option<AttackScope>,
+    /// FKシートと同じスキルの別の攻撃（例：配置後の通常攻撃）。
+    /// FK情報は付けず、従来のFK番号を変えないようスキル欄に追加する。
+    #[serde(default)]
+    pub skill_only: bool,
     pub damage_type: Option<DamageType>,
     #[serde(default)]
     pub tags: Option<Vec<String>>,

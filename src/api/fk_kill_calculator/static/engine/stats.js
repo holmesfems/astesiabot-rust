@@ -155,6 +155,15 @@ export function normalizePotentialRank(v) {
   return typeof v === "number" && v >= 0 && v <= 5 ? v : 5;
 }
 
+/** 初回の配置コスト。再配置・戦闘中のコスト変化は受け手側で手動指定する。 */
+export function deploymentCost(op, row) {
+  const base = op?.costByElite?.[effectiveElite(op, row)];
+  if (!Number.isFinite(base)) return null;
+  const potential = op.costPotentialByRank?.[row.potential ?? 5] ?? 0;
+  const module = findModule(op, effectiveModuleId(op, row));
+  return base + potential + (module?.costByLevel?.[(row.moduleLv ?? 3) - 1] ?? 0);
+}
+
 /** atk = ベースATK(昇進/レベル/信頼度) + (潜在) + (モジュール。装備可能な場合のみ)。 */
 export function resolveAtk(op, row) {
   const elite = effectiveElite(op, row);
@@ -174,8 +183,15 @@ export function resolveDefEff(enemy, ignoreDef) {
   return Math.max(enemy.def * (1 - enemy.defPct) - enemy.defFlat - ignoreDef, 0);
 }
 
+export const FROZEN_RES_DOWN = 15;
+
+// 凍結の固定低下は割合低下・無視より先。保存した術耐性や手入力のデバフは書き換えない。
+export function reducedRes(enemy) {
+  return enemy.res - enemy.resFlat - (enemy.frozen && !enemy.frozenImmune ? FROZEN_RES_DOWN : 0);
+}
+
 /** 敵の術耐性有効値(resEff)。0〜100にクランプする。 */
 export function resolveResEff(enemy) {
-  const raw = enemy.res - enemy.resFlat;
+  const raw = reducedRes(enemy);
   return Math.min(Math.max(raw, 0), 100);
 }

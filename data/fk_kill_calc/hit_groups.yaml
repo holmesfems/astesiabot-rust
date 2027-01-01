@@ -1,0 +1,140 @@
+# 同じ対象に段ごとの命中を指定する攻撃。skill_data.json のキーを使い、倍率は固定しない。
+# hits はその段の上限（省略で1）。initial 省略時は全弾。off は条件付きで初期OFF。
+# extra は本体と別のダメージで、攻撃時の追撃をさらに発生させない。詳細は HIT_GROUPS.md。
+
+# 焔狐竜オーキッド S1。チャージの有無で2段目が変わる。敵1体への命中本数は個別に扱う。
+skchr_orchd2_1:
+  - { label: 剛射, scale: atk_scale_1, damage: physical, hits: 4 }
+  - { label: 剛連射, scale: atk_scale_2, damage: physical, hits: 5, unlock: 4, hint: チャージを追加で1回消費 }
+skchr_orchd2_2:
+  - { label: 1射目, scale: "attack@atk_scale_loop", damage: physical, hits: 3 }
+  - { label: 2射目, scale: "attack@atk_scale_loop", damage: physical, hits: 4 }
+  - { label: 3射目, scale: "attack@atk_scale_loop", damage: physical, hits: 5 }
+  - { label: 着地時, scale: "attack@atk_scale_end", damage: physical, grounded: true, hint: 離陸中のバフは対象外 }
+
+# 連撃・最後の一撃
+skchr_zuole_3:
+  - { label: 1〜6撃目, scale: atk_scale, damage: physical, hits: 6 }
+  - { label: 最終撃, scale: atk_scale, factor: last_atk_bonus, damage: physical }
+skchr_blkkgt_3:
+  - { label: 1〜10撃目, scale: d_atk_scale, damage: physical, hits: 10 }
+  - { label: 最終撃, scale: e_atk_scale_end, damage: physical }
+skchr_amiya2_2:
+  - { label: 1〜9撃目, scale: atk_scale, damage: arts, hits: 9, hint: 撃破による攻撃力上昇は手動 }
+  - { label: 最終撃, scale: atk_scale_2, damage: "true" }
+skchr_irene_3:
+  - { label: 初撃, scale: atk_scale, damage: physical, hint: 地上の敵 }
+  - { label: 砲撃, scale: multi_atk_scale, damage: physical, hits_key: multi_times, hint: 同じ敵に当たる回数 }
+skchr_aigis_2:
+  - { label: ミサイル, scale: atk_scale, damage: physical, hits_key: times }
+  - { label: キック, scale: kick_atk_scale, damage: physical }
+skchr_yukari_1:
+  - { label: 矢, scale: multi_atk_scale, damage: arts, hits: 3 }
+  - { label: 範囲攻撃, scale: final_atk_scale, damage: arts }
+skchr_amoris_1:
+  - { label: 1撃目, scale: "attack@atk_scale_heavy", damage: physical }
+  - { label: 2・3撃目, scale: "attack@atk_scale_light", damage: physical, hits: 2 }
+skchr_amoris_2:
+  - { label: 1・5撃目, scale: "attack@atk_scale_heavy", damage: physical, hits: 2 }
+  - { label: その他の6撃, scale: "attack@atk_scale_light", damage: physical, hits: 6, hint: ランダム対象 }
+skchr_catap2_2:
+  - { label: 戦術換装, scale: "attack@extra_physic_atk_scale", damage: physical }
+  - { label: 追加術, scale: "attack@extra_magic_atk_scale", damage: arts, hits: 5, initial: 1, hint: 消費チャージ数, extra: true }
+
+# 一度に出る弾でも経路や追尾先が異なる。
+skchr_oblvns_1:
+  - { label: 音符1, scale: atk_scale, damage: arts }
+  - { label: 音符2, scale: atk_scale_2, damage: arts }
+  - { label: 音符3, scale: atk_scale_3, damage: arts }
+  - { label: 音符4, scale: atk_scale_4, damage: arts }
+  - { label: 音符5, scale: atk_scale_5, damage: arts }
+  - { label: 音符6, scale: atk_scale_6, damage: arts }
+  - { label: 音符7, scale: atk_scale_7, damage: arts }
+  - { label: 音符8, scale: atk_scale_8, damage: arts }
+skchr_oblvns_3:
+  - { label: ピアノ, scale: "attack@atk_scale", damage: physical, hits: 2, hint: 術耐性が最も高い敵 }
+  - { label: オルガン, scale: "attack@atk_scale", damage: arts, hits: 2, hint: 防御力が最も高い敵 }
+skchr_ash_3:
+  - { label: 直撃, scale: atk_scale, damage: physical }
+  - { label: 通常爆発, scale: not_hitwall_scale, damage: physical, exclusive: true, extra: true }
+  - { label: 高台で爆発, scale: hitwall_scale, damage: physical, exclusive: true, off: true, extra: true }
+skchr_toddi_2:
+  - { label: 竜矢, scale: "attack@atk_scale", damage: physical }
+  - { label: 時間差爆発, scale: "attack@splash_atk_scale", damage: physical, extra: true }
+skchr_narant_2:
+  - { label: 往路, scale: "attack@atk_scale", damage: physical }
+  - { label: 復路, scale: "attack@atk_scale_comeback", damage: physical, hint: 帰りに通過した敵 }
+skchr_narant_3:
+  - { label: 投擲物, scale: "attack@atk_scale", damage: physical, hits_key: cnt }
+  - { label: 全回収時, scale: atk_scale_aoe, damage: physical, off: true, hint: 周囲8マス以内, extra: true }
+skchr_angel2_3:
+  - { label: 連射, scale: "attack@atk_scale", damage: physical, hits: 5 }
+  - { label: 配達先座標, scale: "attack@cannon_atk_scale", damage: physical, off: true, hint: 座標の配置時のみ。素質の爆撃とは別, extra: true }
+skchr_rfrost_2:
+  - { label: ウェルカムマット, scale: trap_atk_scale, damage: physical, extra: true }
+  - { label: 追加射撃, scale: atk_scale, damage: physical, hits_key: times, hint: 攻撃範囲内の敵 }
+skchr_firwhl_1:
+  - { label: 初撃, scale: atk_scale, damage: physical }
+  - { label: 燃焼, scale: burn.atk_scale, damage: arts, hits_key: burn_duration, off: true, hint: 1秒ごとに1回, extra: true }
+skchr_liesel_2:
+  - { label: 初撃, scale: atk_scale, damage: arts, hint: 同じ敵への1回分 }
+  - { label: 継続術, scale: "liesel_s_2[dot].atk_scale", damage: arts, hits_key: "liesel_s_2[dot].duration", off: true, hint: 1秒ごとに1回, extra: true }
+
+# 条件付きの別ダメージ。損傷の蓄積値は直撃ダメージに含めない。
+skchr_aroma_1:
+  - { label: 本体, scale: atk_scale, damage: arts }
+  - { label: 追加術, scale: atk_scale_to_fly, damage: arts, off: true, hint: 空中の敵, extra: true }
+skchr_aphris_3:
+  - { label: 本体, scale: "attack@atk_scale", damage: arts }
+  - { label: 追加術, scale: "attack@extra_atk_scale", damage: arts, off: true, hint: 中継器を経由, extra: true }
+skchr_botany_1:
+  - { label: 本体, scale: atk_scale, damage: arts }
+  - { label: 追加術, scale: botany_s1_extra.atk_scale, damage: arts, off: true, hint: 侵蝕損傷なし, extra: true }
+skchr_ghost2_3:
+  - { label: 本体, scale: normal, damage: physical }
+  - { label: 追加物理, scale: "attack@atk_scale_ex", damage: physical, off: true, hint: 敵のHP割合が自身以上, extra: true }
+skchr_saga_3:
+  - { label: 本体, scale: normal, damage: physical }
+  - { label: 追加攻撃, scale: normal, damage: physical, off: true, hint: 敵のHPが半分以下 }
+skchr_lolxh_2:
+  - { label: 通常攻撃, scale: normal, damage: physical }
+  - { label: 追加攻撃, scale: normal, damage: physical, off: true, skill_ignore_def: true, hint: 敵のHPが半分未満 }
+skchr_ju_2:
+  - { label: 通常攻撃, scale: normal, damage: physical }
+  - { label: 追加物理, scale: atk_scale_s2_extra, damage: physical, off: true, hint: HP半分未満の敵ごとに1回, extra: true }
+skchr_vigil_3:
+  - { label: 本人の射撃, scale: normal, damage: physical, hits: 3 }
+  - { label: 追加術, scale: "attack@vigil_s_3.atk_scale", damage: arts, hits: 3, off: true, hint: 狼の群れがブロック中に発生した回数, extra: true }
+skchr_hbound_2:
+  - { label: 錬金ユニット, scale: atk_scale, damage: arts, scope: tick, hint: 地上の敵への1秒分 }
+  - { label: 追加術, scale: heavy_atk_scale, damage: arts, off: true, hint: 重量ランク3以上, extra: true }
+skchr_siege2_1:
+  - { label: 通常攻撃, scale: normal, damage: arts }
+  - { label: 追加確定, scale: atk_scale, damage: "true", hint: 隣接4マスの地上の敵, extra: true }
+skchr_pedro_1:
+  - { label: 初撃, scale: atk_scale, damage: physical }
+  - { label: 連動効果, scale: debuff_atk_scale, damage: arts, off: true, hint: 対象が術ダメージを受けた時, extra: true }
+skchr_kaitou_1:
+  - { label: 通常攻撃, scale: normal, damage: arts }
+  - { label: 追加元素, scale: "attack@extra_ep_damage_scale", damage: elemental, off: true, hint: 壊死損傷の爆発中, extra: true }
+skchr_kaitou_2:
+  - { label: 通常攻撃, scale: normal, damage: arts }
+  - { label: 追加元素, scale: "attack@extra_ep_damage_scale", damage: elemental, off: true, hint: 壊死損傷の爆発中, extra: true }
+skchr_nymph_1:
+  - { label: 通常攻撃, scale: normal, damage: arts }
+  - { label: 追加元素, scale: "attack@extra_ep_damage_scale", damage: elemental, off: true, hint: 壊死損傷の爆発中, extra: true }
+skchr_warmy_2:
+  - { label: 通常攻撃, scale: normal, damage: arts }
+  - { label: 追加元素, scale: "attack@ep_damage_scale", damage: elemental, off: true, hint: OC・灼熱損傷の爆発中, extra: true }
+skchr_blaze2_3:
+  - { label: 範囲攻撃, scale: normal, damage: arts }
+  - { label: 追加元素, scale: "attack@atk_scale", damage: elemental, off: true, hint: 灼熱損傷の爆発中, extra: true }
+skchr_mantra_1:
+  - { label: 本体, scale: atk_scale, damage: arts }
+  - { label: 追加元素, scale: element_atk_scale, damage: elemental, off: true, hint: 神経損傷の爆発中, extra: true }
+skchr_mantra_2:
+  - { label: 主対象, scale: "attack@atk_scale", damage: arts }
+  - { label: 追加元素, scale: "attack@element_atk_scale", damage: elemental, off: true, hint: 主対象が神経損傷の爆発中, extra: true }
+skchr_christ_2:
+  - { label: 霊体の攻撃, scale: atk_scale, damage: arts, scope: tick, hint: 1秒分 }
+  - { label: 追加元素, scale: atk_scale_ep, damage: elemental, off: true, hint: 神経損傷の爆発中, extra: true }

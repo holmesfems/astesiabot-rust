@@ -26,6 +26,11 @@
 # battle_equip_table.json blackboard)を出典とする補正であり、ゲームデータ更新で
 # 機械側の値が変わったら見直すこと。
 #
+# FK未掲載のスキルもスキル説明とレベル別blackboardを参照して補正できる。
+# multiplier_key / self_atk_pct_key に対応する *_factor_key は同じLvの係数を乗算する。
+# scope は attack / tick / noDamage / manual。後二者は hits: 0 と組み合わせる。
+# skill_only は同じ技の別の攻撃をFK情報なしで追加する。note は画面に表示する。
+#
 # `combined: true`(省略時false): 同じskill_num内でcombined:trueのバリアントは、
 # 個別に選ぶ選択肢ではなく「同時に発生する複数のダメージパーツ」として1つのFkEntryに
 # まとめる(例: ホルンS2の物理+術)。1つ目のバリアントがパーツ0(FkEntryのトップレベル
@@ -33,6 +38,11 @@
 # は先頭バリアントのものだけを使う(Hit数は1回の攻撃で全パーツが同時に出るため全パーツ共通。
 # 2番目以降が持っていてはいけない。持たせるとドリフト
 # 検知テストが落ちる)。default_moduleは先頭と同値なら2番目以降が持っていてもよい。
+
+# サンドレコナーS2の攻撃力上昇は召喚物のみ。本人の攻撃と付与斬撃には含めない。
+char_4140_lasher:
+  "2":
+    - { self_atk_pct: 0, note: "本人の通常攻撃1回分。攻撃力上昇はカラクリ羽獣のみに適用されます。" }
 
 # Ash(char_456_ash) スキル3「ブリーチング弾」: 直撃/貫通後の爆発/高台への直撃、という
 # 3種類のダメージ判定を1スキルで持つ。blackboardの`atk_scale`(直撃)は機械側の自動判定と
@@ -43,6 +53,9 @@
 # (300%=atk_scale[L1=2.0〜L10=3.0]、400%=not_hitwall_scale[L1=3.0〜L10=4.0]、
 # 800%=hitwall_scale[L1=6.0〜L10=8.0]。実データ確認済み)。
 char_456_ash:
+  "2":
+    - { label: "スタン中の敵", hits: 1 }
+    - { label: "スタンしていない敵", multiplier: 1, hits: 1 }
   "3":
     - { label: "300%", multiplier_key: atk_scale }
     - { label: "400%", multiplier_key: not_hitwall_scale }
@@ -69,6 +82,9 @@ char_4039_horn:
   "2":
     - { label: "物理", multiplier_key: "attack@s2.atk_scale", damage_type: physical, hits: 5, default_module: uniequip_002_horn, combined: true }
     - { label: "術",   multiplier_key: "attack@s2.magic_atk_scale", damage_type: arts,     default_module: uniequip_002_horn, combined: true }
+  "3":
+    - { label: "通常時" }
+    - { label: "オーバードライブ", self_atk_pct_key: "horn_s_3[overload_start].atk" }
 
 # ブレイズ(char_017_huang) スキル3「ボイリングバースト」: blackboardのダメージ倍率キーが
 # `atk_scale`ではなく`damage_by_atk_scale`(値4.0)。この名前は末尾が"atk_scale"のため
@@ -104,7 +120,8 @@ char_017_huang:
           requires_module: "uniequip_002_huang",
           add_self_atk_pct_by_module_level: [0.0, 0.04, 0.06],
         },
-        note: "self_atk_pct_factor(0.89)はバグにより理論値の8/9しか反映されない実測値の係数(特殊強化の有無に関わらず常に適用)。Autoのスキルレベル別セルフ%(atk)に掛ける: 特化3(L10)=0.8×0.89=0.712、SLv7(L7)=0.6×0.89=0.534。特殊強化「待機ボーナス」はモジュールX(uniequip_002_huang)をLv2以上で装備している時だけ+4%(Lv2)/+6%(Lv3)を加算する(置き換えでなく加算。出典: battle_equip_table.jsonのuniequip_002_huang、blackboardキー`huang_t_2[e_002_atk].atk`。Lv1は素質強化自体が付かないので0)。multiplierはblackboardのdamage_by_atk_scale(スキルLv別。L10=4.0)を自動判定でそのまま採用。",
+        # self_atk_pct_factor(0.89)はバグにより理論値の8/9しか反映されない実測値の係数(特殊強化の有無に関わらず常に適用)。Autoのスキルレベル別セルフ%(atk)に掛ける: 特化3(L10)=0.8×0.89=0.712、SLv7(L7)=0.6×0.89=0.534。特殊強化「待機ボーナス」はモジュールX(uniequip_002_huang)をLv2以上で装備している時だけ+4%(Lv2)/+6%(Lv3)を加算する(置き換えでなく加算。出典: battle_equip_table.jsonのuniequip_002_huang、blackboardキー`huang_t_2[e_002_atk].atk`。Lv1は素質強化自体が付かないので0)。multiplierはblackboardのdamage_by_atk_scale(スキルLv別。L10=4.0)を自動判定でそのまま採用。
+        note: "攻撃力上昇は実測に基づきスキル値の89%で計算します。待機ボーナスはモジュールXのLv2以上で加算されます。",
       }
 
 # 濁心スカジ(char_1012_skadi2)はFKするオペレーターではなく、味方への鼓舞(インスパイア)を
@@ -141,7 +158,8 @@ char_158_milu:
           description: "条件を満たした敵に攻撃した時、攻撃力が上昇する(モジュールYでさらに上昇)",
           mul_multiplier: { talent: 0, key: "atk_scale" },
         },
-        note: "通常時(3.0)はblackboardのatk_scaleをAutoでそのまま採用。特殊強化ON時はmultiplier(3.0)に素質「暗殺者」由来の係数(行自身の昇進/潜在/実効モジュールで解決)を乗算する: E1=1.2/1.25、E2=1.4/1.45(いずれも潜在1〜4/5〜6)、モジュールY(uniequip_002_milu)装備時はLv1=E2基礎値のまま/Lv2=1.45,1.5/Lv3=1.5,1.55(出典: character_table.json talents + battle_equip_table.json uniequip_002_milu blackboard`atk_scale`)。E0は素質自体が未解放なので係数は常に×1。",
+        # 通常時(3.0)はblackboardのatk_scaleをAutoでそのまま採用。特殊強化ON時はmultiplier(3.0)に素質「暗殺者」由来の係数(行自身の昇進/潜在/実効モジュールで解決)を乗算する: E1=1.2/1.25、E2=1.4/1.45(いずれも潜在1〜4/5〜6)、モジュールY(uniequip_002_milu)装備時はLv1=E2基礎値のまま/Lv2=1.45,1.5/Lv3=1.5,1.55(出典: character_table.json talents + battle_equip_table.json uniequip_002_milu blackboard`atk_scale`)。E0は素質自体が未解放なので係数は常に×1。
+        note: "通常の爆撃1発分。「暗殺者」を有効にすると、昇進・潜在・モジュールに応じて倍率が変化します。",
       }
 
 # ウィーディ(char_400_weedy) スキル3「液体窒素砲」: blackboardは"atk_scale"=3.5のみで、
@@ -164,7 +182,8 @@ char_400_weedy:
           requires_module: "uniequip_002_weedy",
           add_self_atk_pct_by_module_level: [0.0, 0.15, 0.2],
         },
-        note: "通常時(蓄水砲が周囲に無い/モジュールX未装備)はself_atk_pct=0(Auto)。特殊強化ON時はモジュールX(uniequip_002_weedy)をLv2以上で装備している時だけ+15%(Lv2)/+20%(Lv3)を加算する(置き換えでなく加算。出典: battle_equip_table.jsonのuniequip_002_weedy、素質「蓄水炮強化」のblackboardキー`atk`。Lv1は素質強化自体が付かないので0)。",
+        # 通常時(蓄水砲が周囲に無い/モジュールX未装備)はself_atk_pct=0(Auto)。特殊強化ON時はモジュールX(uniequip_002_weedy)をLv2以上で装備している時だけ+15%(Lv2)/+20%(Lv3)を加算する(置き換えでなく加算。出典: battle_equip_table.jsonのuniequip_002_weedy、素質「蓄水炮強化」のblackboardキー`atk`。Lv1は素質強化自体が付かないので0)。
+        note: "蓄水砲が隣接している場合の攻撃力上昇は、モジュールXのLv2以上で特殊強化を有効にすると加算されます。",
       }
 
 # ウァン(char_2027_wang) S3「天下劫」: 碁石の置き方でスタックが変わるので、Hit数欄の代わりに
@@ -181,3 +200,456 @@ char_2027_wang:
           max_stacks_key: "attack@max_trigger_cnt",
         },
       }
+
+# スキルの攻撃対象別・段階別の計算。FK掲載の技では従来の項目を先頭に置き、
+# 別のタイミングで発生する攻撃を skill_only にする（FK番号と共有URLの添字を維持）。
+# hits は敵1体にすべて命中する場合の値。敵の数やチャージ数・弾数は含めない。
+# 同時に出る異なる属性は combined で防御計算を分ける。
+
+# 同じ対象・同じ倍率の追加攻撃は従来のHit数で調整できる。
+char_222_bpipe:
+  "2":
+    - { hits: 2, note: "初撃と追加攻撃の2撃分。チャージ回数は含みません。" }
+char_4100_caper:
+  "2":
+    - { hits: 2, note: "旋回投擲物が2個とも同じ敵に命中した場合。片方だけなら1Hitに変更してください。" }
+char_4177_brigid:
+  "2":
+    - { hits: 5, note: "初撃と同じ対象への追加4回。途中で倒す場合はHit数を調整してください。" }
+
+# チェン
+char_010_chen:
+  "2":
+    - { label: "物理", combined: true, damage_type: physical, note: "敵1体に物理と術が同時に命中します。防御力と術耐性を別々に適用します。" }
+    - { label: "術", combined: true, damage_type: arts }
+  "3":
+    - { hits: 10, note: "10撃すべてが同じ敵に命中する場合。途中で対象が変わる場合はHit数を調整してください。" }
+
+# アーミヤ（前衛）
+char_1001_amiya2:
+  "2":
+    - { label: "連撃・1〜9撃目", damage_type: arts, hits: 9, note: "最後の確定ダメージは別項目です。撃破による攻撃力上昇はセルフに加算してください。" }
+    - { label: "連撃・最終撃", skill_only: true, damage_type: "true", multiplier_key: atk_scale_2, hits: 1, note: "連撃の10撃目。撃破による攻撃力上昇はセルフに加算してください。" }
+    - { label: "連撃後の通常攻撃", skill_only: true, damage_type: "true", multiplier: 1, hits: 1 }
+
+# テキサス
+char_102_texas:
+  "2":
+    - { hits: 2, note: "剣雨が2回とも命中した場合。片方だけなら1Hitに変更してください。" }
+
+# 血掟テキサス
+char_1028_texas2:
+  "1":
+    - { damage_type: physical, note: "通常攻撃の物理ダメージ。固定値の継続術ダメージは含みません。" }
+  "2":
+    - { label: "配置時", damage_type: arts, hits: 1, note: "配置時の範囲術ダメージ1回分。攻撃力上昇や術耐性低下の適用状況はセルフと敵設定で調整してください。" }
+    - { label: "通常攻撃", skill_only: true, damage_type: arts, hits: 2, multiplier: 1, note: "術攻撃の2連撃。術耐性低下は敵設定に反映してください。" }
+  "3":
+    - { label: "配置時", damage_type: arts, multiplier_key: appear.atk_scale, hits: 2, note: "配置直後の2連撃。片方だけなら1Hitに変更してください。" }
+    - { label: "剣雨", skill_only: true, damage_type: arts, multiplier_key: atk_scale, hits: 1, scope: tick, note: "配置後の剣雨1回分。敵の数はHit数に含みません。" }
+
+# キリンRヤトウ
+char_1029_yato2:
+  "2":
+    - { hits: 16, note: "物理斬撃が全段命中した場合。第一素質の追加術ダメージは素質欄の設定で計算します。" }
+  "3":
+    - { hits: 1, note: "突進中のダメージ1回分。対象の大きさや移動距離に応じてHit数を設定してください。" }
+
+# ウィシャデル
+char_1035_wisdel:
+  "1":
+    - { label: "本震", multiplier: 1, hits: 1 }
+    - { label: "余震", multiplier_key: append_atk_scale, hits: 1, note: "余震1回分。命中する回数をHit数で調整してください。" }
+  "2":
+    - { label: "通常時", multiplier: 1, hits: 1 }
+    - { label: "オーバードライブ", multiplier_key: "attack@atk_scale_ol", hits: 4, note: "4発が同じ敵に当たる場合。分散する場合はHit数を調整してください。" }
+  "3":
+    - { note: "本震1回分。余震と残影の爆発は素質・特性欄で指定できます。レヴァナントの影の攻撃は別です。" }
+
+# デーゲンブレヒャー
+char_4116_blkkgt:
+  "2":
+    - { label: "非ブロック", hits: 2, note: "非ブロック時の2撃分。" }
+    - { label: "ブロック中", skill_only: true, hits: 3, note: "ブロック時の3撃分。" }
+  "3":
+    - { label: "1〜10撃目", multiplier_key: d_atk_scale, hits: 10, note: "連撃部分のみ。最後の一撃は別項目です。" }
+    - { label: "最終撃", skill_only: true, multiplier_key: e_atk_scale_end, hits: 1, note: "最後の一撃のみ。" }
+
+# ムリナール
+char_4064_mlynar:
+  "3":
+    - { label: "通常攻撃", multiplier_key: "attack@atk_scale", damage_type: physical, note: "本体の物理攻撃。素質・特性欄で待機秒数とスキル発動後の撃破数を指定できます。" }
+    - { label: "追加確定ダメージ", multiplier_key: atk_scale, damage_type: "true", note: "カジミエーシュの味方による追撃1回分。素質・特性欄で待機秒数と撃破数を指定できます。" }
+
+# アイリーニ
+char_4009_irene:
+  "1":
+    - { hits: 2, note: "初撃と追加攻撃の合計。防御無視の発動は素質欄で指定します。" }
+  "3":
+    - { label: "初撃", multiplier_key: atk_scale, hits: 1 }
+    - { label: "砲撃", skill_only: true, multiplier_key: multi_atk_scale, hits: 1, note: "砲撃1発分。範囲内の同じ敵に当たる回数を指定してください。防御無視の発動は素質欄で指定します。" }
+
+# 聖約イグゼキュター
+char_1032_excu2:
+  "3":
+    - { label: "通常攻撃", multiplier: 1, note: "弾薬消費前の1発分。消費に応じた攻撃力上昇はセルフに加算してください。" }
+    - { label: "終了時", skill_only: true, multiplier_key: "attack@final_atk_scale", note: "終了時の追加攻撃。弾薬消費に応じた攻撃力上昇はセルフに加算してください。" }
+
+# 耀騎士ニアール
+char_1014_nearl2:
+  "3":
+    - { label: "召喚時", multiplier_key: value, damage_type: "true", note: "ブレイジング・サンの召喚時。発動時の攻撃力に合わせてセルフを調整してください。" }
+    - { label: "自身か召喚物でブロック中", skill_only: true, multiplier: 1, damage_type: "true" }
+    - { label: "その他の通常攻撃", skill_only: true, multiplier: 1, damage_type: physical }
+
+# パインコーン
+char_440_pinecn:
+  "2":
+    - { label: "1回目", self_atk_pct_key: "pinecn_s_2[a].atk", hits: 1 }
+    - { label: "2回目", self_atk_pct_key: "pinecn_s_2[b].atk", hits: 1 }
+    - { label: "3回目", self_atk_pct_key: "pinecn_s_2[c].atk", hits: 1 }
+    - { label: "4回目以降", self_atk_pct_key: "pinecn_s_2[d].atk", hits: 1 }
+
+# ソーンズ
+char_293_thorns:
+  "2":
+    - { hits: 1, note: "反撃1回分。継続ダメージは素質欄で1回分を指定できます。" }
+  "3":
+    - { label: "1回目" }
+    - { label: "2回目以降", self_atk_pct_key: "thorns_s_3[b].atk" }
+
+# エイヤフィヤトラ。fk は主対象の合計倍率、atk_scale は周囲の敵への倍率。
+char_180_amgoat:
+  "1":
+    - { label: "1回目", self_atk_pct: 0, hits: 1 }
+    - { label: "2回目以降", self_atk_pct_key: "amgoat_s_1[b].atk", hits: 1 }
+  "2":
+    - { label: "主対象", multiplier_key: fk, note: "主対象への1撃。術耐性低下は敵設定に反映してください。" }
+    - { label: "周囲の敵", skill_only: true, multiplier_key: atk_scale }
+
+# スルト
+char_350_surtr:
+  "2":
+    - { label: "攻撃対象が1体", multiplier_key: "attack@surtr_s_2[critical].atk_scale" }
+    - { label: "攻撃対象が複数", multiplier: 1 }
+
+# ブレミシャイン
+char_423_blemsh:
+  "3":
+    - { label: "物理", combined: true, damage_type: physical, multiplier: 1 }
+    - { label: "追加術", combined: true, damage_type: arts, multiplier_key: "attack@blemsh_s_3_extra_dmg[magic].atk_scale" }
+
+# リード
+char_261_sddrag:
+  "2":
+    - { label: "物理", combined: true, damage_type: physical, multiplier: 1 }
+    - { label: "追加術", combined: true, damage_type: arts, multiplier_key: "attack@skill.atk_scale" }
+
+# キララ
+char_478_kirara:
+  "1":
+    - { label: "物理", combined: true, damage_type: physical, multiplier: 1 }
+    - { label: "追加術", combined: true, damage_type: arts, multiplier_key: "kirara_s_1.atk_scale" }
+
+# ロスモンティス
+char_391_rosmon:
+  "1":
+    - { label: "物理", combined: true, damage_type: physical, multiplier: 1, note: "初撃と追加術ダメージの合計。余震は特性欄で指定できます。" }
+    - { label: "追加術", combined: true, damage_type: arts, multiplier_key: extra_atk_scale }
+  "3":
+    - { multiplier: 1, note: "本震1回分。余震は特性欄で指定できます。" }
+
+# アンジェリーナ
+char_291_aglina:
+  "2":
+    - { multiplier_key: damage_scale, damage_type: arts }
+
+# ア。味方を攻撃する回数を敵へのHit数にしない。
+char_225_haak:
+  "2":
+    - { hits: 1, note: "味方への射撃後に行う、敵への通常攻撃1回分です。" }
+  "3":
+    - { hits: 1, note: "強化後の敵への通常攻撃1回分。自身に同じドリアンのバフを重ねて選択しないでください。" }
+
+# ズィマー。行追加時に条件付きバフが自動で有効になるため二重計上しない。
+char_115_headbr:
+  "2":
+    - { self_atk_pct: 0, note: "自身への攻撃力上昇も条件付きバフ「ズィマーS2」で計算します。バフのONを確認してください。" }
+
+# ケルシー
+char_003_kalts:
+  "2":
+    - { hits: 0, note: "Mon3trの攻撃力はケルシー本人と異なるため、初期値は0Hitです。" }
+  "3":
+    - { hits: 0, note: "Mon3trの攻撃力と時間経過による減衰は自動計算の対象外です。初期値は0Hitです。" }
+
+# Ela
+char_4123_ela:
+  "2":
+    - { hits: 1, damage_type: physical, note: "アクティブ中の範囲物理攻撃1回分。固定防御無視はスキルLvに追従します。" }
+  "3":
+    - { multiplier: 1, note: "銃弾1発分。罠による脆弱は敵設定で指定してください。" }
+
+# ロゴス
+char_4133_logos:
+  "1":
+    - { multiplier: 1, note: "通常攻撃1回分。即死判定と撃破した敵の残りHPに応じた術ダメージは含みません。" }
+
+# カーネリアン
+char_426_billro:
+  "3":
+    - { multiplier: 1, hits: 1, note: "攻撃力が上限まで上昇した状態。オーバーチャージの被ダメージ増加はダメージ倍率で調整してください。" }
+
+# ファートゥース
+char_430_fartth:
+  "3":
+    - { multiplier: 1, note: "範囲外への与ダメージ上昇は含みません。適用する場合はダメージ倍率で調整してください。" }
+
+# ニンフ
+char_4146_nymph:
+  "3":
+    - { multiplier: 1, damage_type: arts, note: "壊死損傷の爆発効果中でない敵への術攻撃。元素ダメージは計算対象外です。" }
+
+# ゴールデングロー
+char_377_gdglow:
+  "3":
+    - { hits: 1, multiplier: 1, note: "浮遊ユニットのみ攻撃します。特性欄で同じ敵を攻撃するユニット数と先行命中数を指定できます。" }
+
+# 赤刃明霄チェン
+char_1050_chen3:
+  "2":
+    - { hits: 10, damage_type: arts, note: "全段が同じ敵に命中する場合。対象が変わる場合はHit数を調整してください。" }
+
+# ウルピアヌス
+char_4145_ulpia:
+  "3":
+    - { label: "錨", multiplier_key: atk_scale, note: "投げた錨が停止したときの範囲物理ダメージです。" }
+    - { label: "移動後の通常攻撃", skill_only: true, multiplier: 1 }
+
+# フィアメッタ
+char_300_phenxi:
+  "2":
+    - { label: "終点の爆発", multiplier_key: atk_scale }
+    - { label: "灼熱の跡", skill_only: true, multiplier_key: atk_scale_2, note: "跡の爆発1回分。敵に重なる跡の数をHit数に指定してください。" }
+  "3":
+    - { label: "中心", multiplier_key: "attack@atk_scale" }
+    - { label: "外周", multiplier_key: "attack@atk_scale_2" }
+
+# ファントム
+char_250_phatom:
+  "2":
+    - { label: "初撃", self_atk_pct_key: atk, self_atk_pct_factor_key: times, note: "配置直後に全回数分が重なった状態。2撃目以降はセルフを調整してください。" }
+
+# ズオ・ラウ
+char_4121_zuole:
+  "3":
+    - { label: "1〜6撃目", multiplier_key: atk_scale, hits: 6, note: "最終撃を除く6回分です。" }
+    - { label: "最終撃", skill_only: true, multiplier_key: atk_scale, multiplier_factor_key: last_atk_bonus, hits: 1 }
+
+# チョンユエ
+char_2024_chyue:
+  "1":
+    - { label: "通常時", hits: 1 }
+    - { label: "最大チャージ", hits: 3 }
+  "2":
+    - { label: "初撃", multiplier_key: atk_scale }
+    - { label: "浮遊解除", skill_only: true, multiplier_key: atk_scale_down }
+  "3":
+    - { label: "変化前", hits: 1 }
+    - { label: "変化後", hits: 2 }
+
+# カッター
+char_301_cutter:
+  "1":
+    - { hits: 4, note: "ナイフ4本がすべて同じ敵に命中した場合。分散した場合はHit数を調整してください。" }
+  "2":
+    - { label: "地上", multiplier_key: atk_scale }
+    - { label: "飛行", multiplier_key: atk_scale, multiplier_factor_key: "cutter_s_2[drone].atk_scale" }
+
+# グラウコス
+char_326_glacus:
+  "2":
+    - { label: "通常", multiplier_key: "atk_scale[normal]" }
+    - { label: "ドローン", multiplier_key: "atk_scale[drone]" }
+
+# イネス
+char_4087_ines:
+  "1":
+    - { label: "通常攻撃", damage_type: physical, multiplier: 1, hits: 1 }
+    - { label: "継続術ダメージ", damage_type: arts, multiplier_key: bleed_atk_scale, scope: tick }
+
+# パズル
+char_4017_puzzle:
+  "2":
+    - { label: "通常攻撃", damage_type: physical, multiplier: 1, hits: 1 }
+    - { label: "継続術ダメージ", damage_type: arts, multiplier_key: "attack@atk_scale_2", scope: tick, note: "1重・1回分。重複数に応じてHit数を変更してください。" }
+
+# 焔影リード
+char_1020_reed2:
+  "3":
+    - { label: "撃破時の爆発", self_atk_pct_key: "reed2_skil_3[switch_mode].atk", multiplier_key: "talent@aoe_scale", hits: 1 }
+    - { label: "通常攻撃", skill_only: true, self_atk_pct_key: "reed2_skil_3[switch_mode].atk", multiplier: 1, hits: 1 }
+    - { label: "灼痕", skill_only: true, self_atk_pct_key: "reed2_skil_3[switch_mode].atk", multiplier_key: "talent@s3_atk_scale", scope: tick }
+
+# チューバイ
+char_4082_qiubai:
+  "1":
+    - { label: "通常攻撃", damage_type: physical, multiplier: 1 }
+    - { label: "バインド終了時", damage_type: arts, multiplier_key: aoe_scale }
+  "2":
+    - { label: "終了時", damage_type: physical, multiplier_key: sword_end_atk_scale }
+    - { label: "発動時", skill_only: true, damage_type: arts, multiplier_key: sword_begin_atk_scale, note: "発動直後の術ダメージ。攻撃力上昇の適用状況はセルフで調整してください。" }
+    - { label: "通常攻撃", skill_only: true, damage_type: physical, multiplier: 1 }
+
+# バイビーク
+char_252_bibeak:
+  "1":
+    - { label: "主対象", damage_type: physical, multiplier_key: atk_scale }
+    - { label: "別の敵", damage_type: arts, multiplier_key: "ranged@atk_scale" }
+
+# ウルピスフォリア
+char_4026_vulpis:
+  "1":
+    - { label: "物理", combined: true, damage_type: physical, multiplier: 1 }
+    - { label: "追加術", combined: true, damage_type: arts, multiplier_key: extra_damage_ratio }
+
+# ジンオウSカタパルト
+char_1049_catap2:
+  "1":
+    - { label: "物理", combined: true, damage_type: physical, multiplier: 1, hits: 5, note: "1撃ごとの物理と追加術を合算。10連撃のときはHit数を10に変更してください。" }
+    - { label: "追加術", combined: true, damage_type: arts, multiplier_key: atk_magic }
+  "2":
+    - { label: "戦術換装・物理", damage_type: physical, multiplier_key: "attack@extra_physic_atk_scale", hits: 1 }
+    - { label: "戦術換装・術", skill_only: true, damage_type: arts, multiplier_key: "attack@extra_magic_atk_scale", hits: 1, note: "消費したチャージ数をHit数に指定してください。" }
+    - { label: "通常攻撃", skill_only: true, damage_type: physical, multiplier: 1, hits: 1 }
+
+# 焔狐竜オーキッド
+char_1048_orchd2:
+  "2":
+    - { label: "矢", multiplier_key: "attack@atk_scale_loop", hits: 1, note: "矢1本分。1体に当たる本数をHit数に指定してください。" }
+    - { label: "着地時", skill_only: true, multiplier_key: "attack@atk_scale_end", hits: 1 }
+  "3":
+    - { label: "物理", combined: true, damage_type: physical, multiplier_key: atk_scale, hits: 1, note: "飛行中に発生する物理と術の合計1回分。飛行距離に応じてHit数を変更してください。" }
+    - { label: "術", combined: true, damage_type: arts, multiplier_key: atk_scale_magic }
+
+# ヘビーレイン
+char_304_zebra:
+  "1":
+    - { hits: 0, scope: noDamage }
+
+# イーサン
+char_355_ethan:
+  "1":
+    - { damage_type: physical, note: "物理攻撃1回分。固定値の継続術ダメージは含みません。" }
+
+# ユー
+char_2026_yu:
+  "3":
+    - { damage_type: physical, note: "ユー本人の物理攻撃。炎の壁を通過した他の味方の攻撃は含みません。" }
+
+# アイギス
+char_4218_aigis:
+  "2":
+    - { label: "ミサイル", multiplier_key: atk_scale, hits: 6 }
+    - { label: "キック", multiplier_key: kick_atk_scale, hits: 1 }
+
+# 斬業ホシグマ
+char_1044_hsgma2:
+  "1":
+    - { label: "反撃", damage_type: arts, multiplier_key: atk_scale }
+    - { label: "通常攻撃", damage_type: arts, multiplier: 1 }
+  "3":
+    - { label: "通常時", hits: 2 }
+    - { label: "手動停止後", hits: 4 }
+
+# 司霆レイズ
+char_1043_leizi2:
+  "3":
+    - { label: "範囲攻撃", damage_type: physical, multiplier_key: "attack@atk_scale_s3", hits: 1 }
+    - { label: "電流", skill_only: true, damage_type: arts, multiplier_key: "attack@atk_scale_current", hits: 1, scope: tick }
+
+# ティフォン
+char_2012_typhon:
+  "2":
+    - { hits: 1, note: "別の敵を優先するため初期値は矢1本分です。2本とも当たるときは2Hitに変更してください。" }
+  "3":
+    - { note: "矢の雨1回がすべて同じ敵に命中する場合。分散するときはHit数を調整してください。" }
+
+# ヴィジェル
+char_427_vigil:
+  "3":
+    - { label: "本人の物理攻撃", damage_type: physical, multiplier: 1, hits: 3 }
+    - { label: "追加術ダメージ", damage_type: arts, multiplier_key: "attack@vigil_s_3.atk_scale", hits: 1, note: "狼の群れがブロック中の敵への追加ダメージ1回分。発生回数をHit数に指定してください。" }
+
+# 豊川祥子
+char_4182_oblvns:
+  "1":
+    - { damage_type: arts, hits: 1, note: "最初の音符1つ分。後続の音符は倍率候補の番号で選択できます。" }
+  "2":
+    - { label: "ピアノ", self_atk_pct_key: "attack@atk", damage_type: physical }
+    - { label: "オルガン", skill_only: true, self_atk_pct: 0, damage_type: arts }
+  "3":
+    - { label: "物理の音符", damage_type: physical, hits: 2, note: "物理の音符2つ分。1つだけ当たる場合は1Hitに変更してください。" }
+    - { label: "術の音符", damage_type: arts, hits: 2, note: "術の音符2つ分。1つだけ当たる場合は1Hitに変更してください。" }
+
+# ファイヤーホイッスル
+char_493_firwhl:
+  "1":
+    - { label: "初撃", damage_type: physical, multiplier_key: atk_scale, hits: 1 }
+    - { label: "燃焼", damage_type: arts, multiplier_key: burn.atk_scale, hits: 1, scope: tick }
+  "2":
+    - { label: "燃焼エリア", damage_type: arts, multiplier_key: burn.atk_scale, hits: 1, scope: tick }
+    - { label: "通常攻撃", skill_only: true, damage_type: physical, multiplier: 1, hits: 1 }
+
+# メカニスト
+char_4230_mcnist:
+  "3":
+    - { label: "十字範囲攻撃", damage_type: arts, multiplier_key: "attack@atk_scale" }
+    - { label: "停止時", damage_type: physical, multiplier_key: atk_scale }
+
+# ペドロ
+char_4234_pedro:
+  "1":
+    - { label: "初撃", damage_type: physical, multiplier_key: atk_scale }
+    - { label: "連動効果", damage_type: arts, multiplier_key: debuff_atk_scale }
+
+# ボタニ
+char_4223_botany:
+  "2":
+    - { label: "術", combined: true, damage_type: arts, multiplier: 1, note: "通常攻撃と追加物理の合計。侵蝕損傷は含みません。" }
+    - { label: "追加物理", combined: true, damage_type: physical, multiplier_key: "attack@extra_atk_scale" }
+
+# ペナンス
+char_4065_judge:
+  "1":
+    - { label: "物理", combined: true, damage_type: physical, multiplier: 1, note: "通常発動時。オーバーチャージの追加効果は含みません。" }
+    - { label: "追加術", combined: true, damage_type: arts, multiplier_key: atk_scale_2 }
+
+# ケルン
+char_4214_cairn:
+  "2":
+    - { damage_type: arts, hits: 1, scope: tick, note: "毎秒発生する術ダメージ1回分。神経損傷は含みません。" }
+
+# 味方の強化は全体バフで管理。スキル中にも本人の通常攻撃は可能。
+char_308_swire:
+  "1":
+    - { hits: 1, scope: attack, note: "本人の通常攻撃1回分。範囲内の味方への効果は全体バフで指定します。" }
+
+# トスカS3の毎秒効果はSP回復。物理攻撃と条件付きバフ発動直後を分離。
+char_4244_tocka:
+  "3":
+    - { scope: attack, self_atk_pct: 0, multiplier_key: "attack@atk_scale", damage_type: physical, note: "味方の効果発動前。追加の攻撃力上昇はなし。" }
+    - { label: "付与先のスキル発動直後", scope: attack, self_atk_pct_key: bonus_init_atk, multiplier_key: "attack@atk_scale", damage_type: physical, note: "上昇分は15秒間で減衰。発動直後以外はセルフを調整してください。" }
+
+# センシS1は調理とランダムな味方1名への強化。付与先で選択する。
+char_4143_sensi:
+  "1":
+    - { self_atk_pct: 0, hits: 0, scope: noDamage, note: "攻撃力アップが抽選されたときは、対象の個別バフでセンシS1を選択してください。" }
+
+# ナイトメア、バブルは攻撃力以外を参照
+char_164_nightm:
+  "2":
+    - { hits: 0, damage_type: "true", note: "移動距離に応じた確定ダメージは自動計算できないため、初期値は0Hitです。" }
+char_381_bubble:
+  "2":
+    - { hits: 0, damage_type: physical, note: "反撃は自身の防御力を参照するため、初期値は0Hitです。" }

@@ -10,17 +10,20 @@
 
    全体の流れ（1行=1オペレーターのFK指定）:
      atk    = atkBase + (potential ? atkPotential : 0) + (module ? module.atkByLevel[lv-1] : 0)
-     pct    = selfPct + buffPct + extraPct + specialAddPct （加算。extraPctは
+     pct    = selfPct + buffPct + extraPct + specialAddPct + passive.atkPct （加算。extraPctは
               個別バフ(row.buffIds)+条件付きバフ(state.globalBuffIds)のΣ、
               specialAddPctは特殊強化(加算系)のΣ。
               `computeBuffBreakdown`/`resolveSpecialAddPct`が計算し、
               `computeTotal`経由で流し込む）
-     final  = ((atk + buffFlat) × (1 + pct) + inspireFlat) × multiplier × specialMulFactor
+     attack = (atk + buffFlat + passive.atkFlat) × (1 + pct) + inspireFlat
+     final  = attack × multiplier × specialMulFactor × passive.attackScale
               （buffFlat=手入力の基礎攻撃力加算。%バフの前に足す。行自身のダメージにだけ効き、
               鼓舞ソースのATKには乗らない）
               （inspireFlatはflat種のバフ(Σ鼓舞)の合計。
               specialMulFactorは特殊強化(乗算系)の係数。
               無ければ1＝影響なし。`resolveSpecialMultiplierFactor`が計算する）
+     以下は素質による貫通・最低保証・与ダメージ倍率変更がない場合の式。
+     特性・素質はpassives.js、追加攻撃・付与斬撃の集計はdamage.jsを参照。
      defEff = max(def × (1 − defPct) − defFlat − ignoreDef, 0)
      resEff = clamp(res − resFlat, 0, 100)
      物理: perHit = max(final − defEff, final × 0.05)
@@ -71,9 +74,8 @@
        (`computeBuffBreakdown`)をそのまま再利用する(`computeInspireSource`)。
      - `鼓舞amount = ソースATK ×(1 + 素質等の自己%パーツ合計 + 個別バフ% + 条件付きバフ%
        + 手入力%) × スキル比率`。
-     - 各行は`row.inspireOn`(既定true)がtrueの間、ONになっている鼓舞ソースのうち
-       **最大の1件だけ**を`inspireFlat`に加算する(合算しない。複数ソースが将来増えても
-       「一番効果の高い鼓舞1つを受ける」という前提)。
+     - 各行は`row.inspireOn`(既定true)の間、ONのうち最大の1件だけを加算する。
+       `row.inspireSourceId`を指定した行はその1人からだけ受け、発生元がOFFの間は加算しない。
      - 鼓舞ソース自身の行(`row.opId === source.operatorId`)には、そのソース自身の
        鼓舞は乗らない(自分で自分を鼓舞しない。他ソースがあれば対象になり得る)。
 
@@ -101,18 +103,29 @@
    各疑似行に`computeRowDamage`を適用してから合算する(バフ内訳/鼓舞/特殊強化は行で1回
    だけ計算して全パーツ共通に使う)。`entry.parts`を持たない通常のスキルは
    `extraParts`が空/無いままなので、この機構は完全に後方互換。
+
+   段別攻撃(`entry.parts[].hitGroup`)は各段を独立に軽減する。命中の設定は
+   `row.hitGroups`で保持し、解放Lvと命中上限は`hitGroups(entry, row)`で解決する。
+   `result.groupHits`は選択中の段の合計。素質の追撃や付与斬撃を含めない。
    ============================================================ */
 
 /**
  * @typedef {{hp:number, def:number, res:number, defFlat:number, defPct:number,
- *            resFlat:number, vulnPct:number}} EnemyState
- * @typedef {{opId:string, entryIdx:number, dmgType:('physical'|'arts'|'true'), potential:boolean,
+ *            resFlat:number, vulnPct:number, weight?:number|null, weightless?:boolean,
+ *            flying?:boolean, cold?:boolean, frozen?:boolean, levitate?:boolean, frozenImmune?:boolean, levitateImmune?:boolean}} EnemyState
+ * @typedef {{opId:string, entryIdx:number, dmgType:('physical'|'arts'|'true'), potential:number,
+ *            enabled?:boolean, solo?:boolean,
  *            moduleId:(string|null), moduleLv:number, multiplier:number, selfPct:number,
- *            hits:number, buffPct:number, buffFlat:number, dmgMult:number, ignoreDef:number}} RowState
+ *            hits:number, buffPct:number, buffFlat:number, dmgMult:number, ignoreDef:number,
+ *            slashMode?:('off'|'only'|'add'), slashLevel?:number, slashCount?:number,
+ *            slashAtk1?:(number|null), slashAtk2?:(number|null)}} RowState
  */
 
 // 実体は ./engine/ の各モジュール。公開する名前はここで一覧にする（ui と verify.mjs の入口）。
 export {
+  BASIC_ATTACK,
+  attackEntries,
+  attackKey,
   findOperator,
   findEntry,
   defaultModuleId,
@@ -130,6 +143,7 @@ export {
   resolveSpecialCurrentValue,
   makeDefaultRow,
 } from "./engine/entry.js";
+export { attackOptions, hasHitGroups, hitGroups, setHitGroup } from "./engine/hit_groups.js";
 export {
   findModule,
   phaseFor,
@@ -143,9 +157,11 @@ export {
   maxSkillLevelForElite,
   skillLevelWarning,
   resolveAtkPotential,
+  deploymentCost,
   resolveAtk,
   resolveDefEff,
   resolveResEff,
+  FROZEN_RES_DOWN,
 } from "./engine/stats.js";
 export {
   ALL_TAG,
@@ -156,11 +172,19 @@ export {
   resolveConditionalValue,
   computeBuffBreakdown,
   findLinkedRow,
+  findLinkedBard,
+  matchesBuffSkill,
+  activeRows,
+  activeFormation,
+  syncSkillBuffs,
   effectiveBuffLevels,
   computeEffectiveGlobalBuffLevels,
   autoEnableSourcedBuffs,
   findSingleTargetConflicts,
 } from "./engine/buffs.js";
+export {
+  damageChanged, globalBuffImpact, previewBuffChange, toggledBuffIds, toggledGlobalBuff, toggledInspireSource,
+} from "./engine/buff_changes.js";
 export {
   defaultInspireSourceCfg,
   computeInspireSelfParts,
@@ -183,6 +207,8 @@ export {
 } from "./engine/stone_board.js";
 export {
   dropStaleRows,
+  cleanEnemyProfile,
+  compactBuffSettings,
 } from "./engine/sanitize.js";
 export {
   searchStages,
@@ -195,3 +221,6 @@ export {
   suggest,
   describeSuggestion,
 } from "./engine/suggest.js";
+export { aggregatePassives, cleanPassiveCustom, droneScale, passiveGroups, passiveGrowth, selectPassive, setPassiveCount } from "./engine/passives.js";
+export { buffTarget, enemyWeight, resolveEnemy } from "./engine/enemy.js";
+export { airborne, buffEligible, buffStackCount, buffStackLimit, buffModuleBonus, buffSecondary, receivesBuff, WIND_EYE_COST } from "./engine/buff_rules.js";

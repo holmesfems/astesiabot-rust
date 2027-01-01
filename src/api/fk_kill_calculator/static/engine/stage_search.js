@@ -45,10 +45,10 @@ export function findStageEnemy(stage, enemyId) {
 
 /** 敵欄の値が、選んだ敵の値から変わっているか(デバフ欄は見ない)。 */
 export function isEnemyEdited(enemy, picked) {
-  return enemy.hp !== picked.hp || enemy.def !== picked.def || enemy.res !== picked.res;
+  return ["hp", "def", "res", "weight"].some(k => enemy[k] !== picked[k]) || !!enemy.flying !== !!picked.flying;
 }
 
-const STAT_LABELS = { max_hp: "HP", def: "防御", magic_resistance: "術耐性" };
+const STAT_LABELS = { max_hp: "HP", def: "防御", magic_resistance: "術耐性", mass_level: "重量" };
 
 /** 「HP×1.5×3・防御×2.5」。サーバーが計算した順に並ぶ。 */
 export function describeModifiers(modifiers) {

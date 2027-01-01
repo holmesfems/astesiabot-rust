@@ -1,0 +1,77 @@
+/* 鼓舞は他の個別バフと同じ大きさ。編成共通の設定に移動することを色と矢印で区別する。 */
+.personal .inspire-card {
+  container:inspire / inline-size;
+  background:radial-gradient(ellipse 49% 139% at 0 95%,#7256ac6b,transparent),
+    linear-gradient(115deg,#393561,#272a4e 76%,#32335d);
+  color:#efeaff;
+}
+.personal .inspire-card:has(.check-label input:checked) {box-shadow:inset 0 0 0 1px #b19cf4}
+.personal .inspire-card:hover {box-shadow:inset 0 0 0 1px #ac94e4}
+.inspire-card .inspire-link {display:flex;align-items:center;justify-content:space-between;gap:6px;color:inherit;background:none;border:0;padding:0 8px 0 0;text-align:left;font-size:13px;font-weight:600;min-height:24px}
+.inspire-card .inspire-link span {display:flex;justify-content:center;color:#d3c0ff}
+.inspire-card .inspire-link .ui-icon {width:19px;height:19px}
+.inspire-card>.inspire-link {
+  display:grid;grid-template-columns:auto minmax(0,1fr) var(--control);grid-template-rows:auto auto;
+  align-content:center;gap:4px 10px;padding:8px 0 8px min(5.5%,18px);width:100%;height:100%;font-size:14px;
+}
+.inspire-card>.inspire-link>svg {width:29px;height:29px;color:#d1baff;grid-row:1/-1;filter:drop-shadow(0 0 6px #c297ff4a)}
+.inspire-card>.inspire-link span {grid-column:3;grid-row:1/-1}
+.inspire-card small {font-size:12px;font-weight:400;color:#d1c9ec}
+.inspire-card .inspire-receive {
+  display:grid;grid-template-columns:minmax(0,1fr) auto;min-width:0;flex:1;gap:1px 3px;margin:0;
+  padding:0 7px 0 0;line-height:1.45;border:none;background:none;color:#cfc5e9;
+}
+.inspire-card .inspire-choice {min-height:29px;padding:0 8px;font-size:11.5px}
+.inspire-card .inspire-receive .inspire-link {justify-content:start;gap:4px;padding:0;min-height:30px}
+.inspire-receive .inspire-unavailable,.inspire-card .inspire-source-link {grid-column:1/-1}
+.inspire-card .check-label {align-self:stretch;margin:0;min-width:40px;display:flex;flex-direction:column;justify-content:center;gap:3px;font-size:10px;color:#d4c8ff;cursor:pointer}
+.inspire-card .check-label input {accent-color:#bfa4ff}
+.inspire-card .inspire-source-link {
+  display:flex;align-items:center;gap:4px;min-width:0;white-space:nowrap;
+  color:#dfd5ff;margin:0;font-size:11.5px;line-height:1.4;padding:0;min-height:25px;
+}
+.inspire-card .inspire-name {white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.inspire-card .inspire-source-link .ui-icon {width:14px;height:14px;vertical-align:-2px}
+.inspire-card .inspire-source-link b {display:inline-block}
+@container inspire (max-width:245px) {
+  .inspire-card .inspire-source-link {gap:3px;font-size:11px}
+  .inspire-card .check-label {min-width:34px}
+}
+@supports (appearance:base-select) and selector(::picker(select)) {
+  .inspire-choice select,.inspire-choice select::picker(select) {appearance:base-select}
+  .inspire-choice select::picker(select) {
+    width:min(282px,calc(100vw - 20px));padding:5px;margin-block:5px;
+    border:1px solid #9686cd;border-radius:11px;background:linear-gradient(115deg,#332e54,#191e36 85%);
+    color:var(--text);box-shadow:0 10px 32px #03051099;overscroll-behavior:contain;
+  }
+  .inspire-choice option {
+    display:flex;align-items:center;min-height:42px;padding:7px 10px;gap:6px;border-radius:6px;
+    font:500 13px/1.45 var(--sans,sans-serif);white-space:normal;overflow-wrap:anywhere;background:none;cursor:pointer;
+  }
+  .inspire-choice option:checked {background:#65509c99;color:#fff}
+  .inspire-choice option::checkmark {color:#d7c5ff}
+  .inspire-choice option:is(:hover,:focus-visible) {background-color:#7061a778;outline:1px solid #baa3fe;outline-offset:-1px}
+}
+.personal-head {min-height:32px;column-gap:9px}
+.personal-head::after {margin-left:3px;background:linear-gradient(90deg,#455d79,#283d57)}
+.personal-owner {order:1;font-size:12px;line-height:1.4;color:var(--accent);white-space:nowrap;max-width:50%;text-overflow:ellipsis;overflow:hidden}
+.personal-head .group-title {white-space:nowrap}
+.personal-head .show-unchanged {order:1}
+.show-unchanged {
+  display:flex;align-items:center;gap:8px;white-space:nowrap;
+  margin-left:auto;padding:5px 9px;background:none;border:0;color:var(--faint);font-size:12px;min-height:32px;
+}
+.show-unchanged:hover {color:var(--accent);background:#71cfff0a}
+@media(max-width:595px) {
+  .personal-head {column-gap:5px}
+  .personal-head::after {margin-left:0}
+  .personal-owner {font-size:11px}
+  .personal-head:has(.show-unchanged:not([hidden])) .personal-owner {display:none}
+  .inspire-card>.inspire-link {font-size:13.5px}
+  .inspire-card .inspire-receive {font-size:11px}
+  .inspire-card .check-label {min-width:32px}
+}
+@media(max-width:365px) and (pointer:coarse) {
+  .personal-owner {display:none}
+  .personal-head .show-unchanged {font-size:11px;padding-inline:3px}
+}

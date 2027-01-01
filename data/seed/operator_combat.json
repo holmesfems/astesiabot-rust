@@ -2069,6 +2069,7 @@
           "taunt_level": 0.0
         }
       },
+      "group_id": "lgd",
       "id": "char_010_chen",
       "modules": [
         {
@@ -2620,6 +2621,7 @@
           "taunt_level": 0.0
         }
       },
+      "group_id": "elite",
       "id": "char_017_huang",
       "modules": [
         {
@@ -7333,6 +7335,7 @@
           "taunt_level": 0.0
         }
       },
+      "group_id": "penguin",
       "id": "char_101_sora",
       "modules": [
         {
@@ -7717,6 +7720,7 @@
           "taunt_level": 0.0
         }
       },
+      "group_id": "tara",
       "id": "char_1020_reed2",
       "modules": [
         {
@@ -9218,6 +9222,7 @@
           "taunt_level": 0.0
         }
       },
+      "group_id": "abyssal",
       "id": "char_1023_ghost2",
       "modules": [
         {
@@ -11576,6 +11581,7 @@
           "taunt_level": 0.0
         }
       },
+      "group_id": "penguin",
       "id": "char_1028_texas2",
       "modules": [
         {
@@ -12445,7 +12451,8 @@
             }
           ]
         }
-      ]
+      ],
+      "team_id": "action4"
     },
     "char_102_texas": {
       "atk_base": 570.0,
@@ -12668,6 +12675,7 @@
           "taunt_level": 0.0
         }
       },
+      "group_id": "penguin",
       "id": "char_102_texas",
       "modules": [
         {
@@ -13306,7 +13314,8 @@
             }
           ]
         }
-      ]
+      ],
+      "team_id": "action4"
     },
     "char_1031_slent2": {
       "atk_base": 522.0,
@@ -13544,6 +13553,7 @@
           "taunt_level": 0.0
         }
       },
+      "group_id": "rhine",
       "id": "char_1031_slent2",
       "modules": [
         {
@@ -15466,6 +15476,7 @@
           "taunt_level": 0.0
         }
       },
+      "group_id": "blacksteel",
       "id": "char_1034_jesca2",
       "modules": [
         {
@@ -16149,6 +16160,7 @@
           "taunt_level": 0.0
         }
       },
+      "group_id": "babel",
       "id": "char_1035_wisdel",
       "modules": [
         {
@@ -18530,6 +18542,7 @@
           "taunt_level": 0.0
         }
       },
+      "group_id": "penguin",
       "id": "char_103_angel",
       "modules": [
         {
@@ -19120,6 +19133,7 @@
           "taunt_level": 0.0
         }
       },
+      "group_id": "elite",
       "id": "char_1040_blaze2",
       "modules": [
         {
@@ -19746,6 +19760,7 @@
           "taunt_level": 0.0
         }
       },
+      "group_id": "penguin",
       "id": "char_1041_angel2",
       "modules": [
         {
@@ -21310,6 +21325,7 @@
           "taunt_level": 0.0
         }
       },
+      "group_id": "lgd",
       "id": "char_1044_hsgma2",
       "modules": [
         {
@@ -22868,6 +22884,7 @@
           "taunt_level": 0.0
         }
       },
+      "group_id": "rhine",
       "id": "char_1047_halo2",
       "modules": [
         {
@@ -23739,7 +23756,8 @@
             }
           ]
         }
-      ]
+      ],
+      "team_id": "reserve6"
     },
     "char_1049_catap2": {
       "atk_base": 574.0,
@@ -24201,7 +24219,8 @@
             }
           ]
         }
-      ]
+      ],
+      "team_id": "reserve6"
     },
     "char_1050_chen3": {
       "atk_base": 770.0,
@@ -25187,7 +25206,8 @@
             }
           ]
         }
-      ]
+      ],
+      "team_id": "student"
     },
     "char_1052_kalts2": {
       "atk_base": 510.0,
@@ -25848,6 +25868,7 @@
           "taunt_level": 0.0
         }
       },
+      "group_id": "blacksteel",
       "id": "char_106_franka",
       "modules": [
         {
@@ -26221,6 +26242,7 @@
           "taunt_level": 0.0
         }
       },
+      "group_id": "blacksteel",
       "id": "char_107_liskam",
       "modules": [
         {
@@ -26606,6 +26628,7 @@
           "taunt_level": 0.0
         }
       },
+      "group_id": "rhine",
       "id": "char_108_silent",
       "modules": [
         {
@@ -27878,6 +27901,7 @@
           "taunt_level": 0.0
         }
       },
+      "group_id": "glasgow",
       "id": "char_112_siege",
       "modules": [
         {
@@ -28424,6 +28448,7 @@
           "taunt_level": 0.0
         }
       },
+      "group_id": "babel",
       "id": "char_113_cqbw",
       "modules": [
         {
@@ -29169,7 +29194,8 @@
             }
           ]
         }
-      ]
+      ],
+      "team_id": "student"
     },
     "char_117_myrrh": {
       "atk_base": 525.0,
@@ -30172,7 +30198,8 @@
             }
           ]
         }
-      ]
+      ],
+      "team_id": "reserve1"
     },
     "char_121_lava": {
       "atk_base": 642.0,
@@ -30427,7 +30454,8 @@
             }
           ]
         }
-      ]
+      ],
+      "team_id": "reserve1"
     },
     "char_122_beagle": {
       "atk_base": 295.0,
@@ -30662,7 +30690,8 @@
             }
           ]
         }
-      ]
+      ],
+      "team_id": "reserve1"
     },
     "char_123_fang": {
       "atk_base": 325.0,
@@ -30884,7 +30913,8 @@
             }
           ]
         }
-      ]
+      ],
+      "team_id": "reserve1"
     },
     "char_124_kroos": {
       "atk_base": 425.0,
@@ -31143,7 +31173,8 @@
             }
           ]
         }
-      ]
+      ],
+      "team_id": "reserve1"
     },
     "char_126_shotst": {
       "atk_base": 530.0,
@@ -32211,6 +32242,7 @@
           "taunt_level": 0.0
         }
       },
+      "group_id": "rhine",
       "id": "char_128_plosis",
       "modules": [
         {
@@ -34250,6 +34282,7 @@
           "taunt_level": 0.0
         }
       },
+      "group_id": "rhine",
       "id": "char_134_ifrit",
       "modules": [
         {
@@ -34898,6 +34931,7 @@
           "taunt_level": 0.0
         }
       },
+      "group_id": "rhine",
       "id": "char_135_halo",
       "modules": [
         {
@@ -35288,6 +35322,7 @@
           "taunt_level": 0.0
         }
       },
+      "group_id": "lgd",
       "id": "char_136_hsguma",
       "modules": [
         {
@@ -37209,6 +37244,7 @@
           "taunt_level": 0.0
         }
       },
+      "group_id": "abyssal",
       "id": "char_143_ghost",
       "modules": [
         {
@@ -37588,6 +37624,7 @@
           "taunt_level": 0.0
         }
       },
+      "group_id": "sweep",
       "id": "char_144_red",
       "modules": [
         {
@@ -38826,7 +38863,8 @@
             }
           ]
         }
-      ]
+      ],
+      "team_id": "followers"
     },
     "char_148_nearl": {
       "atk_base": 502.0,
@@ -39250,7 +39288,8 @@
             }
           ]
         }
-      ]
+      ],
+      "team_id": "followers"
     },
     "char_149_scave": {
       "atk_base": 530.0,
@@ -39467,6 +39506,7 @@
           "taunt_level": 0.0
         }
       },
+      "group_id": "sweep",
       "id": "char_149_scave",
       "modules": [
         {
@@ -41203,6 +41243,7 @@
           "taunt_level": 0.0
         }
       },
+      "group_id": "glasgow",
       "id": "char_154_morgan",
       "modules": [
         {
@@ -41647,6 +41688,7 @@
           "taunt_level": 0.0
         }
       },
+      "group_id": "glasgow",
       "id": "char_155_tiger",
       "modules": [
         {
@@ -42082,6 +42124,7 @@
           "taunt_level": 0.0
         }
       },
+      "group_id": "glasgow",
       "id": "char_157_dagda",
       "modules": [
         {
@@ -44958,6 +45001,7 @@
           "taunt_level": 0.0
         }
       },
+      "group_id": "karlan",
       "id": "char_172_svrash",
       "modules": [
         {
@@ -46625,7 +46669,8 @@
             }
           ]
         }
-      ]
+      ],
+      "team_id": "followers"
     },
     "char_180_amgoat": {
       "atk_base": 735.0,
@@ -50987,7 +51032,8 @@
             }
           ]
         }
-      ]
+      ],
+      "team_id": "student"
     },
     "char_195_glassb": {
       "atk_base": 583.0,
@@ -51404,7 +51450,8 @@
             }
           ]
         }
-      ]
+      ],
+      "team_id": "student"
     },
     "char_196_sunbr": {
       "atk_base": 435.0,
@@ -51844,7 +51891,8 @@
             }
           ]
         }
-      ]
+      ],
+      "team_id": "student"
     },
     "char_197_poca": {
       "atk_base": 1142.0,
@@ -52411,7 +52459,8 @@
             }
           ]
         }
-      ]
+      ],
+      "team_id": "student"
     },
     "char_198_blackd": {
       "atk_base": 435.0,
@@ -52628,6 +52677,7 @@
           "taunt_level": 0.0
         }
       },
+      "group_id": "karlan",
       "id": "char_198_blackd",
       "modules": [
         {
@@ -53065,6 +53115,7 @@
           "taunt_level": 0.0
         }
       },
+      "group_id": "karlan",
       "id": "char_199_yak",
       "modules": [
         {
@@ -54693,6 +54744,7 @@
           "taunt_level": 0.0
         }
       },
+      "group_id": "sui",
       "id": "char_2014_nian",
       "modules": [
         {
@@ -55257,6 +55309,7 @@
           "taunt_level": 0.0
         }
       },
+      "group_id": "sui",
       "id": "char_2015_dusk",
       "modules": [
         {
@@ -55910,6 +55963,7 @@
           "taunt_level": 0.0
         }
       },
+      "group_id": "penguin",
       "id": "char_201_moeshd",
       "modules": [
         {
@@ -56347,6 +56401,7 @@
           "taunt_level": 0.0
         }
       },
+      "group_id": "sui",
       "id": "char_2023_ling",
       "modules": [
         {
@@ -56830,6 +56885,7 @@
           "taunt_level": 0.0
         }
       },
+      "group_id": "sui",
       "id": "char_2024_chyue",
       "modules": [
         {
@@ -57392,6 +57448,7 @@
           "taunt_level": 0.0
         }
       },
+      "group_id": "sui",
       "id": "char_2025_shu",
       "modules": [
         {
@@ -57956,6 +58013,7 @@
           "taunt_level": 0.0
         }
       },
+      "group_id": "sui",
       "id": "char_2026_yu",
       "modules": [
         {
@@ -58443,6 +58501,7 @@
           "taunt_level": 0.0
         }
       },
+      "group_id": "sui",
       "id": "char_2027_wang",
       "modules": [
         {
@@ -58955,6 +59014,7 @@
           "taunt_level": 0.0
         }
       },
+      "group_id": "rhine",
       "id": "char_202_demkni",
       "modules": [
         {
@@ -59968,6 +60028,7 @@
           "taunt_level": 0.0
         }
       },
+      "group_id": "karlan",
       "id": "char_206_gnosis",
       "modules": [
         {
@@ -60821,7 +60882,8 @@
             }
           ]
         }
-      ]
+      ],
+      "team_id": "reserve4"
     },
     "char_209_ardign": {
       "atk_base": 305.0,
@@ -61056,7 +61118,8 @@
             }
           ]
         }
-      ]
+      ],
+      "team_id": "reserve4"
     },
     "char_210_stward": {
       "atk_base": 520.0,
@@ -61291,7 +61354,8 @@
             }
           ]
         }
-      ]
+      ],
+      "team_id": "reserve4"
     },
     "char_211_adnach": {
       "atk_base": 415.0,
@@ -61526,7 +61590,8 @@
             }
           ]
         }
-      ]
+      ],
+      "team_id": "reserve4"
     },
     "char_212_ansel": {
       "atk_base": 407.0,
@@ -61781,7 +61846,8 @@
             }
           ]
         }
-      ]
+      ],
+      "team_id": "reserve4"
     },
     "char_213_mostma": {
       "atk_base": 939.0,
@@ -63391,6 +63457,7 @@
           "taunt_level": 0.0
         }
       },
+      "group_id": "abyssal",
       "id": "char_218_cuttle",
       "modules": [
         {
@@ -65575,7 +65642,8 @@
             }
           ]
         }
-      ]
+      ],
+      "team_id": "lee"
     },
     "char_226_hmau": {
       "atk_base": 442.0,
@@ -66004,7 +66072,8 @@
             }
           ]
         }
-      ]
+      ],
+      "team_id": "lee"
     },
     "char_230_savage": {
       "atk_base": 705.0,
@@ -66614,6 +66683,7 @@
           "taunt_level": 0.0
         }
       },
+      "group_id": "blacksteel",
       "id": "char_235_jesica",
       "modules": [
         {
@@ -67738,6 +67808,7 @@
           "taunt_level": 0.0
         }
       },
+      "group_id": "blacksteel",
       "id": "char_240_wyvern",
       "modules": [],
       "name": "バニラ",
@@ -68445,6 +68516,7 @@
           "taunt_level": 0.0
         }
       },
+      "group_id": "rhine",
       "id": "char_242_otter",
       "modules": [
         {
@@ -69021,7 +69093,8 @@
             }
           ]
         }
-      ]
+      ],
+      "team_id": "lee"
     },
     "char_245_cello": {
       "atk_base": 525.0,
@@ -69819,6 +69892,7 @@
           "taunt_level": 0.0
         }
       },
+      "group_id": "rhine",
       "id": "char_248_mgllan",
       "modules": [
         {
@@ -70450,6 +70524,7 @@
           "taunt_level": 0.0
         }
       },
+      "group_id": "rhine",
       "id": "char_249_mlyss",
       "modules": [
         {
@@ -74280,6 +74355,7 @@
           "taunt_level": 0.0
         }
       },
+      "group_id": "abyssal",
       "id": "char_263_skadi",
       "modules": [
         {
@@ -77900,7 +77976,8 @@
             }
           ]
         }
-      ]
+      ],
+      "team_id": "reserve6"
     },
     "char_279_excu": {
       "atk_base": 785.0,
@@ -78592,7 +78669,8 @@
             }
           ]
         }
-      ]
+      ],
+      "team_id": "reserve6"
     },
     "char_282_catap": {
       "atk_base": 672.0,
@@ -78814,7 +78892,8 @@
             }
           ]
         }
-      ]
+      ],
+      "team_id": "reserve6"
     },
     "char_283_midn": {
       "atk_base": 547.0,
@@ -79085,7 +79164,8 @@
             }
           ]
         }
-      ]
+      ],
+      "team_id": "reserve6"
     },
     "char_284_spot": {
       "atk_base": 350.0,
@@ -79345,7 +79425,8 @@
             }
           ]
         }
-      ]
+      ],
+      "team_id": "reserve6"
     },
     "char_285_medic2": {
       "atk_base": 110.0,
@@ -82641,6 +82722,7 @@
           "taunt_level": 0.0
         }
       },
+      "group_id": "tara",
       "id": "char_297_hamoni",
       "modules": [
         {
@@ -85915,6 +85997,7 @@
           "taunt_level": 0.0
         }
       },
+      "group_id": "lgd",
       "id": "char_308_swire",
       "modules": [
         {
@@ -87273,7 +87356,8 @@
             }
           ]
         }
-      ]
+      ],
+      "team_id": "lee"
     },
     "char_325_bison": {
       "atk_base": 375.0,
@@ -91137,6 +91221,7 @@
           "taunt_level": 0.0
         }
       },
+      "group_id": "siesta",
       "id": "char_340_shwaz",
       "modules": [
         {
@@ -93638,7 +93723,8 @@
             }
           ]
         }
-      ]
+      ],
+      "team_id": "chiave"
     },
     "char_347_jaksel": {
       "atk_base": 589.0,
@@ -94305,6 +94391,7 @@
           "taunt_level": 0.0
         }
       },
+      "group_id": "siesta",
       "id": "char_348_ceylon",
       "modules": [
         {
@@ -94954,7 +95041,8 @@
             }
           ]
         }
-      ]
+      ],
+      "team_id": "chiave"
     },
     "char_350_surtr": {
       "atk_base": 772.0,
@@ -96380,7 +96468,8 @@
             }
           ]
         }
-      ]
+      ],
+      "team_id": "chiave"
     },
     "char_358_lisa": {
       "atk_base": 596.0,
@@ -103473,6 +103562,7 @@
           "taunt_level": 0.0
         }
       },
+      "group_id": "elite",
       "id": "char_391_rosmon",
       "modules": [
         {
@@ -104653,6 +104743,7 @@
           "taunt_level": 0.0
         }
       },
+      "group_id": "pinus",
       "id": "char_4000_jnight",
       "modules": [],
       "name": "ジャスティスナイト",
@@ -119593,6 +119684,7 @@
           "taunt_level": 0.0
         }
       },
+      "group_id": "rhine",
       "id": "char_4048_doroth",
       "modules": [
         {
@@ -120652,6 +120744,7 @@
           "taunt_level": 0.0
         }
       },
+      "group_id": "blacksteel",
       "id": "char_4052_surfer",
       "modules": [
         {
@@ -123460,7 +123553,8 @@
             }
           ]
         }
-      ]
+      ],
+      "team_id": "student"
     },
     "char_4062_totter": {
       "atk_base": 970.0,
@@ -130733,6 +130827,7 @@
           "taunt_level": 0.0
         }
       },
+      "group_id": "babel",
       "id": "char_4087_ines",
       "modules": [
         {
@@ -131196,6 +131291,7 @@
           "taunt_level": 0.0
         }
       },
+      "group_id": "babel",
       "id": "char_4088_hodrer",
       "modules": [
         {
@@ -134088,6 +134184,7 @@
           "taunt_level": 0.0
         }
       },
+      "group_id": "blacksteel",
       "id": "char_4105_almond",
       "modules": [
         {
@@ -134527,6 +134624,7 @@
           "taunt_level": 0.0
         }
       },
+      "group_id": "siesta",
       "id": "char_4106_bryota",
       "modules": [
         {
@@ -136699,6 +136797,7 @@
           "taunt_level": 0.0
         }
       },
+      "group_id": "karlan",
       "id": "char_4116_blkkgt",
       "modules": [
         {
@@ -140182,7 +140281,8 @@
             }
           ]
         }
-      ]
+      ],
+      "team_id": "rainbow"
     },
     "char_4124_iana": {
       "atk_base": 758.0,
@@ -140680,7 +140780,8 @@
             }
           ]
         }
-      ]
+      ],
+      "team_id": "rainbow"
     },
     "char_4125_rdoc": {
       "atk_base": 657.0,
@@ -141178,7 +141279,8 @@
             }
           ]
         }
-      ]
+      ],
+      "team_id": "rainbow"
     },
     "char_4126_fuze": {
       "atk_base": 835.0,
@@ -141606,7 +141708,8 @@
             }
           ]
         }
-      ]
+      ],
+      "team_id": "rainbow"
     },
     "char_4130_luton": {
       "atk_base": 790.0,
@@ -142713,6 +142816,7 @@
           "taunt_level": 0.0
         }
       },
+      "group_id": "sweep",
       "id": "char_4132_ascln",
       "modules": [
         {
@@ -143251,6 +143355,7 @@
           "taunt_level": 0.0
         }
       },
+      "group_id": "elite",
       "id": "char_4133_logos",
       "modules": [
         {
@@ -146690,7 +146795,8 @@
             }
           ]
         }
-      ]
+      ],
+      "team_id": "laios"
     },
     "char_4142_laios": {
       "atk_base": 975.0,
@@ -147099,7 +147205,8 @@
             }
           ]
         }
-      ]
+      ],
+      "team_id": "laios"
     },
     "char_4143_sensi": {
       "atk_base": 510.0,
@@ -147482,7 +147589,8 @@
             }
           ]
         }
-      ]
+      ],
+      "team_id": "laios"
     },
     "char_4144_chilc": {
       "atk_base": 560.0,
@@ -147906,7 +148014,8 @@
             }
           ]
         }
-      ]
+      ],
+      "team_id": "laios"
     },
     "char_4145_ulpia": {
       "atk_base": 1649.0,
@@ -148131,6 +148240,7 @@
           "taunt_level": 0.0
         }
       },
+      "group_id": "abyssal",
       "id": "char_4145_ulpia",
       "modules": [
         {
@@ -156813,6 +156923,7 @@
           "taunt_level": 0.0
         }
       },
+      "group_id": "tara",
       "id": "char_4177_brigid",
       "modules": [
         {
@@ -158611,7 +158722,8 @@
             }
           ]
         }
-      ]
+      ],
+      "team_id": "mujica"
     },
     "char_4183_mortis": {
       "atk_base": 792.0,
@@ -159162,7 +159274,8 @@
             }
           ]
         }
-      ]
+      ],
+      "team_id": "mujica"
     },
     "char_4184_dolris": {
       "atk_base": 379.0,
@@ -159671,7 +159784,8 @@
             }
           ]
         }
-      ]
+      ],
+      "team_id": "mujica"
     },
     "char_4185_amoris": {
       "atk_base": 1230.0,
@@ -160202,7 +160316,8 @@
             }
           ]
         }
-      ]
+      ],
+      "team_id": "mujica"
     },
     "char_4186_tmoris": {
       "atk_base": 839.0,
@@ -160673,7 +160788,8 @@
             }
           ]
         }
-      ]
+      ],
+      "team_id": "mujica"
     },
     "char_4187_graceb": {
       "atk_base": 900.0,
@@ -162848,6 +162964,7 @@
           "taunt_level": 0.0
         }
       },
+      "group_id": "elite",
       "id": "char_4195_radian",
       "modules": [
         {
@@ -165632,6 +165749,7 @@
           "taunt_level": 0.0
         }
       },
+      "group_id": "elite",
       "id": "char_4204_mantra",
       "modules": [
         {
@@ -166928,6 +167046,7 @@
           "taunt_level": 0.0
         }
       },
+      "group_id": "pinus",
       "id": "char_420_flamtl",
       "modules": [
         {
@@ -167923,6 +168042,7 @@
           "taunt_level": 0.0
         }
       },
+      "group_id": "rhine",
       "id": "char_4212_nasti",
       "modules": [
         {
@@ -169820,7 +169940,8 @@
             }
           ]
         }
-      ]
+      ],
+      "team_id": "sees"
     },
     "char_4218_aigis": {
       "atk_base": 942.0,
@@ -170294,7 +170415,8 @@
             }
           ]
         }
-      ]
+      ],
+      "team_id": "sees"
     },
     "char_4219_yukari": {
       "atk_base": 805.0,
@@ -170680,7 +170802,8 @@
             }
           ]
         }
-      ]
+      ],
+      "team_id": "sees"
     },
     "char_421_crow": {
       "atk_base": 725.0,
@@ -171310,7 +171433,8 @@
             }
           ]
         }
-      ]
+      ],
+      "team_id": "sees"
     },
     "char_4221_ju": {
       "atk_base": 1060.0,
@@ -175564,6 +175688,7 @@
           "taunt_level": 0.0
         }
       },
+      "group_id": "elite",
       "id": "char_4230_mcnist",
       "modules": [
         {
@@ -182662,6 +182787,7 @@
           "taunt_level": 0.0
         }
       },
+      "group_id": "pinus",
       "id": "char_430_fartth",
       "modules": [
         {
@@ -183239,6 +183365,7 @@
           "taunt_level": 0.0
         }
       },
+      "group_id": "pinus",
       "id": "char_431_ashlok",
       "modules": [
         {
@@ -187071,6 +187198,7 @@
           "taunt_level": 0.0
         }
       },
+      "group_id": "tara",
       "id": "char_450_necras",
       "modules": [
         {
@@ -189177,7 +189305,8 @@
             }
           ]
         }
-      ]
+      ],
+      "team_id": "rainbow"
     },
     "char_457_blitz": {
       "atk_base": 490.0,
@@ -189610,7 +189739,8 @@
             }
           ]
         }
-      ]
+      ],
+      "team_id": "rainbow"
     },
     "char_458_rfrost": {
       "atk_base": 569.0,
@@ -190062,7 +190192,8 @@
             }
           ]
         }
-      ]
+      ],
+      "team_id": "rainbow"
     },
     "char_459_tachak": {
       "atk_base": 661.0,
@@ -190517,7 +190648,8 @@
             }
           ]
         }
-      ]
+      ],
+      "team_id": "rainbow"
     },
     "char_464_cement": {
       "atk_base": 1042.0,
@@ -193260,6 +193392,7 @@
           "taunt_level": 0.0
         }
       },
+      "group_id": "abyssal",
       "id": "char_474_glady",
       "modules": [
         {
@@ -197491,6 +197624,7 @@
           "taunt_level": 0.0
         }
       },
+      "group_id": "siesta",
       "id": "char_488_buildr",
       "modules": [
         {
@@ -200125,6 +200259,7 @@
           "taunt_level": 0.0
         }
       },
+      "group_id": "pinus",
       "id": "char_496_wildmn",
       "modules": [
         {
@@ -201690,7 +201825,8 @@
             }
           ]
         }
-      ]
+      ],
+      "team_id": "action4"
     },
     "char_501_durin": {
       "atk_base": 370.0,
@@ -201859,7 +201995,8 @@
             }
           ]
         }
-      ]
+      ],
+      "team_id": "action4"
     },
     "char_502_nblade": {
       "atk_base": 262.0,
@@ -202028,7 +202165,8 @@
             }
           ]
         }
-      ]
+      ],
+      "team_id": "action4"
     },
     "char_503_rang": {
       "atk_base": 299.0,
@@ -202197,7 +202335,8 @@
             }
           ]
         }
-      ]
+      ],
+      "team_id": "action4"
     }
   },
   "ranges": {

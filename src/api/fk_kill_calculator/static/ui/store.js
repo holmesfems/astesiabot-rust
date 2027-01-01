@@ -1,22 +1,37 @@
 // フレームキル計算機 — 画面の状態（カタログ・state・開閉状態）と保存・共有URL。
 
 import {
+  BASIC_ATTACK,
+  activeFormation,
   computeEffectiveGlobalBuffLevels,
   defaultInspireSourceCfg,
   dropStaleRows,
+  compactBuffSettings,
   effectiveBuffLevels,
   findLinkedRow,
+  findLinkedBard,
+  matchesBuffSkill,
   findOperator,
 } from "../engine.js";
 import { showToast } from "./dom.js";
+import { loadBook } from "./enemy_book.js";
 
 export let catalog = null;
 export let state = null;
+// 描画ごとに1回だけ求め、ダメージ・内訳・育成リンクと全体バフ表示で共有する。
+export let formation = null;
+export function updateFormation() {
+  formation = activeFormation(catalog,state);
+}
+// 敵リストはローカル専用。共有する現在の計算状態とは分ける。
+export let enemyBook = null;
 export let expandedIdx = null;
 // 敵の欄(敵の行のすぐ下に開く)を開いているか。
 export let enemyOpen = false;
 // 札の下に、選んだオペレーターの代わりに全体バフの欄を出しているか。
 export let buffPanelOpen = false;
+// 個別バフから鼓舞を開いたときだけ、戻り先の操作と縦位置を覚える。編成・共有URLには含めない。
+export let inspireOrigin = null;
 // 判定欄(上部固定)の「撃破するには」を開いているか。render()を跨いで保持する。
 export let verdictSuggestOpen = false;
 // 特殊強化のⓘ説明文が展開されている行のインデックス集合。
@@ -36,6 +51,12 @@ export const stagePicker = {
   enemiesOpen: false,
   showAll: false,
   error: "",
+  draft: null, // 選び直し中のステージ。敵を確定するまでは計算対象を変えない。
+  preferredStage: null,
+  renameText: "",
+  mode: "",
+  loadError: false,
+  confirmDelete: null,
 };
 let saveTimer = null;
 
@@ -43,8 +64,14 @@ let saveTimer = null;
 export function setCatalog(v) {
   catalog = v;
 }
-export function setState(v) {
+export function setState(v, shared = false) {
   state = v;
+  formation = v;
+  if (useEnemyBook) {
+    let stored;
+    try { stored = JSON.parse(localStorage.getItem(saveKey)); } catch { /* 保存不可でも利用できる */ }
+    enemyBook = loadBook(state,stored,shared);
+  }
 }
 export function setExpandedIdx(v) {
   expandedIdx = v;
@@ -52,8 +79,9 @@ export function setExpandedIdx(v) {
 export function setEnemyOpen(v) {
   enemyOpen = v;
 }
-export function setBuffPanelOpen(v) {
+export function setBuffPanelOpen(v, origin = null) {
   buffPanelOpen = v;
+  inspireOrigin = origin;
 }
 export function setVerdictSuggestOpen(v) {
   verdictSuggestOpen = v;
@@ -62,7 +90,7 @@ export function setVerdictSuggestOpen(v) {
 /* ---------------- 状態の初期値・保存・URL共有 ---------------- */
 
 export function defaultEnemy() {
-  return { hp: 0, def: 0, res: 0, defFlat: 0, defPct: 0, resFlat: 0, vulnPct: 0 };
+  return { hp: 0, def: 0, res: 0, weight: null, defFlat: 0, defPct: 0, resFlat: 0, vulnPct: 0 };
 }
 
 export function blankRow() {
@@ -103,7 +131,7 @@ export function sourceCfg(source) {
 // 昇進/潜在/モジュール/スキルLvはその行の設定を使う)込みの解決は`engine.js`の
 // `effectiveBuffLevels`に一本化した(computeTotal等の計算側と表示側で判定がズレないため)。
 export function buffLevels(b) {
-  return effectiveBuffLevels(b, state, catalog);
+  return effectiveBuffLevels(b, formation, catalog);
 }
 
 // バフの`source.operatorId`と一致するFK行が無い(=リンクしない)場合`null`。
@@ -113,8 +141,14 @@ export function buffLevels(b) {
 export function linkedOperatorFor(b) {
   const src = b.source;
   if (!src || !(src.talent || src.skill || src.scale)) return null;
-  const row = findLinkedRow(b, state);
-  return row ? findOperator(catalog, row.opId) : null;
+  const row = findLinkedRow(b, formation, catalog);
+  const op = row && findOperator(catalog, row.opId);
+  if (!op) {
+    const linked = findLinkedBard(b, state, catalog);
+    return linked ? { name: linked.bard.name, kind: "鼓舞", bardId: linked.bard.id, skillLinked: false } : null;
+  }
+  const kind = row.entryIdx === BASIC_ATTACK ? "通常攻撃の行" : row.entryIdx < op.fkEntries.length ? "FK行" : "スキル行";
+  return { name: op.name, kind, idx: state.rows.indexOf(row), skillLinked: matchesBuffSkill(b, row, catalog) };
 }
 
 export function setBuffLevels(buffId, patch) {
@@ -130,7 +164,7 @@ export function inspireStates() {
 // computeTotal/computeInspireSource に渡すglobalBuffLevels(buffId→軸選択)。
 // FK行リンクを反映した解決済みmap(`computeEffectiveGlobalBuffLevels`)を返す。
 export function buffLevelsState() {
-  return computeEffectiveGlobalBuffLevels(catalog, state);
+  return computeEffectiveGlobalBuffLevels(catalog, formation);
 }
 
 export function setSourceCfg(sourceId, patch) {
@@ -146,11 +180,31 @@ export function setSourceCfg(sourceId, patch) {
 // 貼れないため）。#state=付きURLは「共有URLをコピー」を押したときだけ組み立てて
 // クリップボードへ渡す。「ローカル保存+共有URLコピー」の考え方。
 const STORAGE_KEY = "fkc-state-v1";
+let saveKey = STORAGE_KEY;
+let fallbackKey = null;
+let shareQuery = "";
+let useEnemyBook = false;
+
+// 本番の編成は従来の保存先を使う。編成例と試作は、開いても本番の作業を上書きしない。
+export function useWorkspaceStorage({ preview, quick, example }) {
+  useEnemyBook = true;
+  if (preview) {
+    // 最初に公開したオーキッドの保存先も維持する。
+    const suffix = example === "orchid" ? "-example" : "-example-" + example;
+    saveKey = STORAGE_KEY + (example ? suffix : quick ? "-quick" : "-preview");
+    fallbackKey = quick || example ? null : STORAGE_KEY;
+  } else {
+    saveKey = example ? STORAGE_KEY + "-sample-" + example : STORAGE_KEY;
+    fallbackKey = null;
+  }
+  shareQuery = example ? "?example=" + encodeURIComponent(example) : quick ? "?quick=1" : "";
+}
 
 function parseStoredState(json) {
   if (!json) return null;
   const parsed = JSON.parse(json);
   if (!parsed || parsed.v !== 1 || !Array.isArray(parsed.rows) || !parsed.enemy) return null;
+  delete parsed.enemyBook;
   const { state: cleaned, dropped } = dropStaleRows(parsed, catalog);
   if (dropped > 0) {
     showToast(`カタログに存在しないオペレーター/スキルが${dropped}件あったため取り除きました`);
@@ -158,28 +212,40 @@ function parseStoredState(json) {
   return cleaned;
 }
 
+let storageWarning = false;
+export function flushState() {
+  if (!saveTimer) return;
+  clearTimeout(saveTimer);
+  saveTimer = null;
+  try {
+    const data = compactBuffSettings(state, catalog);
+    if (enemyBook) data.enemyBook = enemyBook;
+    localStorage.setItem(saveKey, JSON.stringify(data));
+    storageWarning = false;
+  } catch {
+    if (!storageWarning) {
+      showToast("ブラウザーに保存できませんでした。このページでは計算を続けられます");
+      storageWarning = true;
+    }
+  }
+}
+
 export function saveState() {
   clearTimeout(saveTimer);
-  saveTimer = setTimeout(() => {
-    try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-    } catch {
-      /* プライベートモード等で保存できなくても計算自体は続けられる */
-    }
-  }, 300);
+  saveTimer = setTimeout(flushState, 300);
 }
 
 export function loadSavedState() {
   try {
-    return parseStoredState(localStorage.getItem(STORAGE_KEY));
+    return parseStoredState(localStorage.getItem(saveKey) ?? (fallbackKey && localStorage.getItem(fallbackKey)));
   } catch {
     return null;
   }
 }
 
 export function shareUrlForState() {
-  const compressed = window.LZString.compressToEncodedURIComponent(JSON.stringify(state));
-  return location.origin + location.pathname + "#state=" + compressed;
+  const compressed = window.LZString.compressToEncodedURIComponent(JSON.stringify(compactBuffSettings(state, catalog)));
+  return location.origin + location.pathname + shareQuery + "#state=" + compressed;
 }
 
 // 共有URL(#state=...)から開いた場合の読み込み。読み込んだらアドレスバーから
@@ -198,7 +264,8 @@ export function takeStateFromSharedUrl() {
 /* ---------------- カタログ取得 ---------------- */
 
 export async function fetchCatalog() {
-  const res = await fetch("/FrameKillCalculator/catalog.json");
+  // 配置コスト追加前のカタログ（最大5分キャッシュ）を新しいUIで読み込まない。
+  const res = await fetch("/FrameKillCalculator/catalog.json?v=10");
   return res.json();
 }
 

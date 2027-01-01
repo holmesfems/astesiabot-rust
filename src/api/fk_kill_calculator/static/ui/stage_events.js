@@ -4,7 +4,8 @@ import { findStageEnemy } from "../engine.js";
 import { $, showToast } from "./dom.js";
 import { render } from "./page_view.js";
 import { renderStageCandidates } from "./stage_view.js";
-import { fetchStage, fetchStageIndex, stagePicker, state } from "./store.js";
+import { enemyTitle, switchEnemy, uniqueEnemyName } from "./enemy_book.js";
+import { defaultEnemy, enemyBook, fetchStage, fetchStageIndex, stagePicker, state } from "./store.js";
 
 let indexRequest = null;
 // 続けて選んだとき、遅れて届いた前の応答で上書きしないための番号。
@@ -37,6 +38,7 @@ export function onStageFocusIn(ev) {
 }
 
 export function onStageQueryInput(el) {
+  if (enemyBook) stageRequest++;
   stagePicker.query = el.value;
   stagePicker.candidatesOpen = true;
   loadIndex();
@@ -45,6 +47,12 @@ export function onStageQueryInput(el) {
 
 /** Enter で先頭の候補を選び、Escape で候補を閉じる。 */
 export function onStageKeydown(ev) {
+  if (enemyBook && ev.key === "Escape" && !ev.isComposing && stagePicker.mode &&
+      $("enemy-section").contains(ev.target)) {
+    ev.stopPropagation();
+    openEnemyPanel("");
+    return;
+  }
   if (ev.target.dataset?.role !== "stage" || ev.isComposing) return;
   if (ev.key === "Enter") {
     const first = document.querySelector("#stage-candidates [data-action='pick-stage']");
@@ -70,6 +78,10 @@ async function loadStage(id) {
 export async function pickStage(id) {
   const stage = await loadStage(id);
   if (!stage) return;
+  if (enemyBook) {
+    openEnemyPanel("pick",stage);
+    return;
+  }
   Object.assign(stagePicker, { stage, query: "", candidatesOpen: false, enemiesOpen: true, showAll: false });
   state.enemySource = null;
   render();
@@ -77,9 +89,20 @@ export async function pickStage(id) {
 
 /** 難度だけを変える。選んでいた敵が新しい難度にも出るなら、その値に入れ替える。 */
 export async function changeStageDifficulty(id) {
-  if (id === stagePicker.stage?.id) return;
+  if (id === (stagePicker.draft ?? stagePicker.stage)?.id) {
+    stageRequest++;
+    return;
+  }
   const stage = await loadStage(id);
   if (!stage) return;
+  if (enemyBook) {
+    if (stagePicker.draft || !findStageEnemy(stage,state.enemySource?.enemyId)) {
+      openEnemyPanel("pick",stage);
+    } else {
+      selectTarget(stage,state.enemySource.enemyId);
+    }
+    return;
+  }
   stagePicker.stage = stage;
   const source = state.enemySource;
   if (source && findStageEnemy(stage, source.enemyId)) {
@@ -92,15 +115,118 @@ export async function changeStageDifficulty(id) {
   render();
 }
 
+function traits(e) {
+  return {
+    weight: e.weight, flying: e.flying,
+    frozenImmune: e.frozen_immune, levitateImmune: e.levitate_immune,
+  };
+}
+
+function reference(stage, e) {
+  return {
+    stageId:stage.id, enemyId:e.id, code:stage.code, name:stage.name, enemyName:e.name,
+    difficulty:stage.variants.find(v => v.id === stage.id)?.difficulty,
+  };
+}
+
+// リストや検索は同じ設定欄の中で切り替える。ステージ選択中も計算中の敵はそのまま。
+export function openEnemyPanel(mode, draft = null) {
+  if (!enemyBook) return;
+  stageRequest++;
+  const from = stagePicker.draft ?? state.enemySource;
+  const query = mode === "search" ? from?.code || from?.name || "" : "";
+  stagePicker.preferredStage = from?.id ?? from?.stageId;
+  stagePicker.renameText = mode === "rename" ? enemyTitle(state) : "";
+  Object.assign(stagePicker,{ mode, draft, query, candidatesOpen: !!query, showAll:false, confirmDelete:null });
+  if (draft) enemyBook.pendingStageId = draft.id;
+  else delete enemyBook.pendingStageId;
+  render();
+  const box = $("enemy-drawer").parentElement;
+  box.scrollTop = 0;
+  const field = mode === "rename" ? $("enemy-name") : mode === "search" ? $("stage-query") : null;
+  const focus = field ?? $("stage-picker").querySelector(mode === "pick" ? '[data-action="pick-enemy"]' : "button") ??
+    $("stage-picker").querySelector("button");
+  focus?.focus({preventScroll:true});
+  field?.select();
+}
+
+function selectTarget(stage,enemyId) {
+  const e = findStageEnemy(stage,enemyId);
+  if (!e) return;
+  // 選択中の敵をもう一度押しても手動の値は消さない。初期化は「元の値に戻す」。
+  if (stage.id !== state.enemySource?.stageId || enemyId !== state.enemySource?.enemyId) {
+    const enemy = { ...state.enemy, hp:e.hp, def:e.def, res:e.res, ...traits(e) };
+    switchEnemy(enemyBook,state,{enemy,enemySource:reference(stage,e)});
+  }
+  Object.assign(stagePicker,{stage,loadError:false});
+  openEnemyPanel("");
+}
+
+function loadProfile(next) {
+  if (!next) return;
+  switchEnemy(enemyBook,state,next,true);
+  Object.assign(stagePicker,{ stage:null,loadError:false });
+  openEnemyPanel("");
+  restoreStage();
+}
+
+export function renameEnemy(input) {
+  const name = input.value.trim();
+  if (!name) {
+    input.setCustomValidity("名前を入力してください");
+    input.reportValidity();
+    return;
+  }
+  state.enemyName = name === state.enemySource?.enemyName ? "" : name;
+  openEnemyPanel("");
+}
+
+export function onEnemyAction(btn) {
+  if (!enemyBook) return;
+  const index = Number(btn.dataset.index);
+  switch (btn.dataset.action) {
+    case "enemy-list": openEnemyPanel("list"); break;
+    case "enemy-back": openEnemyPanel(""); break;
+    case "change-stage": openEnemyPanel("search"); break;
+    case "retry-stage": restoreStage(); break;
+    case "rename-enemy": openEnemyPanel("rename"); break;
+    case "pin-enemy":
+      enemyBook.pinned = !enemyBook.pinned;
+      render();
+      break;
+    case "new-enemy": loadProfile({enemy:defaultEnemy(),enemyName:uniqueEnemyName(enemyBook,state)}); break;
+    case "copy-enemy":
+      loadProfile({ enemy:state.enemy,enemySource:state.enemySource,enemyName:uniqueEnemyName(enemyBook,state,enemyTitle(state)) });
+      break;
+    case "switch-enemy": loadProfile(enemyBook.others[index]); break;
+    case "confirm-delete":
+      stagePicker.confirmDelete = index;
+      render();
+      $("stage-picker").querySelector('[data-action="delete-enemy"]')?.focus({preventScroll:true});
+      break;
+    case "delete-enemy":
+      if (stagePicker.confirmDelete !== index) return;
+      enemyBook.others.splice(index,1);
+      stagePicker.confirmDelete = null;
+      render();
+      break;
+    case "cancel-delete":
+      stagePicker.confirmDelete = null;
+      render();
+      break;
+  }
+}
+
 function applyEnemy(enemyId) {
   const e = findStageEnemy(stagePicker.stage, enemyId);
   if (!e) return;
   // デバフ欄は敵が変わっても使うので残す。
-  Object.assign(state.enemy, { hp: e.hp, def: e.def, res: e.res });
-  state.enemySource = { stageId: stagePicker.stage.id, enemyId };
+  Object.assign(state.enemy, { hp: e.hp, def: e.def, res: e.res }, traits(e));
+  state.enemySource = enemyBook ? reference(stagePicker.stage,e) : { stageId: stagePicker.stage.id, enemyId };
 }
 
 export function pickEnemy(enemyId) {
+  if (enemyBook) return selectTarget(stagePicker.draft,enemyId);
   applyEnemy(enemyId);
   stagePicker.enemiesOpen = false;
   render();
@@ -112,6 +238,7 @@ export function resetEnemyToSource() {
 }
 
 export function openStageEnemies() {
+  if (enemyBook) return openEnemyPanel("pick",stagePicker.stage);
   stagePicker.enemiesOpen = true;
   render();
 }
@@ -124,6 +251,13 @@ export function showAllEnemies() {
 export function clearStage() {
   stageRequest++;
   Object.assign(stagePicker, { stage: null, enemiesOpen: false, showAll: false });
+  if (enemyBook) {
+    state.enemyName = enemyTitle(state);
+    state.enemySource = null;
+    stagePicker.loadError = false;
+    openEnemyPanel("");
+    return;
+  }
   state.enemySource = null;
   render();
 }
@@ -131,10 +265,27 @@ export function clearStage() {
 /** 保存・共有された状態の「元にした敵」の名前を出し直す。値は状態に入っているので、読めなくても計算は変わらない。 */
 export async function restoreStage() {
   const source = state.enemySource;
+  const pending = enemyBook?.pendingStageId;
+  if (pending && source?.stageId !== pending) pickStage(pending);
   if (!source) return;
-  const request = ++stageRequest;
+  const request = enemyBook ? stageRequest : ++stageRequest;
   const stage = await fetchStage(source.stageId).catch(() => null);
-  if (request !== stageRequest || !stage || !findStageEnemy(stage, source.enemyId)) return;
+  if (state.enemySource !== source || (!enemyBook && request !== stageRequest)) return;
+  const picked = findStageEnemy(stage, source.enemyId);
+  if (!picked) {
+    if (enemyBook) {
+      stagePicker.loadError = true;
+      render();
+    }
+    return;
+  }
   stagePicker.stage = stage;
-  render();
+  stagePicker.loadError = false;
+  if (enemyBook) state.enemySource = reference(stage,picked);
+  // 重量・耐性を持たない旧URLも補完する。読込中の編集や保存済みの手動値は優先する。
+  for (const [key, value] of Object.entries(traits(picked))) {
+    if (!Object.hasOwn(state.enemy, key)) state.enemy[key] = value;
+  }
+  if (pending === stage.id && stageRequest === request && enemyBook?.pendingStageId === pending) openEnemyPanel("pick",stage);
+  else render();
 }

@@ -87,6 +87,9 @@ summary{cursor:pointer;color:var(--faint);font-size:12px}
 
 /* ---- オペレーターの設定欄 ---- */
 .row-field{margin-bottom:10px}
+.skill-scope,.skill-info{font-size:12px;line-height:1.55;color:var(--faint);margin:6px 0;overflow-wrap:anywhere}
+.skill-scope b,.skill-info summary{color:var(--accent)}
+.skill-info div{white-space:pre-line;padding:8px;background:var(--tile);margin-top:5px;color:var(--text)}
 /* スキルLvとHit数。「補正」などのバッジは見出しの右に置き、欄の下に行を増やさない */
 .skill-line{margin:8px 0 0}
 .skill-line label{position:relative}
@@ -125,6 +128,13 @@ summary{cursor:pointer;color:var(--faint);font-size:12px}
 .stone-clear{font-size:12px;padding:4px 10px;background:transparent;color:var(--text);border:1px solid var(--card-border);border-radius:6px;cursor:pointer}
 .row-formula{font-size:11.5px;color:var(--faint);background:rgba(127,127,127,.08);border-radius:5px;padding:6px 8px;margin:8px 0}
 .row-formula b{color:var(--text)}
+.slash-mode{display:grid;grid-template-columns:1fr 1fr;gap:8px;align-items:center;margin-top:10px;color:var(--text)}
+.slash-mode select{min-width:0}
+.slash-config{margin-top:8px;padding:10px 10px 1px;background:var(--tile);border-left:2px solid var(--accent)}
+.slash-result{font-size:12px;margin:0 0 10px;font-variant-numeric:tabular-nums}
+.slash-result div{display:flex;justify-content:space-between;gap:6px;align-items:baseline}
+.slash-result div:last-child{border-top:1px solid var(--card-border);margin-top:4px;padding-top:4px;color:var(--accent)}
+.slash-result b{font-family:var(--num);font-size:15px}
 .floor-note{color:var(--ng)}
 /* ---- 組(育成/バフ)・自動入力の組・行フッター ---- */
 /* 組ごとの小見出し */
@@ -132,6 +142,39 @@ summary{cursor:pointer;color:var(--faint);font-size:12px}
 .group-title{margin:0 0 8px;font-size:12px;font-weight:700;color:var(--text);
   display:flex;align-items:baseline;gap:8px}
 .group-title .group-sub{font-weight:400;font-size:11px;color:var(--faint)}
+.passive-group{border-top:1px solid var(--card-border);padding:4px 0}
+.passive-group details{margin:0}
+.passive-group summary{color:var(--text);font-size:12.5px;line-height:1.7;padding:3px 0}
+.passive-group summary span{color:var(--accent);margin-right:4px;font-size:11.5px}
+.passive-group summary small{color:var(--faint);margin-left:8px}
+.passive-group details p{margin:3px 0 6px;color:var(--faint);font-size:12px;white-space:pre-line;overflow-wrap:anywhere}
+.passive-group.is-locked summary,.passive-group.is-locked summary span{color:var(--faint)}
+.passive-growth{display:flex;gap:10px;margin:5px 0 8px}
+.passive-growth label{flex:1;min-width:0;margin:0;color:var(--text);font-size:12px}
+.passive-growth label:only-child{max-width:218px}
+.passive-growth select{display:block;width:100%;padding:6px 8px;margin:4px 0;font-size:14px}
+.passive-growth small{display:block;font-size:11.5px;color:var(--faint);line-height:1.45}
+.passive-stones{display:flex;align-items:baseline;gap:3px 10px;flex-wrap:wrap;margin:9px 0;padding:7px 10px;background:var(--tile);border-radius:5px;font-size:12px;color:var(--faint)}
+.passive-stones b{color:var(--ok);font-weight:600;white-space:nowrap}
+.passive-control,.passive-control label,.passive-result{display:flex;align-items:center;gap:8px}
+.passive-control{margin:3px 0;background:var(--tile);padding:0 8px;border-left:2px solid var(--input-border)}
+.passive-control.is-on{border-left-color:var(--accent)}
+.passive-control label{flex:1;min-width:0;flex-wrap:wrap;row-gap:2px;min-height:36px;padding:6px 0;margin:0;font-size:12px;cursor:pointer}
+.passive-control label span{flex:1;min-width:min(84px,100%);color:var(--text)}
+.passive-control label b{margin-left:auto;font-size:12px;font-weight:500}
+.passive-control.is-on b{color:var(--ok)}
+.passive-control input{margin:0;width:16px;height:16px;accent-color:var(--accent);cursor:pointer}
+.passive-control select{width:auto;max-width:104px;margin:3px 0;padding:4px;font-size:12px}
+.passive-result{color:var(--faint);font-size:12px;justify-content:space-between;margin-top:4px}
+.passive-result b{font-family:var(--num);font-size:15px;color:var(--text)}
+.passive-panel .field-hint{margin:3px 0 0}
+.passive-link{margin:2px 0 4px}
+.passive-editor{display:flex;gap:4px;align-items:center;flex-wrap:wrap;padding:6px 0 8px}
+.passive-editor span{width:100%;font-size:11px;color:var(--faint)}
+.passive-editor select,.passive-editor input{width:0;margin:0;min-width:0;font-size:12px;padding:7px 3px}
+.passive-editor select{flex:2 0 116px}
+.passive-editor input{flex:1 0 55px}
+.passive-editor button.chip{padding:6px;font-size:12px}
 /* 3列の段。セレクトの長い文言が欄を押し広げないよう min-width:0 */
 .row-grid3 > *{min-width:0}
 .row-grid2 > *{min-width:0}
@@ -171,6 +214,13 @@ details.auto .auto-body{margin-top:8px}
 
 /* ---- 条件付きバフの動的値解決: 昇進/潜在/モジュール/スキルLvのインライン選択 ---- */
 .cond-source-card{margin-top:6px}
+.buff-search{display:flex;gap:8px;align-items:center;color:var(--faint);font-size:12px;white-space:nowrap;margin:12px 0}
+.buff-search input{min-width:0;flex:1}
+.buff-search [role=status]:empty{display:none}
+.buff-family{margin-top:14px}
+.buff-family .inspire-heading{color:var(--accent);margin:0}
+.buff-choice:not([hidden]){display:contents}
+.buff-choice[hidden],.buff-family[hidden]{display:none}
 /* OFFのものは1行に詰めて並べ、ONにしたものだけ設定を広げる */
 .cond-source-card:not(.cond-source-on){display:inline-block;margin-right:6px}
 .cond-source-on{
@@ -189,7 +239,49 @@ details.auto .auto-body{margin-top:8px}
 .cond-toggle-label input{width:auto;margin:0}
 .row-conditional-status{font-size:11px;color:var(--faint);margin:2px 0 8px}
 .cond-applies{color:var(--ok);margin-right:8px}
+.receive-group{margin-top:10px}
+.receive-buff,.cond-count{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:4px 0;font-size:12px}
+.receive-buff{cursor:pointer;background:var(--tile);padding:6px 8px;min-height:34px}
+.receive-buff input{width:16px;height:16px;margin:0;accent-color:var(--accent)}
+.receive-buff b{margin-left:auto;font-weight:500}
+.receive-buff.is-on b{color:var(--ok)}
+.eye-receipt{display:flex;min-width:0;max-width:100%;align-items:center;gap:6px;margin:4px 0}
+.eye-receipt .receive-buff{flex:1;min-width:0;margin:0}
+.eye-receipt .receive-buff span{min-width:0;overflow-wrap:anywhere}
+.eye-receipt small{font-size:11px;color:var(--faint);white-space:nowrap}
+.eye-auto{flex:none;min-width:64px;font-size:11px;white-space:nowrap;text-align:center;color:var(--faint)}
+button.eye-auto{padding:4px;min-height:32px;color:var(--accent);background:transparent;border:1px solid var(--input-border);cursor:pointer}
+button.eye-auto:hover{border-color:var(--accent)}
+.passive-link{white-space:normal;max-width:100%}
+.cond-source-card,.cond-source-controls,.cond-source-header{min-width:0;overflow-wrap:anywhere}
+.cond-source-controls select,.cond-source-header .chip,.cond-source-card .chip{max-width:100%}
 /* ---- 鼓舞(インスパイア)ソース ---- */
+.personal-head,.inspire-receive{display:flex;align-items:center;gap:6px 12px;flex-wrap:wrap}
+.personal-head{margin-bottom:8px}
+.personal-head .group-title{margin:0;flex-wrap:wrap}
+.inspire-link,.inspire-source-link{font-size:12px;color:var(--accent);background:var(--tile);border:1px solid var(--input-border);border-radius:5px;padding:6px 10px;min-height:34px}
+.inspire-link{white-space:nowrap}
+.inspire-link:hover,.inspire-source-link:hover{border-color:var(--accent)}
+.inspire-receive{background:var(--input-bg);border:1px solid var(--card-border);border-radius:6px;margin:0 0 10px;padding:5px 10px;color:var(--faint);font-size:12px;min-height:45px}
+.inspire-receive .check-label{margin:0;min-height:30px;white-space:nowrap;color:var(--text)}
+.inspire-choice{position:relative;display:inline-flex;align-items:center;gap:7px;margin:0;padding:0 10px;min-height:32px;flex-shrink:0;white-space:nowrap;border-radius:6px;background:#a998fb21;color:#ede6ff;font-size:12px;cursor:pointer}
+.inspire-choice::after{content:"";width:6px;height:6px;border:solid currentColor;border-width:0 1.5px 1.5px 0;transform:translateY(-2px) rotate(45deg)}
+.inspire-choice.is-fixed{background:#d8c2ff;color:#251c49;font-weight:700}
+.inspire-choice:has(select:disabled){opacity:.6;cursor:default}
+.inspire-choice:has(select:enabled):hover{box-shadow:inset 0 0 0 1px #d8c2ff}
+.inspire-choice:has(select:focus-visible){outline:2px solid var(--accent);outline-offset:1px}
+.inspire-choice select{position:absolute;inset:0;opacity:0;width:100%;height:100%;overflow:hidden;cursor:inherit}
+.inspire-choice option{background:var(--input-bg);color:var(--text)}
+.inspire-source-link{padding:4px 0;text-align:left;background:transparent;border-color:transparent}
+.inspire-source-link b,#inspire-current b{color:var(--ok);white-space:nowrap}
+.inspire-source-link:hover{text-decoration:underline;border-color:transparent}
+.inspire-head{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:8px;border-bottom:1px solid var(--card-border);padding-bottom:12px;color:var(--faint);font-size:13px}
+.inspire-owner{margin-left:auto;min-width:0;overflow-wrap:anywhere;text-align:right}
+.inspire-only{scroll-margin-top:calc(var(--toolnav-h,0px) + 8px)}
+.inspire-only .inspire-heading{display:flex;align-items:baseline;gap:3px 10px;white-space:nowrap}
+#inspire-current{overflow:hidden;text-overflow:ellipsis;font-size:12px;color:var(--faint);font-weight:400}
+#inspire-current b{display:flex;min-width:0}
+#inspire-current b span{overflow:hidden;text-overflow:ellipsis}
 .inspire-block{margin-top:16px}
 .inspire-heading{font-size:13px;font-weight:700;margin:0 0 6px}
 .inspire-source-card{
@@ -237,6 +329,41 @@ details.auto .auto-body{margin-top:8px}
 .plate-name{flex:1 1 calc(100% - 60px);min-width:0;overflow-wrap:anywhere;color:var(--text);font-size:13.5px;font-weight:600}
 .plate-open{margin-left:auto;color:var(--accent)}
 #enemy-drawer{background:var(--panel);padding:4px 14px 14px}
+.enemy-stats{display:grid;grid-template-columns:1.25fr 1fr 1fr 1fr;gap:8px}
+.enemy-stats label{min-width:0}
+.enemy-stats input{padding-inline:6px}
+.plate-effects{display:flex;gap:8px;align-items:baseline;flex-wrap:wrap}
+.plate-status{font-size:11.5px;color:var(--ok)}
+@media(max-width:500px){
+  .plate-effects{order:1;flex-basis:100%}
+}
+.enemy-status{margin:8px 0 10px}
+.status-head,.status-head label,.status-foot{display:flex;align-items:center;gap:5px}
+.status-head{justify-content:space-between;margin-bottom:5px;font-size:12px}
+.status-head label{margin:0;color:var(--text);cursor:pointer;min-height:26px}
+.status-head input{margin:0}
+.status-choices{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px}
+.status-choice,.enemy-ref{background:var(--tile);color:var(--text);font-size:12px;border:1px solid var(--input-border);border-radius:6px;padding:6px}
+.status-choice small,.enemy-ref small{display:block;font-size:11px;color:var(--faint);margin-top:2px}
+.status-choice[aria-pressed=true]{background:var(--blue-fill,#163843);border-color:var(--accent);color:var(--ok)}
+.status-choice[aria-pressed=true] small{color:inherit}
+.status-choice[aria-pressed=true]::before{content:"✓ ";font-weight:bold}
+.status-choice:disabled{cursor:default;opacity:.64}
+.status-choice:enabled:hover,.enemy-ref:hover{border-color:var(--accent)}
+.status-foot{font-size:11px;color:var(--faint);margin-top:6px;min-height:20px;flex-wrap:wrap}
+.status-foot .chip{font-size:11px;padding:3px 7px;margin-left:auto;color:var(--accent)}
+#enemy-status-note span{display:inline-block;margin-right:5px}
+.enemy-ref{display:flex;align-items:center;text-align:left;gap:7px;width:100%;padding:7px 9px;margin-top:5px}
+.enemy-ref span:first-child{flex:1}
+.enemy-ref b{max-width:53%;text-align:right;font-size:12px;font-weight:600}
+.enemy-ref .ref-arrow{color:var(--accent);font-size:16px}
+.source-ref{color:var(--accent);font-size:12px;padding:3px 7px;margin-left:4px;white-space:nowrap}
+.target-attack{margin-bottom:10px;max-width:540px}
+#enemy-weight:focus,#enemy-flying:focus,.status-choice:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+@media(max-width:380px){
+  .enemy-stats{grid-template-columns:1fr 1fr;gap:4px 8px}
+  .status-choice{padding:5px 1px}
+}
 
 #verdict-section{
   padding:10px 14px;
@@ -296,6 +423,9 @@ details.auto .auto-body{margin-top:8px}
   transition:opacity .2s ease, transform .2s ease;box-shadow:0 4px 16px rgba(0,0,0,.3);
 }
 .toast-show{opacity:1;transform:translateY(0)}
+.toast-action{display:flex;align-items:center;gap:12px;width:max-content;max-width:calc(100vw - 24px);border-color:var(--accent)}
+.toast-action button{pointer-events:auto;color:var(--accent);font-size:12px;white-space:nowrap;padding:6px 8px}
+#toast-container:has(.toast-action){top:auto;bottom:max(14px,env(safe-area-inset-bottom))}
 
 footer{margin-top:16px;text-align:center;font-size:10.5px;color:var(--faint)}
 footer a{color:var(--accent)}
@@ -316,4 +446,42 @@ body.verdict-glow-ng::after{opacity:1;--glow:var(--ng)}
 .visually-hidden{
   position:absolute;width:1px;height:1px;margin:-1px;padding:0;border:0;
   overflow:hidden;clip-path:inset(50%);white-space:nowrap;
+}
+
+/* 別々に命中する攻撃だけ、攻撃方法のすぐ下で選択する。 */
+.hit-groups {margin:10px 0 14px;font-variant-numeric:tabular-nums;container-type:inline-size}
+.hit-switch {color:var(--accent);margin:4px 0 12px;font-size:13px}
+.hit-title,.hit-many summary {font-size:12px;color:var(--faint)}
+.hit-title b,.hit-many summary b {color:var(--accent);white-space:nowrap}
+.hit-list {display:grid;gap:7px;margin-top:6px;grid-template-columns:repeat(auto-fit,minmax(min(100%,294px),1fr))}
+.hit-part {display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;border:1px solid var(--card-border);border-radius:7px;background:var(--input-bg);min-width:0}
+.hit-part.is-on {background:var(--blue-fill,#153344);border-color:var(--blue-line,#377492)}
+.hit-part label {margin:0;display:flex;align-items:center;cursor:pointer;gap:9px;padding:7px 10px;font-size:13px;min-width:0}
+.hit-part label:has(:disabled) {cursor:default}
+.hit-part input[type=checkbox] {accent-color:var(--accent);width:16px;height:16px;flex:none;margin:0}
+.hit-name {display:flex;flex-direction:column;overflow-wrap:anywhere}
+.hit-name strong {color:var(--text);font-weight:600}
+.hit-name small {font-size:12px;color:var(--faint)}
+.hit-part b {flex:none;margin-left:auto;color:var(--faint);font-size:13px}
+.hit-part.is-on b {color:var(--ok)}
+.hit-part select {width:74px;height:34px;padding:4px;margin:0 8px 0 0;font-size:13px}
+.hit-hint {grid-column:1/-1;margin:-3px 8px 7px 35px;font-size:11px;color:var(--faint)}
+.hit-part:hover {border-color:var(--accent)}
+/* 同じ列のチェック位置を揃える。説明がある段だけで高さが変わらないようにする。 */
+@supports (grid-template-rows:subgrid) {
+  .hit-part {grid-row:span 2;grid-template-rows:subgrid;row-gap:0}
+}
+@container (min-width:600px) {
+  .hit-list:has(>:nth-child(4)) {grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@container (min-width:1080px) {
+  .hit-list:has(>:nth-child(4)) {grid-template-columns:repeat(4,minmax(0,1fr))}
+}
+@container (max-width:599px) {
+  .hit-many .hit-list:not(:has(select)) {grid-template-columns:repeat(2,minmax(0,1fr))}
+  .hit-many .hit-list:not(:has(select)) label {display:grid;grid-template-columns:auto 1fr;gap:1px 8px}
+  .hit-many .hit-list:not(:has(select)) b {grid-column:2;margin:0}
+}
+@media(min-width:900px) {
+  .hit-part b {font-size:15px}
 }

@@ -1,13 +1,14 @@
 // フレームキル計算機 — バフの内訳・潜在の選択肢・FK行とのリンク・単体バフの競合判定。
 
-import { findOperator, resolveTalentTableValue, talentTableRowFor } from "./entry.js";
+import { BASIC_ATTACK, findEntry, findOperator, resolveTalentTableValue, talentTableRowFor } from "./entry.js";
 import { effectiveElite, effectiveModuleId } from "./stats.js";
+import { selectPassive } from "./passives.js";
+import { buffTarget } from "./enemy.js";
+import { addSharedEffect, buffBase, buffEligible, receivesBuff, sharedEffects } from "./buff_rules.js";
 
 /**
- * バフ内訳を計算する。個別バフ(row.buffIds)は無条件に合算、条件付きバフ
- * (globalBuffIds)はentry.tagsとの重なりで判定する（詳細はファイル冒頭コメント参照）。
- * `entry`が無い(未選択行等)場合はタグ判定ができないため条件付きバフは全て不適用扱いになる
- * （個別バフはタグ判定不要なのでentryが無くても合算する）。
+ * バフ内訳を計算する。個別バフ(row.buffIds)も全体バフ(globalBuffIds)も
+ * 本人除外と対象タグを確認し、適用できる効果だけを集計する。
  * @returns {{individualPct:number, individualFlat:number, conditionalPct:number,
  *            conditionalFlat:number, extraPct:number, extraFlat:number,
  *            appliedConditional:Array<{id:string,name:string,value:number,kind:string,bonusApplied:boolean}>,
@@ -44,11 +45,11 @@ export function potentialGroups(tables) {
 
 // 素質ソース(talent)向けの全テーブル(昇進×潜在 + 各モジュールのLv×潜在)を集めて
 // potentialGroupsに渡す。
-export function talentPotentialGroups(talent) {
-  const tables = [
+export function talentPotentialGroups(talent, rules) {
+  const tables = [talent, rules?.secondary, rules?.stackLimit].filter(Boolean).flatMap((talent) => [
     ...((talent && talent.valuesByEliteAndPotential) || []),
     ...((talent && talent.modules) || []).flatMap((m) => m.valuesByLevelAndPotential || []),
-  ];
+  ]);
   return potentialGroups(tables);
 }
 
@@ -61,9 +62,15 @@ export function talentPotentialGroups(talent) {
 // この関数自体はrenderの度に呼ばれるので都度追従する)。
 // 例: ファイヤーウォッチはATK潜在境目(潜在1-3/4-6)と素質「暗殺者」の境目(潜在1-4/5-6)の
 // 和で「潜在1-3/潜在4/潜在5-6」の3択になる。
-export function atkPotentialGroups(op, entry, row) {
+export function atkPotentialGroups(op, entry, row, includeCost = false) {
   const tables = [];
   if (op && op.atkPotentialByRank) tables.push(op.atkPotentialByRank);
+  if (includeCost && op?.costPotentialByRank) tables.push(op.costPotentialByRank);
+  // ATK潜在が同じでも、選択中の素質の値や重複上限が変わる位置で分ける。
+  for (const group of op?.passives ?? []) {
+    const choices = [0, 1, 2, 3, 4, 5].map((potential) => selectPassive(group, op, { ...row, potential }));
+    tables.push(choices.map((c) => c?.effects.length ? c.potential : 0));
+  }
   const mulTable = entry && entry.special && entry.special.mulMultiplier;
   if (mulTable && row) {
     const elite = effectiveElite(op, row);
@@ -89,8 +96,9 @@ export function atkPotentialGroups(op, entry, row) {
 // 解放される境目(`source.talentPotentialRank`。0始まり)。素質凸境目は「そのrank以上なら1、
 // 未満なら0」という仮想テーブルとしてpotentialGroupsに一緒に渡すことで、ATK/素質凸どちらの
 // 境目でも自然にグループが分かれる(例: 濁心スカジは潜在1-3/潜在4/潜在5-6)。
-export function inspirePotentialGroups(source) {
+export function inspirePotentialGroups(source, costPotentialByRank) {
   const tables = [(source && source.atkPotentialByRank) || [0, 0, 0, 0, 0, 0]];
+  if (costPotentialByRank) tables.push(costPotentialByRank);
   const rank = source && source.talentPotentialRank;
   if (rank != null) tables.push([0, 1, 2, 3, 4, 5].map((p) => (p >= rank ? 1 : 0)));
   return potentialGroups(tables);
@@ -125,12 +133,14 @@ export function resolveConditionalValue(b, levels = {}) {
       primary = source.basePct ?? 0;
     }
     let scaleFactor = 1;
-    if (source.scale) {
+    if (source.scale && (!b.rules?.optionalScale || levels.scaleOn)) {
       const skillLevel = levels.skillLevel ?? defaults.skillLevel ?? 1;
       const idx = Math.min(Math.max(skillLevel, 1), source.scale.valuesByLevel.length) - 1;
       scaleFactor = source.scale.valuesByLevel[idx] ?? 1;
     }
-    base = primary * scaleFactor;
+    const v = buffBase(b, { ...defaults, ...levels }, primary);
+    // スズランS3は脆弱の増加分だけを強化する。
+    base = b.rules?.effect === "enemyVulnerable" && v > 0 ? 1 + (v - 1) * scaleFactor : v * scaleFactor;
   }
   if (b.toggle) {
     const toggleOn = levels.toggleOn ?? false;
@@ -139,17 +149,20 @@ export function resolveConditionalValue(b, levels = {}) {
   return base;
 }
 
-export function computeBuffBreakdown(row, entry, catalog, globalBuffIds = [], globalBuffLevels = {}) {
+export function computeBuffBreakdown(row, entry, catalog, globalBuffIds = [], globalBuffLevels = {}, enemy) {
   const buffers = (catalog && catalog.buffers) || [];
   const byId = new Map(buffers.map((b) => [b.id, b]));
   const entryTags = entry && entry.tags ? entry.tags : [];
+  const shared = sharedEffects();
+  const recipients = [];
 
   let individualPct = 0,
     individualFlat = 0;
-  for (const id of row.buffIds || []) {
+  for (const id of new Set(row.buffIds || [])) {
     const b = byId.get(id);
-    if (!b || b.scope.type !== "individual") continue;
+    if (!b || b.scope.type !== "individual" || !buffEligible(b, row, entry)) continue;
     const value = b.source ? resolveConditionalValue(b, (globalBuffLevels && globalBuffLevels[id]) || {}) : b.value;
+    if (addSharedEffect(shared, b, value, globalBuffLevels[id] ?? {})) continue;
     if (b.kind === "pct") individualPct += value;
     else individualFlat += value;
   }
@@ -164,21 +177,33 @@ export function computeBuffBreakdown(row, entry, catalog, globalBuffIds = [], gl
   for (const id of globalBuffIds) {
     const b = byId.get(id);
     if (!b || b.scope.type !== "conditional" || !b.exclusiveGroup) continue;
+    if (enemy && buffTarget(id, enemy)?.active === false) continue;
     const cur = bestInGroup.get(b.exclusiveGroup);
-    if (!cur || b.value > cur.value) bestInGroup.set(b.exclusiveGroup, b);
+    if (!cur || resolveConditionalValue(b, globalBuffLevels[id]) > resolveConditionalValue(cur, globalBuffLevels[cur.id])) {
+      bestInGroup.set(b.exclusiveGroup, b);
+    }
   }
-  for (const id of globalBuffIds) {
+  for (const id of new Set(globalBuffIds)) {
     const b = byId.get(id);
     if (!b || b.scope.type !== "conditional") continue;
-    if (b.exclusiveGroup && bestInGroup.get(b.exclusiveGroup) !== b) continue;
-    // "全員"はエントリ側のtagsには載らない特別なタグ。
-    const matches = b.scope.targetTags.some((t) => t === ALL_TAG || entryTags.includes(t));
-    if (!matches) {
+    if (enemy && buffTarget(id, enemy)?.active === false) {
       notAppliedConditional.push({ id, name: b.name });
       continue;
     }
-    const levels = (globalBuffLevels && globalBuffLevels[id]) || {};
-    const baseValue = resolveConditionalValue(b, levels);
+    if (b.exclusiveGroup && bestInGroup.get(b.exclusiveGroup) !== b) continue;
+    const eligible = buffEligible(b, row, entry);
+    const receiver = b.id === "silverash_alter" && catalog.operators ? findOperator(catalog, row.opId) : null;
+    const receives = eligible && receivesBuff(b, row, entry, receiver);
+    const levels = globalBuffLevels?.[id] ?? {};
+    let baseValue = resolveConditionalValue(b, levels);
+    if (b.id === "lemuen" && row.opId === b.source.operatorId && b.rules.secondary) {
+      baseValue += resolveTalentTableValue(b.rules.secondary, { ...b.source.defaults, ...levels });
+    }
+    if (eligible && baseValue > 0 && b.rules?.recipient) recipients.push({ b, on: receives, value: baseValue, levels });
+    if (!receives) {
+      notAppliedConditional.push({ id, name: b.name });
+      continue;
+    }
     const bonusMatches = !!(b.bonus && b.bonus.targetTags.some((t) => entryTags.includes(t)));
     let value;
     if (bonusMatches) {
@@ -186,12 +211,16 @@ export function computeBuffBreakdown(row, entry, catalog, globalBuffIds = [], gl
     } else {
       value = baseValue;
     }
-    if (b.kind === "pct") conditionalPct += value;
-    else conditionalFlat += value;
+    if (!addSharedEffect(shared, b, value, levels)) {
+      if (b.kind === "pct") conditionalPct += value;
+      else conditionalFlat += value;
+    }
     appliedConditional.push({ id, name: b.name, value, kind: b.kind, bonusApplied: bonusMatches });
   }
 
   return {
+    shared,
+    recipients,
     individualPct,
     individualFlat,
     conditionalPct,
@@ -203,17 +232,39 @@ export function computeBuffBreakdown(row, entry, catalog, globalBuffIds = [], gl
   };
 }
 
+// 同じオペレーターでも別のスキルのLvは使わない。
+export function matchesBuffSkill(buffer, row, catalog) {
+  if (!row || row.opId !== buffer.source?.operatorId || row.entryIdx === BASIC_ATTACK) return false;
+  const num = buffer.rules?.activeSkill ?? buffer.source.skill?.skillNum ?? buffer.source.scale?.skillNum;
+  if (!num || !catalog) return true;
+  const entry = findEntry(findOperator(catalog, row.opId), row.entryIdx);
+  return num === "*" ? !!entry?.skill : entry?.skillNum === num;
+}
+
 /**
- * 「FK行との育成設定リンク」。バフの`source.operatorId`と一致するFK行
- * (`state.rows`内で最初に見つかったもの)を返す。無ければ`null`。
+ * バフの発動元スキルを選択した行を優先する。素質の育成状況は他の行でも参照できる。
  * `effectiveBuffLevels`と、UIの「FK行（<name>）の設定を使用」表示の両方から使う
  * 共通ロジック(計算と表示を同じ判定基準に揃えるため)。
  */
-export function findLinkedRow(buffer, state) {
+export function findLinkedRow(buffer, state, catalog) {
   if (!buffer || !buffer.source) return null;
   const opId = buffer.source.operatorId;
   const rows = (state && state.rows) || [];
+  if (buffer.source.skill || buffer.source.scale || buffer.rules?.activeSkill) {
+    const match = rows.find((r) => matchesBuffSkill(buffer, r, catalog));
+    if (match || !buffer.source.talent) return match ?? null;
+  }
   return rows.find((r) => r.opId === opId) ?? null;
+}
+
+// 吟遊者は行なしで鼓舞欄から参加できる。スキル装着条件もここで照合する。
+export function findLinkedBard(b, state, catalog) {
+  if (!b.source?.talent) return null;
+  const bard = catalog?.inspireSources?.find((s) => s.operatorId === b.source.operatorId);
+  const cfg = bard && state?.inspire?.sources?.[bard.id];
+  const num = b.rules?.activeSkill;
+  if (!cfg?.on || (num && num !== "*" && cfg.skillNum !== num)) return null;
+  return { bard, cfg };
 }
 
 /**
@@ -248,8 +299,14 @@ export function effectiveBuffLevels(buffer, state, catalog) {
   };
   const src = buffer.source;
   if (!src || !(src.talent || src.skill || src.scale)) return base;
-  const row = findLinkedRow(buffer, state);
-  if (!row) return base;
+  const row = findLinkedRow(buffer, state, catalog);
+  if (!row) {
+    // 攻撃行を持たず鼓舞欄だけにいる吟遊者も、同じ育成設定を使用する。
+    const linked = findLinkedBard(buffer, state, catalog);
+    if (!linked) return base;
+    const { bard, cfg } = linked;
+    return { ...base, elite: cfg.elite, potential: cfg.potential, moduleId: effectiveModuleId(bard, cfg), moduleLevel: cfg.moduleLv };
+  }
   const op = findOperator(catalog, row.opId);
   return {
     ...base,
@@ -257,7 +314,10 @@ export function effectiveBuffLevels(buffer, state, catalog) {
     potential: row.potential,
     moduleId: effectiveModuleId(op, row),
     moduleLevel: row.moduleLv,
-    skillLevel: row.skillLevel,
+    ...(["extraArts", "extraTrue"].includes(buffer.rules?.effect) ? { referenceRow: row } : {}),
+    ...(buffer.id === "ulpianus" ? { linkedKills: row.passiveSettings?.["talent2:atkFlat"] ?? 0 } : {}),
+    ...(buffer.rules?.optionalScale && stored.scaleOn == null ? { scaleOn: matchesBuffSkill(buffer, row, catalog) } : {}),
+    skillLevel: matchesBuffSkill(buffer, row, catalog) ? row.skillLevel : base.skillLevel,
   };
 }
 
@@ -292,10 +352,55 @@ export function autoEnableSourcedBuffs(catalog, globalBuffIds, opId) {
   const buffers = (catalog && catalog.buffers) || [];
   const set = new Set(globalBuffIds || []);
   for (const b of buffers) {
-    if (b.scope.type !== "conditional" || !b.source || b.source.operatorId !== opId) continue;
+    if (b.scope.type !== "conditional" || !b.source || b.source.operatorId !== opId ||
+        b.source.skill || b.rules?.activeSkill || b.rules?.manual) continue;
     set.add(b.id);
   }
   return Array.from(set);
+}
+
+// ズィマーS2など、スキル由来の全体バフはその技を選んだときだけ自動ON。
+// 手動選択分は行を消しても残し、自動分は最後の発動元がなくなったら解除する。
+export function syncSkillBuffs(catalog, state, chosenRow, chosenSourceId) {
+  const enabled = new Set(state.globalBuffIds);
+  const auto = new Set(state.autoSkillBuffIds);
+  for (const b of catalog.buffers) {
+    if (b.scope.type !== "conditional" || b.rules?.manual) continue;
+    const linked = findLinkedBard(b, state, catalog);
+    const skill = b.source?.skill || b.rules?.activeSkill;
+    if (!skill && !linked && !auto.has(b.id)) continue;
+    if (!enabled.has(b.id) && ((skill && matchesBuffSkill(b, chosenRow, catalog)) ||
+        (linked && linked.bard.id === chosenSourceId))) {
+      if (b.exclusiveGroup) for (const other of catalog.buffers) {
+        if (other.exclusiveGroup !== b.exclusiveGroup) continue;
+        enabled.delete(other.id);
+        auto.delete(other.id);
+      }
+      auto.add(b.id);
+      enabled.add(b.id);
+    } else if (auto.has(b.id) && !linked && !state.rows.some((r) =>
+      skill ? matchesBuffSkill(b, r, catalog) : r.opId === b.source.operatorId)) {
+      auto.delete(b.id);
+      enabled.delete(b.id);
+    }
+  }
+  return { globalBuffIds: [...enabled], autoSkillBuffIds: [...auto].filter((id) => enabled.has(id)) };
+}
+
+// Solo は通常の ON/OFF を一時的に覆う。複製した同じオペレーターも別の行として扱う。
+export function activeRows(rows) {
+  const solo = rows.find(r => r.solo === true);
+  if (solo) return [solo];
+  return rows.some(r => r.enabled === false) ? rows.filter(r => r.enabled !== false) : rows;
+}
+
+// 保存する設定は書き換えず、発動元のいない自動バフだけを計算から外す。
+// 手動で指定した編成外のバフと鼓舞は残す。
+export function activeFormation(catalog, state) {
+  const rows = activeRows(state.rows);
+  if (rows === state.rows) return state;
+  const formation = { ...state, rows };
+  return { ...formation, ...syncSkillBuffs(catalog,formation) };
 }
 
 /**

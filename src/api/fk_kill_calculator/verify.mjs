@@ -9,6 +9,10 @@ import { fileURLToPath } from "node:url";
 import path from "node:path";
 import { minimalIntegerSatisfying } from "./static/engine/suggest.js";
 import {
+  BASIC_ATTACK,
+  attackOptions,
+  hitGroups,
+  setHitGroup,
   computeRowDamage,
   computeTotal,
   analyzeStoneBoard,
@@ -33,6 +37,8 @@ import {
   atkPotentialGroups,
   inspirePotentialGroups,
   computeBaseAtk,
+  deploymentCost,
+  receivesBuff,
   resolveAtk,
   moduleUsable,
   effectiveModuleId,
@@ -55,12 +61,22 @@ import {
   effectiveBuffLevels,
   computeEffectiveGlobalBuffLevels,
   autoEnableSourcedBuffs,
+  syncSkillBuffs,
+  globalBuffImpact,
+  previewBuffChange,
+  toggledBuffIds,
+  toggledGlobalBuff,
   expandRowParts,
   makeDefaultExtraParts,
   findOperator,
   findEntry,
   resolveDefEff,
   resolveResEff,
+  setPassiveCount,
+  passiveGroups,
+  passiveGrowth,
+  resolveEnemy,
+  cleanPassiveCustom,
 } from "./static/engine.js";
 
 let allOk = true;
@@ -106,6 +122,203 @@ function row(overrides) {
     ignoreDef: 0,
     ...overrides,
   };
+}
+
+console.log("=== 全体バフの表示判定 ===");
+{
+  const operator = op(1000, 0, 0);
+  operator.fkEntries = [{ tags: ["前衛"] }, { tags: ["術師"] }];
+  const buff = (id, tag, exclusiveGroup) => ({
+    id, name: id, scope: { type: "conditional", targetTags: [tag] }, exclusiveGroup, value: 0.2, kind: "pct",
+  });
+  const catalog = { operators: [operator], buffers: [
+    buff("a", "前衛", "group"), buff("b", "術師", "group"), buff("c", "術師"), buff("d", "医療"),
+  ] };
+  const state = { rows: [row(), row({ entryIdx: 1 })], globalBuffIds: ["a"], autoSkillBuffIds: ["a"], enemy: enemyNeutral };
+  const calc = (ids = state.globalBuffIds) => computeTotal(catalog, state.rows, state.enemy, ids);
+  const before = JSON.stringify(state);
+  const changed = () => globalBuffImpact(catalog, state, calc()).buffs;
+  const next = toggledGlobalBuff(catalog, state, "b");
+  check("排他バフの切替で自動選択も解除する", next.globalBuffIds.join() === "b" && !next.autoSkillBuffIds.length);
+  check("排他バフの切替で合計が同じでも各行の変化を判定", calc().total === calc(next.globalBuffIds).total &&
+    calc().results[0].rowDamage !== calc(next.globalBuffIds).results[0].rowDamage && changed().has("b"));
+  check("重複オペレーターでも別の行を参照し、対象のいないバフを除く", changed().has("c") && !changed().has("d"));
+  const trial = changed().get("b");
+  check("合計が同じときも元の編成順で各人の増減を保持", trial.total === calc().total &&
+    trial.changes.length === 2 && trial.changes.every(({idx,before,after},i) =>
+      idx === i && before === calc().results[i].rowDamage && after === calc(next.globalBuffIds).results[i].rowDamage));
+  const ids = ["first","second"];
+  check("プレビュー用のON/OFFは元の配列を共有しない", toggledBuffIds(ids,"first").join() === "second" &&
+    toggledBuffIds(ids,"third").join() === "first,second,third" && ids.join() === "first,second");
+  check("試算では編成・選択・自動発動を変更しない", JSON.stringify(state) === before);
+  state.autoSkillBuffIds = [];
+  state.rows[1].enabled = false;
+  check("OFFの行だけを強化するバフは対象外", !changed().has("c"));
+  const base = calc();
+  const rows = [state.rows[0],{ ...state.rows[1], buffPct:20 }];
+  const off = previewBuffChange(catalog,state,base,{rows},1);
+  check("編集中のOFFの人の試算は合計に加えない", off.total === base.total && off.changes.length === 1 &&
+    off.changes[0].idx === 1 && off.changes[0].excluded && off.changes[0].after > base.results[1].rowDamage);
+  state.rows[1].solo = true;
+  check("OFFからSoloにした行だけを参照", changed().has("c") && !changed().has("a"));
+  check("Soloの試算も元の編成番号を使用", changed().get("c").changes[0].idx === 1);
+  delete state.rows[1].solo;
+  state.rows[0].enabled = false;
+  check("全員OFFなら差分なし", changed().size === 0);
+}
+
+console.log("=== 段別命中と保存データ ===");
+{
+  const part = (label, multiplier, maxByLevel, unlock) => ({
+    label, damageType: { value: "physical" }, multiplier: { value: multiplier },
+    multiplierByLevel: [multiplier, multiplier], hitGroup: { maxByLevel, unlock },
+  });
+  const entry = {
+    skillNum: "1", variantLabel: "段別", skill: { id: "skill_1" }, tags: [],
+    multiplier: { value: 1.6 }, multiplierByLevel: [1.6, 1.6],
+    selfAtkPct: { value: 0 }, selfAtkPctByLevel: [0, 0],
+    hits: { value: 1 }, damageType: { value: "physical" },
+    parts: [part("剛射", 1.6, [3,4], 1), part("剛連射", 2, [5,5], 2)],
+  };
+  const legacy = { ...entry, variantLabel: null, parts: [] };
+  const operator = { ...op(1000, 0, null), skillEntries: [legacy, entry] };
+  const catalog = { operators: [operator], buffers: [], silverashSlash: [{ multiplier: 3.8, maxStacks: 2 }] };
+  const r = makeDefaultRow(operator,1);
+  const enemy = { ...enemyNeutral, def: 500 };
+  const damage = (patch = {}, target = enemy) => computeTotal(catalog, [{ ...r, ...patch }], target).results[0];
+  check("新規選択は段別、旧リンクは元の攻撃", attackOptions(operator)[0].i === 1 &&
+    attackOptions(operator,0).some(a => a.i === 0) && computeTotal(catalog,[makeDefaultRow(operator,0)],enemy).total === 1100);
+  check("全弾に防御を個別適用。行の共通Hit数は乗らない", damage({hits:50}).rowDamage === 11900);
+  check("倍率ごとに最低保証を判定", damage({}, { ...enemy, def:1599 }).rowDamage === 4*80 + 5*401);
+  check("不正なパーツ数はカタログの構成に戻す", damage({extraParts:[]}).rowDamage === 11900 &&
+    damage({extraParts:[...r.extraParts, ...r.extraParts]}).rowDamage === 11900);
+  setHitGroup(entry,r,0,false);
+  setHitGroup(entry,r,1,3);
+  check("2段目だけ3本命中", damage().rowDamage === 4500 && damage().groupHits === 3);
+  const tips = suggest({rows:[r],enemy:{...enemy,hp:5900}},catalog);
+  check("撃破案で有効な段の上限を超えない", tips.some(t => t.kind === "groupHits" &&
+    describeSuggestion(t,catalog,[r]).includes("「剛連射」を5回中4回")) && !tips.some(t => t.kind === "rowHits"));
+  check("段別の命中数を復元", damage(dropStaleRows({rows:[r]},catalog).state.rows[0]).rowDamage === 4500);
+  check("解放前の段は停止、低Lvの上限に追従", damage({skillLevel:1}).rowDamage === 0 &&
+    hitGroups(entry,{skillLevel:1})[0].count === 3 && damage().rowDamage === 4500);
+  setHitGroup(entry,r,1,false);
+  check("全段OFFでも付与斬撃だけは残る", damage().rowDamage === 0 && damage({slashMode:"add"}).rowDamage === 3300);
+  setHitGroup(entry,r,1,true);
+  check("再度ONで命中数を維持", damage().groupHits === 3);
+  const invalid = { ...r, hitGroups: { 剛射:{on:"off",count:-1}, 剛連射:{count:20}, 不明:{on:true} } };
+  const clean = dropStaleRows({ rows:[invalid] },catalog).state.rows[0];
+  check("壊れた段の値・無関係の段を復元しない", damage(clean).groupHits === 9 && !clean.hitGroups.不明);
+}
+
+console.log("=== FK未掲載スキルと保存データ ===");
+{
+  const skill = {
+    skillNum: "2", variantLabel: "連撃",
+    skill: { id: "skill_2", hitsByLevel: [2, 3], ignoreDefByLevel: [100, 200] },
+    tags: [], multiplier: { value: 2 }, multiplierByLevel: [1.5, 2],
+    selfAtkPct: { value: 0.5 }, selfAtkPctByLevel: [0.2, 0.5],
+    hits: { value: 3 }, damageType: { value: "physical" },
+  };
+  const first = { ...skill, skillNum: "1", skill: { id: "skill_1" } };
+  const operator = { ...op(1000, 0, null), skillEntries: [first, skill] };
+  const catalog = { operators: [operator], buffers: [], silverashSlash: [{ multiplier: 3.8, maxStacks: 2 }] };
+  const chosen = makeDefaultRow(operator, 1);
+  const values = resolveEntryValues(skill, 1);
+  check("上限までのスキルLvとHit数・防御無視", chosen.skillLevel === 2 && chosen.hits === 3 && chosen.ignoreDef === 200);
+  check("Lv1の各数値", values.multiplier === 1.5 && values.selfPct === 0.2 && values.hits === 2 && values.ignoreDef === 100);
+  check("手動補正Hit数を優先", resolveEntryValues({ ...skill, hits: { source: "manual", value: 1 } }, 1).hits === 1);
+  const damage = computeTotal(catalog, [{ ...chosen, slashMode: "add" }], { ...enemyNeutral, def: 500 });
+  check("付与斬撃にセルフだけが乗り、本人の倍率・連撃・固定防御無視は乗らない",
+    damage.total === 3 * (1500 * 2 - 300) + (1500 * 3.8 - 500), damage.total);
+  const changed = { ...catalog, operators: [{ ...operator, fkEntries: [skill], skillEntries: [first] }] };
+  const restored = dropStaleRows({ rows: [{ ...chosen, hits: 4 }, { ...chosen, entryKey: "missing" }] }, changed);
+  check("FKに追加されても派生と上書き値を復元し、削除済みの派生は破棄", restored.dropped === 1
+    && restored.state.rows[0].entryIdx === 0 && restored.state.rows[0].hits === 4, restored.state.rows);
+  check("旧URLで範囲外だった番号を別のスキルに割り当てない",
+    dropStaleRows({ rows: [{ ...chosen, entryKey: undefined }] }, changed).dropped === 1);
+  const buff = { id: "s2", scope: { type: "conditional" }, source: { operatorId: operator.id, skill: { skillNum: "2" } } };
+  const withSkillBuff = { ...catalog, buffers: [buff] };
+  const one = makeDefaultRow(operator, 0);
+  const state = { rows: [one], globalBuffIds: autoEnableSourcedBuffs(withSkillBuff, [], operator.id) };
+  const sync = (r) => Object.assign(state, syncSkillBuffs(withSkillBuff, state, r));
+  sync(one);
+  check("同じオペレーターのS1ではS2バフが発動しない", !state.globalBuffIds.length && !findLinkedRow(buff, state, withSkillBuff));
+  state.rows.push(chosen);
+  sync(chosen);
+  check("S2の行を探してLvをリンクし、一度だけ有効にする", state.globalBuffIds.length === 1
+    && findLinkedRow(buff, state, withSkillBuff) === chosen);
+  state.rows.pop();
+  sync();
+  check("発動元がなくなれば自動で付けた分は解除", !state.globalBuffIds.length);
+  state.globalBuffIds = ["s2"];
+  sync(one);
+  check("手動で選んだバフは解除しない", state.globalBuffIds.includes("s2"));
+}
+
+console.log("=== 通常攻撃・凛御シルバーアッシュS2の付与斬撃 ===");
+{
+  const recipient = { ...op(1900, 40, 60), basicDamageType: "arts", tags: ["術師"] };
+  const basic = makeDefaultRow(recipient);
+  const catalog = {
+    operators: [recipient],
+    silverashSlash: [{ multiplier: 2, maxStacks: 2 }, { multiplier: 3.8, maxStacks: 2 }],
+    buffers: [
+      { id: "bonus", scope: { type: "conditional", targetTags: ["術師"] }, kind: "pct", value: 0.1 },
+      { id: "flat", scope: { type: "individual" }, kind: "flat", value: 50 },
+    ],
+  };
+  const enemy = { ...enemyNeutral, hp: 13200, def: 1000, res: 50 };
+  const slash = { ...basic, slashMode: "only", slashCount: 2 };
+  check("FK未掲載でも術の1Hitを初期化", basic.entryIdx === BASIC_ATTACK && basic.dmgType === "arts" && basic.hits === 1);
+  check("斬撃は既定でOFF", computeTotal(catalog, [basic], enemy).total === 1000);
+  const support = { ...recipient, basicDamageType: null };
+  const supportRow = { ...makeDefaultRow(support), slashMode: "add" };
+  const supportCatalog = { ...catalog, operators: [support] };
+  check("非攻撃の職分でも斬撃は発生", supportRow.hits === 0 && computeTotal(supportCatalog, [supportRow], enemy).total === 6600);
+  const skillBuff = { id: "skill", source: { operatorId: recipient.id, skill: {} } };
+  const linkedState = { rows: [basic], globalBuffLevels: { skill: { skillLevel: 4 } } };
+  check("通常攻撃ではバフのスキルLvを固定しない", !findLinkedRow(skillBuff, linkedState)
+    && effectiveBuffLevels(skillBuff, linkedState, catalog).skillLevel === 4);
+  const talentBuff = { id: "skill", source: { operatorId: recipient.id, talent: {}, scale: {} } };
+  const linked = effectiveBuffLevels(talentBuff, linkedState, catalog);
+  check("素質の育成とバフのスキルLvを分離", linked.moduleId === "m" && linked.skillLevel === 4);
+  const bard = { ...op(500, 0, null), id: "bard", operatorId: "bard", skills: [{ skillNum: "2", ratio: 0.6 }], selfParts: [] };
+  const withInspire = computeTotal({ ...catalog, inspireSources: [bard] }, [slash], enemy, [], {
+    bard: { ...defaultInspireSourceCfg(bard), on: true },
+  });
+  check("鼓舞を加えてから斬撃倍率を適用", withInspire.total === (2300 * 3.8 - 1000) * 2);
+  const both = computeTotal(catalog, [slash], enemy);
+  check("物理2回、潜在・モジュールを反映し、防御を毎回引く", both.total === 13200 && both.killed);
+  const [first, second] = both.results[0].slashes;
+  check("33Fと48Fで各6600", first.frame === 33 && second.frame === 48 && first.rowDamage === 6600 && second.rowDamage === 6600);
+  const changed = { ...slash, slashAtk1: 1500, slashAtk2: 3000, slashLevel: 1, skillLevel: 10 };
+  check("付与元Lvと各撃の攻撃力は独立", computeTotal(catalog, [changed], enemy).total === 7000);
+  const mixed = {
+    ...slash, slashMode: "add", multiplier: 3, dmgMult: 2, hits: 4, ignoreDef: 800,
+    extraParts: [{ dmgType: "physical", multiplier: 2, dmgMult: 1 }],
+  };
+  const r = computeTotal(catalog, [mixed], enemy).results[0];
+  check("本人の混合攻撃だけにHit数、倍率、防御無視を適用", r.ownDamage === (6000 + 3800) * 4 && r.slashDamage === 13200);
+  check("混合攻撃でも斬撃は1組", r.rowDamage === 52400 && r.slashes.length === 2);
+  const buffed = { ...slash, slashCount: 1, selfPct: 0.2, buffPct: 0.2, buffFlat: 100, buffIds: ["flat"] };
+  const bonus = computeTotal(catalog, [buffed], enemy, ["bonus"]).results[0];
+  check("本人の職業タグ・セルフ・個別・固定値を反映", bonus.slashes[0].refAtk === 3200 && bonus.rowDamage === 11160);
+  const fixed = { ...buffed, slashAtk1: 1000 };
+  const floor = computeTotal(catalog, [fixed], { ...enemy, def: 9999, vulnPct: 0.5 }).results[0];
+  check("手入力にバフを二重適用せず、最低保証と脆弱を適用", floor.slashes[0].atFloor && floor.rowDamage === 285);
+  const debuff = computeTotal(catalog, [fixed], { ...enemy, defPct: 0.25, defFlat: 50 }).results[0];
+  check("敵の防御デバフを適用", debuff.rowDamage === 3100);
+  const advice = suggest({ rows: [fixed], enemy: { ...enemy, hp: 2810 } }, catalog);
+  check("斬撃のみの撃破提案は物理防御を参照", advice.some((s) => s.kind === "enemyDefFlat" && s.amount === 10)
+    && !advice.some((s) => s.kind === "rowHits" || s.kind === "enemyResFlat"), advice);
+  const withFk = { ...catalog, operators: [{ ...recipient, fkEntries: [findEntry(recipient, BASIC_ATTACK)] }] };
+  const restored = dropStaleRows({ rows: [
+    changed, { ...basic, entryIdx: 0 }, { ...slash, slashMode: "bad", slashLevel: 999, slashCount: 99, slashAtk1: "<bad>", slashAtk2: -1 },
+  ] }, withFk).state.rows;
+  check("後からFKが追加されても通常攻撃・旧FKの選択を維持", restored[0].entryIdx === BASIC_ATTACK
+    && restored[1].entryIdx === 0 && restored[1].slashMode === "off" && computeTotal(withFk, [restored[0]], enemy).total === 7000);
+  check("共有状態の不正値を補正", restored[2].slashMode === "off" && restored[2].slashCount === 2
+    && restored[2].slashLevel === 10 && restored[2].slashAtk1 === null && restored[2].slashAtk2 === null);
 }
 
 console.log("=== オーナー参照スプレッドシートの実測値(最終ATK) ===\n");
@@ -933,6 +1146,31 @@ const exusiaiBuffer = { id: "exusiai", name: "エクシア", kind: "pct", value:
   const applied = computeInspireForRow(catalog, testRow, sourceStates, []);
   check("2ソースON時は最大(big=1000)だけが適用される(合算しない)", !!applied && Math.abs(applied.amount - 1000) < 1e-9, applied);
   check("適用されたソースはbig", applied && applied.sourceId === "big", applied);
+  const fixed = { ...testRow, inspireSourceId: "small" };
+  const chosen = computeInspireForRow(catalog, fixed, sourceStates);
+  check("個別指定は範囲内の1人からだけ受ける", chosen?.sourceId === "small" && chosen.amount === 100, chosen);
+  check("受取OFFは固定先を残して停止", !computeInspireForRow(catalog, { ...fixed, inspireOn: false }, sourceStates));
+  check("固定先が自分なら受けない", !computeInspireForRow(catalog, { ...fixed, opId: "char_small" }, sourceStates));
+  check("固定先がOFFでも最大の人に切り替えない", !computeInspireForRow(catalog, fixed, { big: sourceStates.big }));
+  check("他の行は自動で最大のまま", computeInspireForRow(catalog, testRow, sourceStates)?.sourceId === "big");
+}
+{
+  const data = {
+    phases: [{ maxLevel: 50 }, { maxLevel: 80 }, { maxLevel: 90 }], costByElite: [16, 18, 20],
+    costPotentialByRank: [0, -1, -1, -1, -1, -2],
+    modules: [{ id: "X", unlockPhase: 2, unlockLevel: 60, costByLevel: [-1, -2, -3] }],
+  };
+  const eye = { id: "silverash_alter", source: { operatorId: "caster" }, rules: { recipient: "風雪の眼の左側" } };
+  const row = { opId: "ally", elite: 2, potential: 0, level: 59, moduleId: "X", moduleLv: 2 };
+  const receives = (updates) => receivesBuff(eye, { ...row, ...updates }, {}, data);
+  check("風雪の眼はコスト20で自動OFF。未解放のモジュールは無効", deploymentCost(data, row) === 20 && !receives());
+  check("風雪の眼は潜在でコスト19になると自動ON", receives({ potential: 1 }));
+  check("配置コストに昇進と装備可能モジュールの段階を反映", receives({ elite: 1 }) &&
+    deploymentCost(data, { ...row, level: 60 }) === 18 && receives({ level: 60 }));
+  check("風雪の眼は配置コスト不明なら自動で適用しない", !receivesBuff(eye, row, {}, {}));
+  check("風雪の眼の手動ON/OFFをコストより優先", receives({ receiving: { silverash_alter: true } }) &&
+    !receives({ potential: 1, receiving: { silverash_alter: false } }));
+  check("風雪の眼は本人には必ず適用", receives({ opId: "caster", receiving: { silverash_alter: false } }));
 }
 {
   // row.inspireOn=falseの行には鼓舞が適用されない。
@@ -2516,6 +2754,24 @@ console.log("\n=== 敵の防御/術耐性の有効値(resolveDefEff/resolveResEf
   check("術耐性有効値は100を超えない(res150→100)", resolveResEff({ ...enemyNeutral, res: 150, resFlat: 0 }) === 100);
   check("術耐性有効値は0未満にならない(res10, resFlat50→0)", resolveResEff({ ...enemyNeutral, res: 10, resFlat: 50 }) === 0);
   check("術耐性有効値 = res - resFlat", resolveResEff({ ...enemyNeutral, res: 40, resFlat: 15 }) === 25);
+  const raw = { ...enemyNeutral, weight: 4, weightless: true, frozen: true, levitate: true, res: 65, resFlat: 10 };
+  const calc = changes => resolveEnemy({}, [], { ...raw, ...changes });
+  check("状態異常は生の値を書き換えない", calc().effectiveWeight === 3 && calc().inAir && resolveResEff(calc()) === 40 &&
+    raw.weight === 4 && raw.res === 65 && raw.resFlat === 10);
+  check("反重力は重量0を−1にする。未設定はそのまま", calc({weight:0}).effectiveWeight === -1 &&
+    calc({weight:null}).effectiveWeight === null && calc({weight:"3"}).effectiveWeight === null);
+  check("重量に下限はなく反重力OFFでは入力値を使う", calc({weight:-1}).effectiveWeight === -2 &&
+    calc({weight:-2,weightless:false}).effectiveWeight === -2 && calc({weight:0,weightless:false}).effectiveWeight === 0);
+  const negative = dropStaleRows({rows:[],enemy:{weight:-1,weightless:true}}, {operators:[],buffers:[]}).state.enemy;
+  check("保存・共有した負の元重量を維持し、反重力は復元後に1回だけ適用", negative.weight === -1 &&
+    calc(negative).effectiveWeight === -2 && !Object.hasOwn(negative,"effectiveWeight"));
+  const immune = calc({ frozenImmune:true, levitateImmune:true });
+  check("無効な状態は術耐性・飛行判定に影響しない", !immune.inAir && !immune.frozen && resolveResEff(immune) === 55);
+  check("飛行中の敵に浮遊は重ならない", calc({flying:true}).inAir && !calc({flying:true}).levitate);
+  const stored = dropStaleRows({ rows:[], enemy:{...raw, weightless:false, frozen:"false", effectiveWeight:-1, flying:1} },
+    {operators:[],buffers:[]}).state.enemy;
+  check("敵の手動OFFを維持し不正な型と計算済みの重量を破棄", stored.weightless === false && stored.levitate &&
+    stored.weight === 4 && !stored.frozen && !stored.flying && !("effectiveWeight" in stored));
 }
 
 console.log("\n=== 個別バフ提案の+300%キャップ ===\n");
@@ -2623,6 +2879,8 @@ console.log("\n=== ステージの検索と選んだ敵 ===\n");
   const picked = { id: "a", hp: 100, def: 20, res: 30 };
   check("敵をidで引く", findStageEnemy({ enemies: [picked] }, "a") === picked && findStageEnemy({ enemies: [picked] }, "b") === null && findStageEnemy(null, "a") === null);
   check("デバフ欄だけの違いは「変更あり」にしない", !isEnemyEdited({ hp: 100, def: 20, res: 30, defFlat: 5 }, picked));
+  check("敵の重量と飛行属性も編集対象", isEnemyEdited({...picked,weight:2},picked) && isEnemyEdited({...picked,flying:true},picked));
+  check("状態異常だけでは敵の基本値は不変", !isEnemyEdited({...picked,weightless:true,levitate:true,frozen:true},picked));
   check("HP・防御・術耐性のどれかが違えば「変更あり」", ["hp", "def", "res"].every((k) => isEnemyEdited({ ...picked, [k]: 1 }, picked)));
 
   const m = (stat, op, value) => ({ stat, op, value });
@@ -2634,6 +2892,82 @@ console.log("\n=== ステージの検索と選んだ敵 ===\n");
   const source = { stageId: "main_05-10", enemyId: "enemy_1507_mephi" };
   check("元にした敵のidは残り、余計なキーは落ちる", JSON.stringify(clean({ ...source, x: 1 })) === JSON.stringify(source));
   check("形の違う・無い・長すぎる元の敵はnull", [undefined, "x", { stageId: 1, enemyId: "e" }, { stageId: "s" }, { stageId: "s".repeat(101), enemyId: "e" }].every((v) => clean(v) === null));
+}
+
+console.log("\n=== 素質・特性の解放、重複、ダメージ段階、共有状態 ===\n");
+{
+  const operator = op(1000, 0, 0);
+  operator.phases = [{ maxLevel: 50, atkMin: 1000, atkMax: 1000 }, { maxLevel: 80, atkMin: 1000, atkMax: 1000 }];
+  Object.assign(operator.modules[0], { unlockPhase: 1, unlockLevel: 60 });
+  const eff = (stat, value, condition = "", opts = {}) => ({ stat, value, condition, ...opts });
+  const candidate = (effects, opts = {}) => ({ name: "テスト", phase: 0, level: 1, potential: 0, effects, ...opts });
+  const group = (id, ...choices) => ({ id, choices });
+  const catalog = { operators: [operator], buffers: [], silverashSlash: [{ multiplier: 2, maxStacks: 2 }] };
+  const enemy = { ...enemyNeutral, def: 700, res: 40, vulnPct: 0.1 };
+  const r = { ...makeDefaultRow(operator, BASIC_ATTACK), slashMode: "add", slashLevel: 1, slashCount: 1 };
+  const compute = (changes = {}) => computeTotal(catalog, [{ ...r, ...changes }], enemy).results[0];
+  const set = (key, value) => setPassiveCount(operator, r, key, value);
+  const same = (actual, expected, label) => approxEqual(actual, expected, 1e-6, label);
+  const flat = (value) => eff("atkFlat", value, "撃破数", { limit: 4 });
+  operator.passives = [
+    group("trait", candidate([eff("attackScale", 1.5, "遠距離")])),
+    group("talent1", candidate([flat(10)], { level: 30 }), candidate([flat(20)], { phase: 1, potential: 3 }),
+      candidate([flat(30)], { moduleId: "m", moduleLv: 2, phase: 1, level: 60, potential: 4 })),
+    group("talent2", candidate([eff("atkPct", 0.2), eff("extraArts", 0.5, "軽量", { base: 0.3 })], { phase: 1 })),
+  ];
+  same(compute().attack, 1200, "常時ATKと条件OFF");
+  const before = JSON.stringify(r);
+  const growth = passiveGrowth(operator, r, "talent1");
+  check("素質の効果だけ変わる潜在とモジュールの境目を抽出", growth.potentialRanks.join() === "3,4" &&
+    growth.modules[0]?.levels.join() === "2", growth);
+  const plain = passiveGrowth(operator, {...r,moduleId:null}, "talent1");
+  check("未装備時にモジュール限定の潜在を案内しない", plain.potentialRanks.join() === "3", plain);
+  const locked = passiveGrowth(operator, {...r,elite:0,level:20}, "talent1");
+  check("未解放の素質には育成の選択を出さない", !locked.potentialRanks.length && !locked.modules.length);
+  check("素質から変化点を調べても育成を変更しない", before === JSON.stringify(r));
+  same(compute().parts[1].rowDamage, 1200 * 0.3 * 0.6 * 1.1, "条件未成立時の追加術");
+  set("talent1:atkFlat", 3);
+  set("trait:attackScale", true);
+  set("talent2:extraArts", true);
+  const x = compute({ multiplier: 2, hits: 2, buffFlat: 10, buffPct: 0.3 });
+  same(x.attack, 1650, "固定上昇の後に自己・外部の割合上昇");
+  same(x.parts[0].rowDamage, (1650 * 2 * 1.5 - 700) * 1.1 * 2, "通常倍率と素質倍率の積の後に防御");
+  same(x.parts[1].rowDamage, 1650 * 0.5 * 0.6 * 1.1 * 2, "追加術は主攻撃倍率なしで2回");
+  same(x.slashDamage, (1650 * 2 - 700) * 1.1, "付与斬撃には固定・割合の攻撃力だけを継承");
+  same(compute({ moduleLv: 1 }).attack, 1060 * 1.2, "モジュールLv1では基本素質");
+  same(compute({ level: 59 }).attack, 1060 * 1.2, "装備可能レベル未満は基本素質");
+  same(compute({ potential: 2 }).attack, 1030 * 1.2, "潜在未解放なら直前の候補");
+  same(compute({ elite: 0, level: 29 }).attack, 1000, "解放レベル未満では保存済みの条件も無効");
+  same(compute({ elite: 0, level: 30 }).attack, 1030, "素質の解放レベルちょうど");
+  check("素質とモジュールの潜在境界", JSON.stringify(atkPotentialGroups(operator, null, r)) ===
+    JSON.stringify([{ from: 0, to: 2 }, { from: 3, to: 3 }, { from: 4, to: 5 }]));
+  set("talent1:atkFlat", false);
+  const restored = dropStaleRows({ rows: [r] }, catalog).state.rows[0];
+  setPassiveCount(operator, restored, "talent1:atkFlat", true);
+  check("共有・OFF後も重複数を復元", restored.passiveSettings["talent1:atkFlat"] === 3);
+  const hostile = { ...r, passiveSettings: { fake: 1, "talent1:atkFlat": 1000, "trait:attackScale": "1" },
+    passiveCustom: { trait: { stat: "__proto__", value: 1 }, talent1: { stat: "atkPct", value: 10 }, talent2: { stat: "extraHit", value: 0.5 } } };
+  const clean = dropStaleRows({ rows: [hostile] }, catalog).state.rows[0];
+  check("不正値と存在しない効果を除外し上限を適用", Object.keys(clean.passiveSettings).length === 1
+    && clean.passiveSettings["talent1:atkFlat"] === 4 && Object.keys(clean.passiveCustom).join() === "talent1");
+  same(compute(clean).attack, 1120 * 1.3, "素質別の手動補正");
+  check("不正な貫通率は破棄", !cleanPassiveCustom(operator, { trait: { stat: "defIgnorePct", value: 101 } }).trait);
+  operator.passives = [group("trait", candidate([eff("defIgnorePct", 0.5), eff("defIgnoreFlat", 100),
+    eff("resIgnoreFlat", 10), eff("resDownPct", 0.25), eff("damageScale", 1.2), eff("physicalScale", 1.5),
+    eff("vulnerable", 1.25), eff("extraArts", 0.4)]))];
+  const mixed = compute({ extraParts: [{ dmgType: "arts", multiplier: 2, dmgMult: 1 }] });
+  same(mixed.parts[0].defEff, 250, "割合と固定の防御無視");
+  same(mixed.parts[0].rowDamage, 750 * 1.2 * 1.5 * 1.25, "軽減後の物理倍率と重複しない脆弱");
+  same(mixed.parts[1].rowDamage, 2000 * 0.8 * 1.2 * 1.25, "術耐性低下の後に無視。物理増幅は乗らない");
+  check("混合攻撃でも素質が発生するのは一度", mixed.parts.length === 3 && mixed.parts[2].dmgType === "arts");
+  same(mixed.slashDamage, 1300 * 1.1, "本人の貫通や与ダメージ増加は付与斬撃に非継承");
+  same(compute({ slashMode: "only" }).ownDamage, 0, "斬撃のみなら追加攻撃なし");
+  operator.passives = [group("trait", candidate([eff("floor", 0.4), eff("followup", 300, "追撃", { key: "extraHit" })]))];
+  set("trait:extraHit", true);
+  const followup = compute();
+  same(followup.parts[0].rowDamage, 400 * 1.1, "最低保証を変更");
+  same(followup.parts[1].rowDamage, 600 * 1.1, "追加攻撃のみに防御無視");
+  check("個別スイッチから表示用の同じ効果を取得", passiveGroups(operator, r)[0].controls.some((c) => c.count && c.key === "extraHit"));
 }
 
 console.log("\n=== engine.js が document を参照していないこと ===\n");

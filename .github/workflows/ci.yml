@@ -45,6 +45,7 @@ jobs:
       - run: biome ci --error-on-warnings
       - run: node src/api/lod_chest_solver/verify.mjs
       - run: node src/api/fk_kill_calculator/verify.mjs
+      - run: node --test .github/scripts/fkc_seed_review.test.mjs
       - run: node src/api/ef_recipe_calculator/verify.mjs
       - run: node src/api/wl_battery_simulator/verify.mjs
       - run: node src/api/home/verify.mjs

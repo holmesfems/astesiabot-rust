@@ -165,11 +165,13 @@ pub struct RawOperatorCombat {
     pub profession: String,
     /// "MELEE"/"RANGED"。
     pub position: String,
-    /// 所属勢力(大陸版`nationId`の生値。例: "laterano")。フレームキル計算機の
-    /// 勢力タグ判定用(machine-only)。現時点で使うのは「ラテラーノ」バフの対象判定のみ
-    /// （`tags.rs::faction_tag_for`）。無ければ空文字列。
+    /// 国・陣営・小隊のIDを独立して保持する。国だけでは学生自治団などを特定できない。
     #[serde(default)]
     pub nation_id: String,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub group_id: String,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub team_id: String,
     /// 昇進2(E2)最大レベルのATK + 信頼度100時点のATK加算（`favorKeyFrames`最終値）。
     /// `phases.last().atk_max + atk_trust_max`と同じ値(後方互換のため残す。
     /// 昇進/レベル/信頼度を指定する新計算は`phases`/`atk_trust_max`を使う)。
@@ -634,12 +636,6 @@ fn build_characters(
             continue;
         };
 
-        let nation_id = source_value
-            .get("nationId")
-            .and_then(Value::as_str)
-            .unwrap_or_default()
-            .to_string();
-
         let phases = parse_phases(source_value);
         let atk_trust_max = parse_atk_trust_max(source_value);
         let atk_base = phases.last().map(|p| p.atk_max).unwrap_or(0.0) + atk_trust_max;
@@ -651,7 +647,9 @@ fn build_characters(
             cn_name: cn_name.to_string(),
             profession: profession.to_string(),
             position: position.to_string(),
-            nation_id,
+            nation_id: affiliation(source_value, "nationId"),
+            group_id: affiliation(source_value, "groupId"),
+            team_id: affiliation(source_value, "teamId"),
             atk_base,
             atk_potential: atk_potential_by_rank[5],
             atk_potential_by_rank,
@@ -665,6 +663,14 @@ fn build_characters(
         name_to_id.insert(name, key.clone());
         operators.insert(key.clone(), raw);
     }
+}
+
+fn affiliation(source: &Value, key: &str) -> String {
+    source
+        .get(key)
+        .and_then(Value::as_str)
+        .unwrap_or_default()
+        .to_owned()
 }
 
 /// 昇格オペレーター(前衛/医療アーミヤ等)を追加する
@@ -716,12 +722,6 @@ fn build_patches(
         let (original_name, original_cn_name) = find_original(key).unwrap_or(("", ""));
         let name = format!("{original_name}({job})");
         let cn_name = format!("{original_cn_name}({job})");
-        let nation_id = source_value
-            .get("nationId")
-            .and_then(Value::as_str)
-            .unwrap_or_default()
-            .to_string();
-
         let phases = parse_phases(source_value);
         let atk_trust_max = parse_atk_trust_max(source_value);
         let atk_base = phases.last().map(|p| p.atk_max).unwrap_or(0.0) + atk_trust_max;
@@ -733,7 +733,9 @@ fn build_patches(
             cn_name,
             profession: profession.to_string(),
             position: position.to_string(),
-            nation_id,
+            nation_id: affiliation(source_value, "nationId"),
+            group_id: affiliation(source_value, "groupId"),
+            team_id: affiliation(source_value, "teamId"),
             atk_base,
             atk_potential: atk_potential_by_rank[5],
             atk_potential_by_rank,
@@ -881,6 +883,8 @@ mod tests {
             profession: String::new(),
             position: String::new(),
             nation_id: String::new(),
+            group_id: String::new(),
+            team_id: String::new(),
             atk_base: 0.0,
             atk_potential: 0.0,
             atk_potential_by_rank: [0.0; 6],

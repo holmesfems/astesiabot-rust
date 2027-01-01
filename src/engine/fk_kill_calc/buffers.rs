@@ -149,6 +149,8 @@ pub(crate) struct RawMaxTargetsByModule {
 pub(crate) struct RawConditionalSource {
     pub(crate) operator: String,
     pub(crate) talent: Option<usize>,
+    /// 素質でなく、装備時に特性に追加される共有効果（モジュールIDを指定）。
+    pub(crate) trait_module: Option<String>,
     pub(crate) skill_num: Option<String>,
     /// `talent`/`skill_num`と併用するblackboardキー名。両方が無い(stage/base_pct単体)
     /// 場合は不要。
@@ -183,6 +185,7 @@ pub(crate) struct RawToggle {
 #[derive(Deserialize, Clone, Debug)]
 pub(crate) struct RawIndividual {
     pub(crate) id: String,
+    pub(crate) rules: Option<super::dto::BuffRules>,
     pub(crate) name: String,
     pub(crate) pct: Option<f64>,
     pub(crate) flat: Option<f64>,
@@ -202,6 +205,7 @@ pub(crate) struct RawIndividual {
 #[derive(Deserialize, Clone, Debug)]
 pub(crate) struct RawConditional {
     pub(crate) id: String,
+    pub(crate) rules: Option<super::dto::BuffRules>,
     pub(crate) name: String,
     pub(crate) pct: Option<f64>,
     pub(crate) flat: Option<f64>,
@@ -273,6 +277,7 @@ fn build_buffers() -> Vec<Buffer> {
         let (kind, value) = kind_and_value(ind.pct, ind.flat, &format!("individual {}", ind.id));
         buffers.push(Buffer {
             id: ind.id,
+            rules: ind.rules,
             name: ind.name,
             kind,
             value,
@@ -298,6 +303,7 @@ fn build_buffers() -> Vec<Buffer> {
         let bonus = cond.bonus.as_ref().map(|b| build_bonus(&cond.id, kind, b));
         buffers.push(Buffer {
             id: cond.id,
+            rules: cond.rules,
             name: cond.name,
             kind,
             value,
@@ -571,7 +577,7 @@ mod tests {
     fn assert_source_has_exactly_one_primary(id: &str, source: &RawConditionalSource) {
         if source.stage_skill_id.is_some() {
             assert!(
-                source.talent.is_none() && source.skill_num.is_none() && source.base_pct.is_none(),
+                source.talent.is_none() && source.trait_module.is_none() && source.skill_num.is_none() && source.base_pct.is_none(),
                 "buffers.yaml: '{id}'のsourceはstage_skill_idとtalent/skill_num/base_pctを併用できない"
             );
             assert!(
@@ -587,13 +593,14 @@ mod tests {
         }
         let primaries = [
             source.talent.is_some(),
+            source.trait_module.is_some(),
             source.skill_num.is_some(),
             source.base_pct.is_some(),
         ];
         assert_eq!(
             primaries.iter().filter(|p| **p).count(),
             1,
-            "buffers.yaml: '{id}'のsourceはtalent/skill_num/base_pctのうちちょうど1つを指定すること"
+            "buffers.yaml: '{id}'のsourceはtalent/trait_module/skill_num/base_pctのうちちょうど1つを指定すること"
         );
     }
 

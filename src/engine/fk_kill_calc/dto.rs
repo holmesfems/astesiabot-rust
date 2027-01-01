@@ -5,7 +5,7 @@
 //! 計算層(このモジュール)はDTOを組み立てるだけで、表現層(web API)には依存しない
 //! （CLAUDE.mdの「計算層と表現層を分ける」方針）。
 
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
 /// 値の出所。機械データそのまま(`Auto`)か、`overrides.yaml`による手動補正(`Manual`)か。
 /// フロント側で「この値は手動補正済み」の表示を出し分けるために持たせる。
@@ -56,6 +56,7 @@ pub enum DamageType {
     Physical,
     Arts,
     True,
+    Elemental,
 }
 
 /// `overrides.yaml`の`damage_type: physical|arts|true`用に手動Deserializeを実装する。
@@ -73,7 +74,7 @@ impl<'de> serde::Deserialize<'de> for DamageType {
             type Value = DamageType;
 
             fn expecting(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
-                f.write_str(r#""physical", "arts", "true"、またはbool true"#)
+                f.write_str(r#""physical", "arts", "elemental", "true"、またはbool true"#)
             }
 
             fn visit_str<E: serde::de::Error>(self, v: &str) -> Result<DamageType, E> {
@@ -81,6 +82,7 @@ impl<'de> serde::Deserialize<'de> for DamageType {
                     "physical" => Ok(DamageType::Physical),
                     "arts" => Ok(DamageType::Arts),
                     "true" => Ok(DamageType::True),
+                    "elemental" => Ok(DamageType::Elemental),
                     other => Err(E::custom(format!("unknown damage_type: {other}"))),
                 }
             }
@@ -136,16 +138,28 @@ pub struct MultiplierCandidate {
     pub values_by_level: Vec<f64>,
 }
 
-/// 混合スキル(例: ホルンS2の物理+術)の1ダメージパーツ分。同じskill_num内で
-/// `combined: true`のバリアントが1つずつこれになる。育成・バフ設定は`FkEntry`側で共有し、
-/// パーツごとに違うのは倍率/ダメージ種別/ダメージ倍率だけ(Hit数は1回の攻撃で全パーツが
-/// 同時に出るため共通で`FkEntry.hits`に持つ。ダメージ倍率=`row.dmgMult`は
-/// カタログには存在しないJS側だけの概念なのでここには無い)。`FkEntry.parts[0]`は
-/// `FkEntry`のトップレベルフィールド(multiplier/hits/damageType等)と同じ値を持つ
-/// (`build_catalog`が組み立てる。詳細はそちらのコメント参照)。
+/// 1体への命中を段ごとに指定する。攻撃時の追加効果は extra の段では再発動しない。
+#[derive(Serialize, Clone, Debug)]
+#[serde(rename_all = "camelCase")]
+pub struct HitGroup {
+    pub max_by_level: Vec<u32>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub ignore_def_by_level: Vec<f64>,
+    pub unlock: u32,
+    pub initial: Option<u32>,
+    pub off: bool,
+    pub extra: bool,
+    pub grounded: bool,
+    pub exclusive: bool,
+    pub hint: Option<String>,
+}
+
+/// 育成・バフ設定は共通。通常の混合攻撃は全パーツのHit数も共通。
 #[derive(Serialize, Clone, Debug)]
 #[serde(rename_all = "camelCase")]
 pub struct FkPart {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub hit_group: Option<HitGroup>,
     pub label: String,
     pub multiplier: Valued<f64>,
     pub multiplier_by_level: Vec<f64>,
@@ -153,10 +167,37 @@ pub struct FkPart {
     pub damage_type: Valued<DamageType>,
 }
 
-/// フレームキル情報1件分(スキル1つのバリアント1つ)。
+/// 1回の計算が指す範囲。直接ダメージなし・手入力は0Hitを初期値にする。
+#[derive(Serialize, serde::Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub enum AttackScope {
+    Attack,
+    Tick,
+    NoDamage,
+    Manual,
+}
+
+#[derive(Serialize, Clone, Debug)]
+#[serde(rename_all = "camelCase")]
+pub struct SkillInfo {
+    pub id: String,
+    pub description: String,
+    pub scope: AttackScope,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub hits_by_level: Vec<u32>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub ignore_def_by_level: Vec<f64>,
+    /// スキルLvで変わる固有の素質・特性補正。通常の攻撃倍率とは別に適用。
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub passive_scale_by_level: Vec<f64>,
+}
+
+/// 攻撃1件分(スキル1つのバリアント1つ)。FK情報はシート掲載分だけ持つ。
 #[derive(Serialize, Clone, Debug)]
 #[serde(rename_all = "camelCase")]
 pub struct FkEntry {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub skill: Option<SkillInfo>,
     /// fk_dataシート上の生値("1"〜"3"の他、"素質1"のような数値以外もありうる)。
     pub skill_num: String,
     /// スキル名(解決できなければ`skill_num`そのもの)。
@@ -229,6 +270,9 @@ pub struct CatalogModule {
     pub type_name: String,
     pub name: String,
     pub atk_by_level: Vec<f64>,
+    /// 配置コストを変えるモジュールだけ、Lv1〜3の加算値を渡す。
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub cost_by_level: Vec<f64>,
     /// このモジュールを装備できる最低昇進(0/1/2)。P?で追加。
     pub unlock_phase: u8,
     /// `unlock_phase`到達時点で装備可能になる最低レベル。
@@ -252,6 +296,8 @@ pub struct CatalogOperator {
     pub id: String,
     pub name: String,
     pub tags: Vec<String>,
+    /// 職分の通常攻撃属性。回復・非攻撃の職分はNone（本人の既定Hit数は0）。
+    pub basic_damage_type: Option<DamageType>,
     /// 昇進2最大レベル+信頼度100時点のATK(後方互換。新しい昇進/レベル/信頼度指定の
     /// 計算は`phases`/`atkTrustMax`をフロントが使う)。
     pub atk_base: f64,
@@ -259,8 +305,15 @@ pub struct CatalogOperator {
     /// 潜在ランク別(0始まり。0=潜在1〜5=潜在6)の累積ATK加算値(「潜在セレクト」用。
     /// `operator_combat::RawOperatorCombat::atk_potential_by_rank`をそのままDTO化したもの)。
     pub atk_potential_by_rank: [f64; 6],
+    /// 初回配置コスト。昇進段階の基本値に潜在の累積補正とモジュール補正を足す。
+    pub cost_by_elite: Vec<f64>,
+    pub cost_potential_by_rank: [f64; 6],
     pub modules: Vec<CatalogModule>,
+    /// 特性・素質。各グループで育成状態に合う候補を1つだけ解決する。
+    pub passives: Vec<super::passives::PassiveGroup>,
     pub fk_entries: Vec<FkEntry>,
+    /// FK行のないスキル（スキル番号順）。FK行と重複させず、既存のFK添字も変えない。
+    pub skill_entries: Vec<FkEntry>,
     /// 昇進段階ごとのLv1/Lv最大ATK(P?)。
     pub phases: Vec<PhaseAtk>,
     /// 信頼度100%時点のATK加算値。
@@ -437,12 +490,76 @@ pub struct ConditionalSourceDefaults {
     pub stage_index: u8,
 }
 
+/// バフの適用先。攻撃力加算、本人の攻撃倍率、軽減後の倍率、無視量を区別する。
+#[derive(Deserialize, Serialize, Clone, Debug)]
+#[serde(rename_all(serialize = "camelCase", deserialize = "snake_case"))]
+pub enum BuffEffect {
+    AtkFlat,
+    AttackScale,
+    DamageScale,
+    PhysicalScale,
+    Vigor,
+    DefIgnoreFlat,
+    ResIgnoreFlat,
+    Penetration,
+    ExtraArts,
+    ExtraTrue,
+    ArtsAmp,
+    EnemyVulnerable,
+    EnemyArtsWeak,
+    EnemyPhysicalWeak,
+    EnemyElementalWeak,
+    EnemyArtsElementalWeak,
+    EnemyArtsTaken,
+    EnemyPhysicalTaken,
+}
+
+/// モジュールの説明だけに値がある追加条件。基本値とは独立して数える。
+#[derive(Deserialize, Serialize, Clone, Debug)]
+#[serde(deny_unknown_fields)]
+pub struct ModuleBonus {
+    pub module: String,
+    pub values: [f64; 3],
+    pub label: String,
+    pub limit: u8,
+}
+
+/// 条件の選択は発生元に1つ、離陸・範囲等の受け手側の条件は行別に持つ。
+#[derive(Deserialize, Serialize, Clone, Debug, Default)]
+#[serde(
+    default,
+    deny_unknown_fields,
+    rename_all(serialize = "camelCase", deserialize = "snake_case")
+)]
+pub struct BuffRules {
+    pub effect: Option<BuffEffect>,
+    pub manual: bool,
+    pub only_allies: bool,
+    /// スキル選択による自動ONの対象番号。* は任意のスキル発動中。
+    pub active_skill: Option<String>,
+    pub recipient: Option<String>,
+    pub recipient_tags: Vec<String>,
+    pub optional_scale: bool,
+    pub stacks: Option<String>,
+    pub module_bonus: Option<ModuleBonus>,
+    #[serde(skip_serializing)]
+    pub limit_key: Option<String>,
+    #[serde(skip_serializing)]
+    pub secondary_key: Option<String>,
+    #[serde(skip_deserializing, skip_serializing_if = "Option::is_none")]
+    pub stack_limit: Option<ConditionalTalentSource>,
+    #[serde(skip_deserializing, skip_serializing_if = "Option::is_none")]
+    pub secondary: Option<ConditionalTalentSource>,
+}
+
 /// バフ定義1件。`data/fk_kill_calc/buffers.yaml`(individual/conditional)から組み立てる。
 #[derive(Serialize, Clone, Debug)]
 #[serde(rename_all = "camelCase")]
 pub struct Buffer {
     pub id: String,
     pub name: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub rules: Option<BuffRules>,
     pub kind: BufferKind,
     /// `source`が`None`の固定バフはこの値をそのまま使う。`source`付きバフでは
     /// `defaults`の選択状態で解決した値(=UIが初めてONにした時に見せる値)を入れる
@@ -556,11 +673,20 @@ pub struct InspireSource {
     pub skill_unlock_phase: Vec<(String, u8)>,
 }
 
+/// 凛御シルバーアッシュS2で味方に付与する斬撃。スキルLvごとの値。
+#[derive(Serialize, Clone, Debug)]
+#[serde(rename_all = "camelCase")]
+pub struct SlashLevel {
+    pub multiplier: f64,
+    pub max_stacks: u32,
+}
+
 /// カタログ全体。`/FrameKillCalculator/catalog.json`のレスポンス本体。
 #[derive(Serialize, Clone, Debug, Default)]
 #[serde(rename_all = "camelCase")]
 pub struct Catalog {
     pub operators: Vec<CatalogOperator>,
+    pub silverash_slash: Option<Vec<SlashLevel>>,
     /// バフ定義の一覧。
     pub buffers: Vec<Buffer>,
     /// 鼓舞ソース一覧。

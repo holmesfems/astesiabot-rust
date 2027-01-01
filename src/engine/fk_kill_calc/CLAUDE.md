@@ -9,9 +9,41 @@ bot にも api にも依存しない。画面側（engine.js / ui.js）は
 1. **機械データ**: `external_source::operator_combat`（ATK・潜在・モジュール・素質・
    昇進/レベル）＋ `skill_data`（blackboard / blackboard_by_level / is_ammo_skill）
 2. **手動補正**: `data/fk_kill_calc/overrides.yaml`（`overrides.rs`）と
-   `data/fk_kill_calc/buffers.yaml`（`buffers.rs`）。どちらも `include_str!` で埋め込み、
-   `global()` でプロセス内1回だけパースする。スキーマ・記入例は各 YAML の冒頭コメント
-3. **マージ**: `mod.rs` の `build_catalog`（fk_data 起点）
+   `data/fk_kill_calc/buffers.yaml`（`buffers.rs`）、段別命中の `data/fk_kill_calc/hit_groups.yaml`
+   （`hit_groups.rs`）を `include_str!` で埋め込み、プロセス内で1回だけパースする。
+3. **マージ**: `mod.rs` の `build_catalog`。戦闘データを持つ全員が対象。通常攻撃は職分の
+   `detail.damage_type`（回復・非攻撃は null）を使い、FK行は従来の順序で紐付ける。
+   `operator_data.skills` から全スキルを列挙する。FKに登録済みのものは `fkEntries`、
+   未掲載のものと `skill_only` の派生は `skillEntries` に入れる。FKにない技にも同じ補正を適用する。
+   凛御シルバーアッシュS2の斬撃はFK行に依存せず、付与元のスキルLv別データから取得する。
+   「風雪の眼」の受け取り判定には同じ戦闘データの初回配置コストを使う。昇進別の
+   `costByElite`、潜在別の累積補正 `costPotentialByRank`、モジュールの `costByLevel`
+   （配置コスト補正のある場合のみ）を渡す。素材コストは使わない。
+
+`skill_attack.rs` では敵1体に対する攻撃1回分を推定する。対象数・弾薬・チャージ数は
+Hit数に含めない。`skill.scope` は `attack`（通常の攻撃・連撃）、`tick`（継続効果1回）、
+`noDamage`（直接攻撃なし）、`manual`（手入力）。後二者は0Hitで開始する。
+`hitsByLevel` と `ignoreDefByLevel` でレベルごとのHit数と固定防御無視を渡す。
+異なる属性が同時に出る場合は `combined`、時間差や条件がある場合は別の派生にする。
+召喚物の独自ステータスや元素損傷の蓄積・爆発までの時間は推定しない。
+スキルLvに連動する素質倍率等は `passiveScaleByLevel` で渡す。特化前にキーがない場合も
+レベルの位置を保持する。職分で通常時の攻撃の有無・スキル時の属性が変わる場合は
+`build_catalog` 側で処理する（解放者、術技衛士など）。
+
+## 特性・素質（passives/）
+
+- `mod.rs` は `RawOperatorCombat` の特性、各素質の候補とモジュールのパッチを統合する。
+  同じ素質・段階・潜在の説明と数値が別レコードになる場合はまとめる。潜在は0始まり。
+  `trait`、`talent1` などの枠ごとに有効な候補を1つだけ選ぶ。通常候補の後にモジュール候補を置く。
+- `traits.rs` は職分、`talents/attack.rs` は攻撃力、`talents/damage.rs` は攻撃倍率・貫通・
+  軽減後倍率・追加攻撃を定義する。素質番号はゲーム内の1始まり。敵や味方の補正も同じキーを
+  使うので、適用先・計算段階は個別指定し、数値は可能な限り候補の blackboard から取得する。
+- `condition` が空なら初期ON。`base` は条件OFF時の値、`limit` は重複上限。
+  同じ条件で複数効果が発動するときは同じ `key`、個別に切り替えるときは別の `key` を指定する。
+  `gate`、スキルによる特例、保存の互換性は `static/engine/passives.js` も確認する。
+  全体バフとの共通項目は `Global` で既存のバフIDに連動し、特殊強化・碁石盤も二重加算しない。
+- 自動計算に含めない説明は閲覧できる。手動補正は画面から追加する。
+  `tests.rs` で実データの解放条件重複、表示漏れ、倍率配列の長さ、代表値を検証する。
 
 手動補正が要るのは、blackboard のキー名が `atk_scale` でない・1スキルが物理/術の2系統を
 持つなど、機械的に正しく判定できない実データがあるため。DTO の `Valued<T>{value,source}` が
@@ -31,15 +63,18 @@ bot にも api にも依存しない。画面側（engine.js / ui.js）は
   `normalize_operator_name` で正規化してから引く。解決できない名前は `skipped` に集める。（テスト: `normalize_operator_name_unifies_paren_width_and_whitespace`）
   バフ・鼓舞ソースも、参照先（operator / talentIndex / skill_num / module 等）が実データに
   無ければ `skipped` に `"buff:<id>"` / `"inspire:<id>"` として記録し、静かに落とす。
-- **倍率の自動判定**: 厳密一致の `atk_scale` → 無ければキーが `atk_scale` / `damage_scale` で
-  終わる項目のうちアルファベット順で最初 → どちらも無ければ 1.0。候補一覧は
+- **倍率の自動判定**は厳密一致の `atk_scale`、同名の接尾辞、段階別・範囲・継続の既知の
+  倍率の順。どれも無ければ1.0。脆弱・被ダメージ軽減にも使われる `damage_scale` は
+  自動採用しない。攻撃倍率として使われる場合は `multiplier_key` で設定する。候補一覧は
   「デフォルトが先頭、残りはキー名のアルファベット順」に正規化する
   （`write_seed_file` がキーをソートするので、Seed 経由と実 fetch で並びが揺れないように）。
   （テスト: `entry.rs` の `exact_atk_scale_wins_over_suffix_keys` ほか）
 - **スキルLv別の値**: `FkEntry` は `multiplierByLevel` / `selfAtkPctByLevel`（Lv1〜10。
   8〜10＝特化1〜3）を持つ。`multiplier` / `self_atk_pct` は後方互換で最終レベルの値。
-  overrides の `multiplier_key` と固定 `multiplier`、`self_atk_pct_factor`（Auto 値に係数。
-  `round4` で丸める）と固定 `self_atk_pct` はそれぞれ排他（`validate_override_level_fields`）。
+  overrides の `multiplier_key` と固定 `multiplier` は排他。セルフは固定 `self_atk_pct`、
+  `self_atk_pct_key`、`self_atk_pct_factor`（自動値に係数を掛ける）から高々1つ。
+  `*_key` と一緒に `*_factor_key` を指定すると同じレベルの係数を乗算する。
+  `validate_override_level_fields` が全レベルの参照先を検証する。
   鼓舞ソースも固定 `ratio` の代わりに `ratio_key` でスキルLvに追従できる。
 - **タグ**: `FkEntry.tags` ＝ オペレーター機械タグ（近距離/職業/勢力）＋スキル機械タグ
   （`弾薬スキル` ＝ `durationType == "AMMO"`）＋ overrides の手動 `tags`（加算）。
@@ -47,7 +82,17 @@ bot にも api にも依存しない。画面側（engine.js / ui.js）は
 
 ## buffers.yaml の仕組み
 
-- **individual**（個別）: 行ごとにチップで選ぶ。タグ判定なし。
+- `individual` は行・鼓舞ソースごとに選ぶ。`rules.recipient_tags` があれば職業や所属も確認し、
+  `only_allies` なら本人を除外する。
+- `conditional` には本人と味方で共有する効果や、全員が攻撃する敵の状態も登録する。
+  `rules.manual` は発生元を編成しても初期OFF。`active_skill` は発動元の技の番号で、`*` は任意の技。
+  `recipient` は範囲内・離陸中など受け手の行で指定する状態。`effect` の省略時は攻撃力加算。
+  与ダメージ、攻撃倍率、勇猛、術増幅、防御無視、別の味方の攻撃力に基づく追撃は計算段階を分ける。
+- `operator_tags` では `nation_id`（ロドス等）、`group_id`（アビサル等）、`team_id`（学生自治団等）を
+  区別する。抽出元は `external_source/operator_combat.rs`。通常攻撃・FK・一般スキル・鼓舞に共通。
+- `source.talent` のキーが解決できる素質には `passives/talents.rs` が `Global` を生成する。
+  同じ量を本人の個別効果に残さない。倍率や上限の第2キーは `secondary_key`・`limit_key` で指定。
+  数値が用語の直前にしかないモジュールは `text:ba.magicarcane` 等を使い、解決できるか実データで検証する。
 - **conditional**（条件付き）: 全体で1回 ON/OFF し、`FkEntry.tags` と `targets` が1つでも
   重なれば自動適用。`exclusive_group` が同じものは同時に効かない。
 - 値は固定 `pct` / `flat`、またはゲームデータからの `source` のどれか1つ。
@@ -55,6 +100,8 @@ bot にも api にも依存しない。画面側（engine.js / ui.js）は
   - `talent` + `key`: 素質。`operator_combat.talents[i].candidates`（phase × potentialRank）＋
     モジュールの `talent_overrides_by_level` から 昇進×潜在（×モジュールLv）の表を作る
   - `skill_num` + `key`: スキルLv1〜10 の blackboard
+  - `trait_module` + `key` は指定モジュールの特性からレベルごとの値を取得。
+    未装備では0。例として、術戦士Yのブロック中の対術脆弱は敵の状態で共有する。
   - `scale_skill_num` / `scale_key`: 素質値または `base_pct` に掛けるスキルLv別の2軸目
     （例: スワイヤー S1/S2）
   - `base_pct`: ゲームデータに無い固定基礎値（例: ステインレス S1 の装置本体 +12%）
@@ -111,6 +158,13 @@ bot にも api にも依存しない。画面側（engine.js / ui.js）は
   `addOrOverrideTalentDataBundle` を Lv ごとに読む。Lv1 は素質強化自体が付かず0のことが多い。
   1つの定数を全 Lv に当てはめない。
 
+## 段別命中
+
+同じ対象への命中を個別に指定する場合は [判定基準と実装例](../../../data/fk_kill_calc/HIT_GROUPS.md)
+に従う。`hit_groups.rs` はスキルIDから段別の派生を生成し、既存の全エントリの後ろに追加する。
+全Lvで倍率・命中数が解決できることを `hit_groups_match_the_seed_at_every_skill_level` で検査する。
+条件は各 `FkPart.hitGroup` に置く。段ごとの防御無視を共通の `ignoreDefByLevel` に重ねない。
+
 ## 混合スキル（物理＋術を同時に出す。例: ホルン S2）
 
 - overrides の `combined: true`（省略時 false）が付いた、同じ skill_num のバリアント群を
@@ -129,6 +183,10 @@ bot にも api にも依存しない。画面側（engine.js / ui.js）は
 数え方は画面側（`engine/stone_board.js`）が持つ。`combined` とは併用しない。
 
 ## ドリフト検知（`cargo test`）
+
+SEED更新時は [確認手順](../../../data/fk_kill_calc/SEED_REVIEW.md) に沿って対象IDを調べる。
+`node .github/scripts/fkc_seed_review.mjs --json` は未確認IDと更新差分を返す。
+`shared_buffs_match_their_sources_and_target_tags` で発生元・所属・上限・追加キー・素質リンクを検証する。
 
 ゲームデータ更新で落ちたら YAML を見直す。
 

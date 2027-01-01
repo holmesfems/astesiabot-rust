@@ -1,10 +1,14 @@
 // フレームキル計算機 — オペレーター行の展開ビュー。
 
 import {
+  BASIC_ATTACK,
   RED_TILE_CELL,
   STONE_BOARD_SIZE,
   analyzeStoneBoard,
-  computeTotal,
+  attackOptions,
+  computeInspireSource,
+  hasHitGroups,
+  buffEligible,
   findEntry,
   findModule,
   findOperator,
@@ -22,14 +26,17 @@ import {
   specialUiState,
   valueAtLevel,
 } from "../engine.js";
-import { renderIndividualBuffLevels, renderRowPotentialSelect, skillLevelOptionLabel } from "./buff_view.js";
+import { buffValueLabel, renderIndividualBuffLevels, renderRowPotentialSelect, skillLevelOptionLabel } from "./buff_view.js";
 import { escapeHtml, fmtInt, fmtPct, trimNum } from "./dom.js";
 import { renderFormulaLine } from "./formula_view.js";
+import { renderTargetAttack } from "./enemy_view.js";
+import { renderHitGroups } from "./hit_group_view.js";
+import { renderPassives } from "./passive_view.js";
 import {
   buffLevels,
   buffLevelsState,
   catalog,
-  inspireStates,
+  formation,
   specialDescOpenIdx,
   autoOpenIdx,
   sourceCfg,
@@ -38,7 +45,8 @@ import {
 
 function entryOptionLabel(entry) {
   const prefix = /^\d+$/.test(entry.skillNum) ? `S${entry.skillNum}` : entry.skillNum;
-  const label = `${prefix} ${entry.skillLabel}`;
+  const label = prefix === entry.skillLabel ? prefix : `${prefix} ${entry.skillLabel}`;
+  if (entry.skill?.id === "skchr_cutter_2") return label + "（敵の飛行状態に連動）";
   return entry.variantLabel ? `${label} / ${entry.variantLabel}` : label;
 }
 
@@ -57,15 +65,19 @@ export function moduleOptions(op, row) {
   return html;
 }
 
-// entry.multiplierCandidatesは{key, valuesByLevel}の配列(valuesByLevelはスキルLv別)。
-// 現在のスキルLvでの値をvalueAtLevelで引いて%で表示する(value属性は状態と同じ小数のまま)。
-function multiplierCandidateOptions(entry, skillLevel) {
-  let html = `<option value="">候補から選ぶ…</option>`;
-  for (const { key, valuesByLevel } of entry.multiplierCandidates) {
-    const value = valueAtLevel(valuesByLevel, skillLevel);
-    html += `<option value="${value}">${escapeHtml(key)} (${fmtPct(value, 3)}%)</option>`;
-  }
-  return html;
+// 候補を選ぶと倍率の数値だけを代入する。同じ数値は一つにまとめ、初期値しかない場合は
+// 入力欄のリセットだけで元に戻れるので候補欄を省く。
+function multiplierCandidates(entry, skillLevel, idx) {
+  if (!entry?.multiplierCandidates?.length) return "";
+  const values = [...new Set(entry.multiplierCandidates.map(c => valueAtLevel(c.valuesByLevel, skillLevel)))];
+  const initial = catalogDefaults(entry, skillLevel).multiplier;
+  if (values.length === 1 && valuesEqual(values[0], initial)) return "";
+  return `<label>攻撃倍率の候補
+    <select data-role="row" data-field="multiplierCandidate" data-idx="${idx}">
+      <option value="">候補から選ぶ</option>
+      ${values.map(value => `<option value="${value}">${fmtPct(value, 3)}%${valuesEqual(value, initial) ? "（初期値）" : ""}</option>`).join("")}
+    </select>
+  </label>`;
 }
 
 // カタログ側の既定値(entry由来。現在のスキルLvでの値)。行のフィールドがユーザー操作で
@@ -75,7 +87,7 @@ function multiplierCandidateOptions(entry, skillLevel) {
 export function catalogDefaults(entry, skillLevel) {
   if (!entry) return { multiplier: null, selfPct: null, hits: null, dmgType: null };
   const values = resolveEntryValues(entry, skillLevel);
-  return { multiplier: values.multiplier, selfPct: values.selfPct, hits: values.hits, dmgType: values.dmgType };
+  return { multiplier: values.multiplier, selfPct: values.selfPct, hits: values.hits, dmgType: values.dmgType, ignoreDef: values.ignoreDef };
 }
 
 // 混合スキル: パーツ(entry.parts[partIndex])単位のカタログ既定値
@@ -88,11 +100,11 @@ export function partCatalogDefaults(part, skillLevel) {
   };
 }
 
-// 「補正」バッジの文言。固定(Manualかつスキルレベルに追従しない)なら「補正(特化3固定)」、
+// 「補正」バッジの文言。固定(Manualかつスキルレベルに追従しない)なら「補正(固定)」、
 // スキルLvに追従するManual(multiplier_key/self_atk_pct_factor経由)ならただの「補正」。
 function manualBadgeLabel(field, entry) {
   const fixedMap = { multiplier: entry.multiplierFixed, selfPct: entry.selfAtkPctFixed };
-  return fixedMap[field] ? "補正(特化3固定)" : "補正";
+  return fixedMap[field] ? "補正(固定)" : "補正";
 }
 
 // 混合スキル: `partIndex`が1以上ならentry.parts[partIndex](FkPart)を基準に
@@ -109,8 +121,8 @@ export function fieldBadges(entry, field, currentValue, idx, skillLevel, partInd
   // renderLiveが入力欄を作り直さずにバッジだけ差し替えられるよう、常にラッパーで包む。
   let html = `<span class="field-badges" data-badges-for="${field}" data-idx="${idx}"${partAttr}>`;
   if (src && src.source === "manual") {
-    const label = part ? (field === "multiplier" && part.multiplierFixed ? "補正(特化3固定)" : "補正") : manualBadgeLabel(field, entry);
-    html += `<span class="badge badge-manual" title="オーナーによる手動補正値">${escapeHtml(label)}</span>`;
+    const label = part ? (field === "multiplier" && part.multiplierFixed ? "補正(固定)" : "補正") : manualBadgeLabel(field, entry);
+    html += `<span class="badge badge-manual" title="スキルごとの個別設定値">${escapeHtml(label)}</span>`;
   }
   const defaults = part ? partCatalogDefaults(part, skillLevel) : catalogDefaults(entry, skillLevel);
   const def = defaults[field];
@@ -134,14 +146,16 @@ function renderTagsChips(entry) {
 // 個別バフ(行ごとに選ぶ)のトグルチップ一覧。同じsingle_targetバフが他の行でも
 // 選ばれていれば⚠を出す(singleConflicts: findSingleTargetConflictsの戻り値)。
 function renderIndividualBuffChips(row, idx, singleConflicts) {
-  const individual = (catalog.buffers || []).filter((b) => b.scope.type === "individual");
+  const entry = findEntry(findOperator(catalog, row.opId), row.entryIdx);
+  const individual = (catalog.buffers || []).filter(b => b.scope.type === "individual" &&
+    (buffEligible(b, row, entry) || row.buffIds?.includes(b.id)));
   if (!individual.length) return "";
   const chips = individual
     .map((b) => {
       const on = (row.buffIds || []).includes(b.id);
       // sourceを持つ個別バフは、チップの下の育成カードで選んだ現在値を表示する。
       const value = b.source ? resolveConditionalValue(b, buffLevels(b)) : b.value;
-      const pctLabel = b.kind === "pct" ? `+${fmtPct(value)}%` : `+${trimNum(value)}`;
+      const pctLabel = buffValueLabel(b, value, buffLevels(b));
       const conflict = on && singleConflicts.has(b.id);
       const warn = conflict ? `<span class="chip-warn" title="単体対象のバフです。他の行でも選ばれています">⚠</span>` : "";
       return `<button type="button" class="chip" data-action="toggle-row-buff" data-idx="${idx}" data-buff-id="${escapeHtml(b.id)}" aria-pressed="${on}">${warn}${escapeHtml(b.name)} ${pctLabel}</button>`;
@@ -157,7 +171,11 @@ function renderConditionalStatusLine(r) {
   if (!r || !r.breakdown) return "";
   const { appliedConditional } = r.breakdown;
   if (!appliedConditional.length) return "";
-  const parts = appliedConditional.map((c) => `<span class="cond-applies">✓ ${escapeHtml(c.name)}</span>`);
+  const parts = appliedConditional.map((c) => {
+    const b = catalog.buffers.find((buff) => buff.id === c.id);
+    const value = c.value ? buffValueLabel(b, c.value, buffLevels(b)) : "未発動";
+    return `<span class="cond-applies">${c.value ? "✓ " : ""}${escapeHtml(c.name)} ${escapeHtml(value)}</span>`;
+  });
   return `<p class="row-conditional-status">条件付き: ${parts.join(" ")}</p>`;
 }
 
@@ -219,6 +237,7 @@ function specialCurrentValueText(op, entry, row) {
 function renderSpecialCheckbox(op, entry, row, idx) {
   if (!entry || !entry.special) return "";
   const sp = entry.special;
+  if (row.slashMode === "only" && !sp.requiresModule) return "";
   const uiState = specialUiState(op, entry, row);
   const descOpen = specialDescOpenIdx.has(idx);
   const descText = [sp.description, specialCurrentValueText(op, entry, row)].filter(Boolean).join(" / ");
@@ -239,17 +258,46 @@ function renderSpecialCheckbox(op, entry, row, idx) {
   </div>`;
 }
 
-// 行の鼓舞トグル。ONの鼓舞ソースが無ければ、切り替えても何も変わらないので出さない。
-// 実際に適用中のソースがあればその名前をtitleで示す。
-function renderRowInspireToggle(r, row, idx) {
-  if (!(catalog.inspireSources || []).some((s) => sourceCfg(s).on)) return "";
-  const applied = r && r.inspireApplied;
-  const title = applied ? ` title="${escapeHtml(applied.sourceName)}の鼓舞"` : "";
-  return `<div class="row-field">
-    <label class="check-label"${title}>
-      <input type="checkbox" data-role="row" data-field="inspireOn" data-idx="${idx}" ${row.inspireOn !== false ? "checked" : ""}>
-      ${applied ? `鼓舞: +${fmtInt(applied.amount)} をこの行に適用` : "鼓舞をこの行に適用"}
-    </label>
+// 発生元の育成とON/OFFは編成で共有。受け取り先では有効な候補と、休止中の指定だけを示す。
+export function renderInspireChoice(row, idx) {
+  const levels = buffLevelsState();
+  const options = [];
+  for (const source of catalog.inspireSources) {
+    if (source.operatorId === row.opId) continue;
+    const selected = source.id === row.inspireSourceId;
+    const cfg = sourceCfg(source);
+    if (!cfg.on && !selected) continue;
+    const result = cfg.on && computeInspireSource(source, cfg, catalog, formation.globalBuffIds, levels);
+    const value = result ? "+" + fmtInt(Math.max(0, result.amount)) : "OFF";
+    options.push(`<option value="${escapeHtml(source.id)}"${selected ? " selected" : ""}>${escapeHtml(source.name)} S${escapeHtml(cfg.skillNum)}　${value}</option>`);
+  }
+  return `<label class="inspire-choice${row.inspireSourceId ? " is-fixed" : ""}">
+    <span aria-hidden="true">${row.inspireSourceId ? "指定" : "自動"}</span>
+    <select aria-label="受け取る鼓舞" data-role="row" data-field="inspireSourceId" data-idx="${idx}"${options.length ? "" : " disabled"}>
+      <option value="">自動（攻撃力が最大の1件）</option>${options.join("")}
+    </select></label>`;
+}
+
+// 入口は未設定でも表示。各行の受け取りはその場で変更し、発生元の設定は全体バフと共有する。
+function renderBuffHeader(result, row, idx) {
+  const sources = catalog.inspireSources ?? [];
+  const jump = sources.length ? `<button type="button" class="inspire-link" data-action="open-inspire"
+    data-field="inspire-list" data-idx="${idx}">鼓舞を設定 <span aria-hidden="true">↗</span></button>` : "";
+  const header = `<div class="personal-head"><p class="group-title">バフ <span class="group-sub">攻撃力に足すもの</span></p>${jump}</div>`;
+  if (!row.inspireSourceId && !sources.some(s => sourceCfg(s).on)) return header;
+  const applied = result.inspireApplied;
+  const on = row.inspireOn !== false;
+  const source = sources.find(s => s.id === (applied?.sourceId ?? row.inspireSourceId));
+  const amount = applied ? `<b>攻撃力 +${fmtInt(applied.amount)}</b>` :
+    !on ? "受け取りOFF" : source && !sourceCfg(source).on ? "発生元OFF" : "効果なし";
+  const status = source ? `<button type="button" class="inspire-source-link" data-action="open-inspire"
+    data-field="inspire-applied" data-idx="${idx}" data-source-id="${escapeHtml(source.id)}">
+    <span class="inspire-name">${escapeHtml(source.name)} S${escapeHtml(sourceCfg(source).skillNum)}</span> ${amount} <span aria-hidden="true">↗</span></button>`
+    : `<span class="inspire-unavailable">${on ? "適用できる鼓舞なし" : "受け取りOFF"}</span>`;
+  return header + `<div class="inspire-receive">
+    <label class="check-label"><input type="checkbox" data-role="row" data-field="inspireOn"
+      data-idx="${idx}" ${on ? "checked" : ""}>鼓舞を受ける</label>
+    ${renderInspireChoice(row, idx)}${status}
   </div>`;
 }
 
@@ -331,6 +379,12 @@ export function renderModuleUnusableHint(op, row) {
   return `<p class="special-hint">モジュール${escapeHtml(module.typeName)}は昇進${module.unlockPhase} Lv${module.unlockLevel}以上で装備可能（現在は加算されません）</p>`;
 }
 
+export function stoneTalentNote(values) {
+  return values.maxStacks > 0
+    ? `第二素質: 1スタックごとにダメージ+${fmtPct(values.damagePerStack)}%・術耐性-${trimNum(values.resPenPerStack)}（最大${trimNum(values.maxStacks)}）`
+    : "第二素質は昇進2で解放（今は線のボーナスなし）";
+}
+
 // 碁石盤(ウァン S3): Hit数の代わりに出す5x5の盤面。中央は赤マスで置けない。
 // 碁石の数字はスタック数。発動する/線の数にだけ入る/孤立で未起動、を色で分ける。
 function renderStoneBoard(op, entry, row, idx) {
@@ -344,16 +398,12 @@ function renderStoneBoard(op, entry, row, idx) {
     const mark = stone ? `<span class="stone ${stateClass}">${stone.active ? stone.stacks : ""}</span>` : "";
     return `<button type="button" class="stone-cell${rangeClass}" data-action="toggle-stone" data-role="stone" data-field="stone-${cell}" data-idx="${idx}" data-cell="${cell}" aria-pressed="${!!stone}" aria-label="${Math.floor(cell / STONE_BOARD_SIZE) + 1}行${(cell % STONE_BOARD_SIZE) + 1}列">${mark}</button>`;
   }).join("");
-  const talentNote =
-    values.maxStacks > 0
-      ? `第二素質: 1スタックごとにダメージ+${fmtPct(values.damagePerStack)}%・術耐性-${trimNum(values.resPenPerStack)}（最大${trimNum(values.maxStacks)}）`
-      : "第二素質は昇進2で解放（今は線のボーナスなし）";
   return `
     <div class="stone-board-block">
       <div class="stone-board-label">碁石の配置</div>
       <div class="stone-board">${cells}</div>
       <p class="stone-board-legend">緑=発動 / 灰=範囲外（線の数にだけ入る） / 点線=孤立で未起動。数字はスタック数</p>
-      <p class="stone-board-legend">${talentNote}</p>
+      <p class="stone-board-legend stone-talent">${stoneTalentNote(values)}</p>
       <button type="button" class="stone-clear" data-action="clear-stones" data-idx="${idx}">盤面を空にする</button>
     </div>`;
 }
@@ -379,15 +429,17 @@ function renderHitsSection(op, entry, row, idx) {
 // どちらもその後にセルフ +%と防御無視。倍率は状態が小数(0.5)、入力欄は%(50)で見せる。
 function renderDamagePartsSection(entry, row, idx) {
   const parts = (entry && entry.parts) || [];
-  const selfAndIgnore = `
-    <div class="row-grid2">
-      <label>セルフ +%
+  const self = `<label>自身の攻撃力 +%
         <input type="number" step="any" data-role="row" data-field="selfPct" data-idx="${idx}" value="${fmtPct(row.selfPct, 3)}">
         ${fieldBadges(entry, "selfPct", row.selfPct, idx, row.skillLevel)}
-        <span class="field-hint">スキル自身の攻撃力上昇</span>
-      </label>
+      </label>`;
+  if (row.slashMode === "only") return self;
+  const selfAndIgnore = `
+    <div class="row-grid2">
+      ${self}
       <label>防御無視（固定値）
         <input type="number" step="any" data-role="row" data-field="ignoreDef" data-idx="${idx}" value="${row.ignoreDef}">
+        ${fieldBadges(entry, "ignoreDef", row.ignoreDef, idx, row.skillLevel)}
       </label>
     </div>`;
   if (parts.length < 2) {
@@ -401,27 +453,22 @@ function renderDamagePartsSection(entry, row, idx) {
         </select>
         ${fieldBadges(entry, "dmgType", row.dmgType, idx, row.skillLevel)}
       </label>
-      <label>倍率候補
-        <select data-role="row" data-field="multiplierCandidate" data-idx="${idx}" ${entry && entry.multiplierCandidates.length ? "" : "disabled"}>
-          ${entry ? multiplierCandidateOptions(entry, row.skillLevel) : '<option value="">候補から選ぶ…</option>'}
-        </select>
-      </label>
+      ${multiplierCandidates(entry, row.skillLevel, idx)}
     </div>
     <div class="row-grid2">
-      <label>倍率 %
+      <label>攻撃倍率 %
         <input type="number" step="any" data-role="row" data-field="multiplier" data-idx="${idx}" value="${fmtPct(row.multiplier, 3)}">
         ${fieldBadges(entry, "multiplier", row.multiplier, idx, row.skillLevel)}
-        <span class="field-hint">スキルの攻撃力倍率</span>
       </label>
-      <label>ダメージ倍率 %
+      <label>最終ダメージ倍率 %
         <input type="number" step="any" data-role="row" data-field="dmgMult" data-idx="${idx}" value="${fmtPct(row.dmgMult, 3)}">
-        <span class="field-hint">最終ダメージに掛かる倍率</span>
       </label>
     </div>${selfAndIgnore}`;
   }
 
   return parts
     .map((part, partIndex) => {
+      if (part.hitGroup && row.skillLevel < part.hitGroup.unlock) return "";
       const target = partIndex === 0 ? row : (row.extraParts && row.extraParts[partIndex - 1]) || {};
       // ダメージ種別はパーツ見出し(ラベル。例: "物理"/"術")で自明なので選ばせない
       // (カタログのpart.damageTypeのまま。row.dmgType/extraParts[i].dmgTypeに入っている)。
@@ -432,11 +479,11 @@ function renderDamagePartsSection(entry, row, idx) {
       <div class="row-part-block">
         <h4 class="row-part-heading">${escapeHtml(part.label)}</h4>
         <div class="row-grid2">
-          <label>倍率 %
+          <label>攻撃倍率 %
             <input type="number" step="any" data-role="row" data-field="multiplier" data-idx="${idx}"${partAttr} value="${fmtPct(multiplier, 3)}">
             ${fieldBadges(entry, "multiplier", multiplier, idx, row.skillLevel, partIndex)}
           </label>
-          <label>ダメージ倍率 %
+          <label>最終ダメージ倍率 %
             <input type="number" step="any" data-role="row" data-field="dmgMult" data-idx="${idx}"${partAttr} value="${fmtPct(dmgMult, 3)}">
           </label>
         </div>
@@ -447,20 +494,28 @@ function renderDamagePartsSection(entry, row, idx) {
 
 const DMG_TYPE_LABEL = { physical: "物理", arts: "術", true: "真" };
 
-// 閉じている間にsummaryへ出す「今の値」1行。通常: 術 ／ 倍率 50% ／ ダメージ倍率 100% ／ セルフ +0%。
-// 混合: 物理 倍率120% ／ 術 倍率80% ／ セルフ +0%(パーツごとの倍率)。
-function autoNowText(entry, row) {
+// 共通フォームとカードで倍率や条件の解決を共有し、概要では等倍の最終補正・ゼロの加算を省く。
+export function attackSummaryFields(entry, row, condition, compact = false) {
+  if (condition?.inactive) return [condition.inactive];
   const parts = (entry && entry.parts) || [];
-  const self = `セルフ +${fmtPct(row.selfPct, 3)}%`;
-  if (parts.length >= 2) {
-    const per = parts.map((p, i) => {
+  const fields = [];
+  if (row.slashMode === "only") {
+    if (compact) fields.push("斬撃のみ");
+  } else if (hasHitGroups(entry)) {
+    fields.push("段ごとの倍率");
+  } else if (parts.length >= 2) {
+    parts.forEach((p, i) => {
       const target = i === 0 ? row : (row.extraParts && row.extraParts[i - 1]) || {};
-      const m = target.multiplier ?? valueAtLevel(p.multiplierByLevel, row.skillLevel);
-      return `${p.label} 倍率${fmtPct(m, 3)}%`;
+      const m = (i === 0 ? condition?.multiplier : null) ?? target.multiplier ?? valueAtLevel(p.multiplierByLevel, row.skillLevel);
+      fields.push(`${p.label} ${fmtPct(m, 3)}%`);
     });
-    return [...per, self].join(" ／ ");
+  } else {
+    fields.push(DMG_TYPE_LABEL[row.dmgType] || row.dmgType, `攻撃倍率 ${fmtPct(condition?.multiplier ?? row.multiplier, 3)}%`);
+    if (!compact || row.dmgMult !== 1) fields.push(`最終ダメージ倍率 ${fmtPct(row.dmgMult, 3)}%`);
   }
-  return [DMG_TYPE_LABEL[row.dmgType] || row.dmgType, `倍率 ${fmtPct(row.multiplier, 3)}%`, `ダメージ倍率 ${fmtPct(row.dmgMult, 3)}%`, self].join(" ／ ");
+  if (!compact || row.selfPct) fields.push(`自身の攻撃力 ${row.selfPct < 0 ? "" : "+"}${fmtPct(row.selfPct, 3)}%`);
+  if (row.ignoreDef && row.slashMode !== "only") fields.push(`防御無視 ${trimNum(row.ignoreDef)}`);
+  return fields;
 }
 
 // 「スキルの値」の中に、カタログ既定値と違う値(=fieldBadgesが↺を出す欄)があるか。
@@ -471,6 +526,8 @@ function autoHasChanges(entry, row) {
   const parts = entry.parts || [];
   const base = catalogDefaults(entry, row.skillLevel);
   if (differs(base.selfPct, row.selfPct)) return true;
+  if (row.slashMode === "only") return false;
+  if (differs(base.ignoreDef, row.ignoreDef)) return true;
   if (parts.length >= 2) {
     return parts.some((part, i) => {
       const target = i === 0 ? row : (row.extraParts && row.extraParts[i - 1]) || {};
@@ -483,44 +540,155 @@ function autoHasChanges(entry, row) {
 }
 
 // summaryの動的部分(「変更あり」+今の値1行)。renderLiveが打鍵のたびに差し替える。
-export function renderAutoSummaryDynamic(entry, row, idx) {
+export function renderAutoSummaryDynamic(entry, row, idx, condition) {
   const changed = autoHasChanges(entry, row)
     ? `<span class="badge-changed" data-role="row-auto-changed" title="カタログ既定値と違う値が入っています">変更あり</span>`
     : "";
-  return `${changed}<span class="auto-now" data-role="row-auto-now" data-idx="${idx}">${escapeHtml(autoNowText(entry, row))}</span>`;
+  const summary = attackSummaryFields(entry, row, condition).join(" ／ ");
+  return `${changed}<span class="auto-now" data-role="row-auto-now" data-idx="${idx}">${escapeHtml(summary)}</span>`;
 }
 
 // 自動で埋まる値をまとめた<details>。開閉はautoOpenIdxで覚えてrender()後も保つ。
-function renderAutoValues(entry, row, idx) {
+function renderAutoValues(entry, row, idx, condition) {
   const open = autoOpenIdx.has(idx) ? " open" : "";
+  const basic = row.entryIdx === BASIC_ATTACK;
   return `
     <details class="auto" data-role="row-auto" data-idx="${idx}"${open}>
-      <summary>スキルの値${renderAutoSummaryDynamic(entry, row, idx)}</summary>
+      <summary>${basic ? "攻撃の値を編集" : "スキルの値"}${renderAutoSummaryDynamic(entry, row, idx, condition)}</summary>
       <div class="auto-body">
-        <p class="field-hint">FK対象とスキルLvから自動で入ります。実測と違うときだけ直してください。</p>
+        <p class="field-hint">素質・特性の効果は別途計算します。</p>
         ${renderDamagePartsSection(entry, row, idx)}
+        ${condition ? '<p class="field-hint">倍率欄はスキルの基準値です。変更すると手入力の倍率を優先します。</p>' : ""}
       </div>
     </details>`;
 }
 
-export function renderRowExpanded(row, idx, singleConflicts) {
+export function renderSlashSummary(result) {
+  const { slashes, ownDamage, slashDamage, rowDamage } = result;
+  const hits = slashes.map((d) =>
+    `<div><span>${d.frame}F　${d.manual ? "指定" : "自動"} ATK ${fmtInt(d.refAtk)} × ${fmtPct(d.multiplier)}%</span><b>${fmtInt(d.rowDamage)}</b></div>`,
+  ).join("");
+  const own = result.parts.length ? `本人 ${fmtInt(ownDamage)} ＋ ` : "";
+  const label = own ? `${own}斬撃 ${fmtInt(slashDamage)}` : "斬撃合計";
+  return `${hits}<div><span>${label}</span><b>計 ${fmtInt(rowDamage)}</b></div>`;
+}
+
+function renderSlashControls(row, idx, result) {
+  const levels = catalog.silverashSlash;
+  const mode = row.slashMode ?? "off";
+  const attrs = `data-role="row" data-idx="${idx}"`;
+  if (!levels?.length) {
+    const reset = mode === "off" ? "" : `<select aria-label="斬撃の設定" ${attrs} data-field="slashMode">
+      <option selected disabled>斬撃を計算できません</option><option value="off">斬撃なしに戻す</option></select>`;
+    return `<p class="special-hint">凛御シルバーアッシュS2のデータを取得できません。斬撃は合計に含まれません。</p>${reset}`;
+  }
+  const level = row.slashLevel ?? levels.length;
+  const settings = valueAtLevel(levels, level);
+  const selector = `<label class="slash-mode">凛御シルバーアッシュ S2
+    <select ${attrs} data-field="slashMode">
+      <option value="off"${mode === "off" ? " selected" : ""}>斬撃なし</option>
+      <option value="only"${mode === "only" ? " selected" : ""}>斬撃のみ</option>
+      <option value="add"${mode === "add" ? " selected" : ""}>本人の攻撃 ＋ 斬撃</option>
+    </select></label>`;
+  if (mode === "off") return selector;
+  const counts = Array.from({ length: settings.maxStacks }, (_, i) =>
+    `<option value="${i + 1}"${result.slashes.length === i + 1 ? " selected" : ""}>${i + 1}回</option>`,
+  ).join("");
+  const inputs = result.slashes.map((d, i) => `<label>${i + 1}撃目の攻撃力（${d.frame}F）
+    <input type="number" min="0" step="any" ${attrs} data-field="slashAtk${i + 1}" placeholder="自動" value="${row[`slashAtk${i + 1}`] ?? ""}">
+  </label>`).join("");
+  return `${selector}
+    <div class="slash-config">
+      <div class="row-grid2">
+        <label>付与元のS2 Lv<select ${attrs} data-field="slashLevel">${skillLevelOptionsN(levels.length, level)}</select></label>
+        <label>斬撃回数<select ${attrs} data-field="slashCount">${counts}</select></label>
+      </div>
+      <div class="slash-result">${renderSlashSummary(result)}</div>
+      <div class="row-grid2">${inputs}</div>
+      <p class="field-hint">「風雪の眼」の左側から配置したときの物理斬撃です。空欄なら自身の強化・バフ・鼓舞込みの攻撃力を参照します。本人の攻撃倍率・防御無視・ダメージ倍率は引き継ぎません。</p>
+      <p class="field-hint">途中で攻撃力が変わる場合は各撃の直前の値を入力してください。同じフレームの上昇は反映されません。</p>
+    </div>`;
+}
+
+// 説明を開いたときだけ、そのスキルの全レベルの説明文を取得する。
+// 開閉状態と取得中のPromiseは共有URL・保存データに含めない。
+const openSkillRows = new WeakSet();
+const skillTexts = new Map();
+export async function onSkillInfoToggle(el) {
+  const row = state.rows[Number(el.dataset.idx)];
+  if (!row) return;
+  if (!el.open) {
+    openSkillRows.delete(row);
+    return;
+  }
+  openSkillRows.add(row);
+  const entry = findEntry(findOperator(catalog, row.opId), row.entryIdx);
+  const level = row.skillLevel;
+  if (!entry?.skill || level === entry.multiplierByLevel.length) return;
+  const { id } = entry.skill;
+  if (!skillTexts.has(id)) {
+    skillTexts.set(id, fetch(`/FrameKillCalculator/skills/${encodeURIComponent(id)}`).then((res) => {
+      if (!res.ok) throw new Error("スキル説明を取得できません");
+      return res.json();
+    }));
+  }
+  // 古いリクエストが返っても、再描画された別のスキルのDOMは書き換えない。
+  try {
+    const text = (await skillTexts.get(id))[level - 1];
+    if (!text) throw new Error("スキルLvの説明がありません");
+    el.querySelector("div").textContent = text;
+  } catch {
+    skillTexts.delete(id);
+    const max = skillLevelOptionLabel(entry.multiplierByLevel.length);
+    el.querySelector("div").textContent = `選択Lvの説明を取得できないため、${max}の説明を表示します。\n${entry.skill.description}`;
+  }
+}
+
+function renderSkillInfo(entry, row, idx) {
+  const skill = entry?.skill;
+  if (!skill) return "";
+  const text = row.skillLevel === entry.multiplierByLevel.length ? skill.description : "読み込み中…";
+  const details = `<details class="skill-info" data-idx="${idx}"${openSkillRows.has(row) ? " open" : ""}>
+      <summary>スキル説明（${skillLevelOptionLabel(row.skillLevel)}）</summary>
+      <div>${escapeHtml(text)}</div>
+    </details>`;
+  if (row.slashMode === "only") {
+    return `<p class="skill-scope">本人の攻撃は合計に含めません。斬撃時に有効な攻撃力上昇を確認してください。</p>${details}`;
+  }
+  const scope = {
+    attack: entry.hits.value > 1
+      ? "同じ敵に全段命中した場合です。分散する場合はHit数を調整してください。"
+      : "敵1体への攻撃1回分です。素質・特性の条件は下の欄で選択できます。",
+    tick: "継続効果の1回分。必要な発生回数をHit数で指定してください。",
+    noDamage: "直接ダメージを見込まず初期値は0Hitです。攻撃する場合はHit数と倍率を指定してください。",
+    manual: "自動判定が難しいため初期値は0Hitです。説明を確認し、倍率・属性・Hit数を入力してください。",
+  }[skill.scope];
+  const status = skill.scope === "manual" ? "要入力" : entry.note ? "計算範囲" : "自動推定";
+  return `<div class="skill-scope"><b>${status}</b> ${escapeHtml(entry.note || scope)}</div>${details}`;
+}
+
+export function renderRowExpanded(row, idx, singleConflicts, r) {
   const op = findOperator(catalog, row.opId);
   const entry = op ? findEntry(op, row.entryIdx) : null;
-  const { results } = computeTotal(catalog, [row], state.enemy, state.globalBuffIds, inspireStates(), buffLevelsState());
-  const r = results[0];
+  const basic = row.entryIdx === BASIC_ATTACK;
+  const onlySlash = row.slashMode === "only";
 
+  const options = op ? attackOptions(op,row.entryIdx) : [];
+  const grouped = entry && !hasHitGroups(entry) && options.find(({e}) => hasHitGroups(e) && e.skillNum === entry.skillNum);
   let entrySelectHtml = `<select data-role="row" data-field="entryIdx" data-idx="${idx}" ${op ? "" : "disabled"}>`;
   if (op) {
-    entrySelectHtml += op.fkEntries
-      .map((e, i) => `<option value="${i}"${i === row.entryIdx ? " selected" : ""}>${escapeHtml(entryOptionLabel(e))}</option>`)
+    const basicLabel = op.basicDamageType === null ? "手入力（通常攻撃ダメージなし）" : "通常攻撃・手入力";
+    entrySelectHtml += `<option value="${BASIC_ATTACK}"${basic ? " selected" : ""}>${basicLabel}</option>`;
+    entrySelectHtml += options
+      .map(({ e, i }) => `<option value="${i}"${i === row.entryIdx ? " selected" : ""}>${escapeHtml(entryOptionLabel(e))}${i < op.fkEntries.length ? " 【FK】" : ""}</option>`)
       .join("");
   }
   entrySelectHtml += `</select>`;
 
   const moduleDisabled = !op || !op.modules.length ? "disabled" : "";
   const potentialHtml = op ? renderRowPotentialSelect(op, entry, row, idx) : "";
-  const formula = op && entry ? renderFormulaLine(op, row) : "";
-  const fkInfo = entry
+  const formula = op && entry ? renderFormulaLine(op, row, r) : "";
+  const fkInfo = entry && !basic && row.entryIdx < op.fkEntries.length
     ? `<details class="row-fkinfo">
         <summary>FK情報</summary>
         <div class="fk-meta">
@@ -550,26 +718,33 @@ export function renderRowExpanded(row, idx, singleConflicts) {
   // オペレーター未選択の間は名前欄だけ(他の欄は意味を持たない)。
   if (!op) {
     return `${head}
-    <p class="empty-hint">オペレーターを選ぶと、スキル・育成・バフの欄が出ます。</p>
+    <p class="empty-hint">オペレーターを選ぶと、攻撃方法・斬撃・育成・バフを設定できます。</p>
     ${foot}`;
   }
 
   return `${head}
     <div class="row-field">
-      <label>FK対象 ${entrySelectHtml}</label>
+      <label>攻撃方法 ${entrySelectHtml}</label>
+      ${basic && op.basicDamageType === null && !onlySlash ? '<span class="field-hint">回復・非攻撃の職分は初期値が0Hitです。本人の攻撃も計算する場合はHit数と倍率を指定してください。</span>' : ""}
       <div class="row-grid2 skill-line">
-        ${entry ? renderSkillLevelSelect(entry, row, idx) : ""}
-        ${isBoard ? "" : renderHitsSection(op, entry, row, idx)}
+        ${entry && !basic ? renderSkillLevelSelect(entry, row, idx) : ""}
+        ${isBoard || onlySlash || hasHitGroups(entry) ? "" : renderHitsSection(op, entry, row, idx)}
       </div>
       ${renderSkillUnlockWarning(op, entry, row)}
-      ${entry ? renderSkillLevelWarning(row) : ""}
+      ${entry && !basic ? renderSkillLevelWarning(row) : ""}
+      ${renderSkillInfo(entry, row, idx)}
     </div>
+    ${hasHitGroups(entry) && !onlySlash ? `<div class="hit-groups" data-idx="${idx}" data-op="${escapeHtml(row.opId)}">${renderHitGroups(idx,r)}</div>` : ""}
+    ${grouped && !onlySlash ? `<button type="button" class="hit-switch" data-action="select-groups" data-idx="${idx}" data-entry="${grouped.i}">S${escapeHtml(entry.skillNum)} を段別に切り替える</button>` : ""}
     ${renderTagsChips(entry)}
-    ${isBoard ? renderHitsSection(op, entry, row, idx) : ""}
+    ${isBoard && !onlySlash ? renderHitsSection(op, entry, row, idx) : ""}
+    ${r.condition ? `<div class="target-attack">${renderTargetAttack(r.condition)}</div>` : ""}
+    ${renderAutoValues(entry, row, idx, r.condition)}
+    ${renderSlashControls(row, idx, r)}
     <div class="group">
       <p class="group-title">育成</p>
       ${renderEliteLevelTrustControls(op, row, idx)}
-      <div class="${potentialHtml ? "row-grid3" : "row-grid2"}">
+      <div class="${potentialHtml ? "row-grid3" : "row-grid2"}" data-role="module-grid">
         ${potentialHtml}
         <label>モジュール
           <select data-role="row" data-field="moduleId" data-idx="${idx}" ${moduleDisabled}>${moduleOptions(op, row)}</select>
@@ -584,24 +759,21 @@ export function renderRowExpanded(row, idx, singleConflicts) {
       </div>
       <div class="module-hint-wrap" data-role="module-hint" data-idx="${idx}">${renderModuleUnusableHint(op, row)}</div>
     </div>
+    <div data-role="passive-panel">${renderPassives(row, idx, r)}</div>
     <div class="group">
-      <p class="group-title">バフ <span class="group-sub">攻撃力に足すもの</span></p>
+      ${renderBuffHeader(r,row,idx)}
       ${renderIndividualBuffChips(row, idx, singleConflicts)}
       ${renderConditionalStatusLine(r)}
       ${renderSpecialCheckbox(op, entry, row, idx)}
-      ${renderRowInspireToggle(r, row, idx)}
       <div class="row-grid2">
-        <label>その他のバフ +%
+        <label>追加の攻撃力 +%
           <input type="number" step="any" data-role="row" data-field="buffPct" data-idx="${idx}" value="${fmtPct(row.buffPct, 3)}">
-          <span class="field-hint">一覧に無いバフを自分で足す</span>
         </label>
-        <label>基礎攻撃力 +
+        <label>基礎攻撃力 +（%補正前）
           <input type="number" step="any" data-role="row" data-field="buffFlat" data-idx="${idx}" value="${trimNum(row.buffFlat || 0)}">
-          <span class="field-hint">%バフの前に足す固定値</span>
         </label>
       </div>
     </div>
-    ${renderAutoValues(entry, row, idx)}
     <p class="row-formula" data-role="row-formula" data-idx="${idx}">${formula}</p>
     ${fkInfo}
     ${foot}

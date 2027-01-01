@@ -1,0 +1,137 @@
+/* 計算の起点になる二枚。星図は選択中の編成札と共通、攻撃方法はスキル番号を目盛りの中央に。 */
+.lineup {display:grid;grid-template-columns:minmax(0,.95fr) minmax(0,1.05fr);gap:12px}
+.editor-field {
+  --tone:#93dcff;--rim:#4e9fde;--inset:94px;--pad:17px;
+  min-width:0;position:relative;isolation:isolate;border-radius:12px;
+  padding:11px var(--pad) 13px var(--inset);container:editor / inline-size;
+  background:radial-gradient(ellipse 35% 118% at 8% 50%,#25659c99,transparent),
+    linear-gradient(115deg,#1c3c64,#162b4d 62%,#1d3458);
+}
+.attack-field {
+  --tone:#ffe1a5;--rim:#d9a858;
+  background:radial-gradient(ellipse 35% 132% at 7% 50%,#94663959,transparent),
+    linear-gradient(115deg,#353044,#25283e 59%,#323046);
+}
+.editor-field::before {
+  content:"";position:absolute;inset:0 10px auto;height:1px;pointer-events:none;
+  background:linear-gradient(90deg,transparent,var(--tone) 11%,var(--rim) 29%,transparent 90%);opacity:.8;
+}
+.editor-field>.tile-chart {width:44%;max-height:94%;right:0;color:var(--tone);opacity:.29}
+.attack-field::after {
+  content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;z-index:-1;
+  background:repeating-radial-gradient(ellipse 81% 168% at 42% -61%,transparent 0 78%,#ffd88b33 78.3%,transparent 78.7% 84%,#ffd88b22 84.3%,transparent 84.7% 100%);
+  mask-image:linear-gradient(90deg,transparent 46%,#000);
+}
+.field-pick label {font-size:12px;line-height:30px;letter-spacing:.06em;color:var(--tone);margin:0}
+.field-seal {
+  position:absolute;top:59px;left:10px;translate:0 -50%;width:77px;height:77px;color:var(--tone);
+  filter:drop-shadow(0 0 6px color-mix(in srgb,var(--rim) 54%,transparent));cursor:pointer;
+}
+.field-seal text {font:600 24px/1 var(--num);letter-spacing:.02em}
+.field-tools {display:flex;align-items:center;gap:7px;position:absolute;top:6px;right:10px}
+.field-tools button[data-fly] {
+  border:0;min-height:33px;padding:3px 8px;color:var(--tone);background:transparent;
+  font-size:12.5px;font-weight:500;white-space:nowrap;
+}
+.field-tools .field-settings[data-fly] {background:#070f2459}
+.field-tools button[data-fly]:is(:hover,:focus-visible,[aria-expanded=true]) {background:#ffffff16;color:#fff}
+.field-tools .info-key[data-fly] {font-size:12px;color:#d3d9e9}
+.field-choice {
+  display:flex;align-items:center;position:relative;min-height:42px;font-size:20px;line-height:1.28;
+  font-weight:650;letter-spacing:.012em;color:#f8fbff;cursor:pointer;
+}
+.field-choice::before {
+  content:"";position:absolute;bottom:0;left:0;right:0;height:1px;pointer-events:none;
+  background:linear-gradient(90deg,var(--tone),var(--rim) 33%,transparent);opacity:.33;
+}
+.field-choice:focus-within::before,.field-choice:hover::before {opacity:1}
+.field-choice input,.field-choice select {
+  display:block;appearance:none;width:100%;margin:0;border:0;padding:2px 27px 2px 0;
+  font:inherit;letter-spacing:inherit;color:inherit;border-radius:4px;background:none;
+}
+.field-choice input {height:42px;text-overflow:ellipsis}
+.field-choice input:focus {background:#091629bd;outline:2px solid var(--tone);outline-offset:2px}
+.field-choice .ui-icon {position:absolute;right:4px;color:var(--tone);width:19px;height:19px}
+.field-choice:has(select)::after {
+  content:"";position:absolute;right:9px;top:50%;pointer-events:none;
+  width:8px;height:8px;border:solid var(--tone);border-width:0 2px 2px 0;transform:translateY(-75%) rotate(45deg);
+}
+/* 番号の目盛りも含めて、押した位置でネイティブの選択肢を開く。設定はその手前。 */
+.field-choice select {
+  position:absolute;inset:-30px 0 auto auto;width:calc(100% + var(--inset) - 4px);max-width:none;
+  height:calc(100% + 34px);opacity:0;
+}
+.field-choice select option {background:var(--night);color:var(--text);font-size:15px}
+.field-choice:has(select:focus-visible) {outline:2px solid var(--tone);outline-offset:2px;border-radius:4px}
+/* 攻撃方法だけをカードと同じ金色で開く。未対応環境ではOSの選択画面を使う。 */
+@supports (appearance:base-select) and selector(::picker(select)) {
+  .attack-field .field-choice select,.attack-field .field-choice select::picker(select) {appearance:base-select}
+  /* リスト外のタップは閉じるだけ。背後の共有や編成の操作に通さない。 */
+  body:has(:is(.field-choice,.inspire-choice) select:open)::before {
+    content:"";position:fixed;inset:0;z-index:1501;background:#0308141a;
+  }
+  .field-choice:has(select:open)::after {transform:translateY(-25%) rotate(225deg)}
+  .field-choice select::picker(select) {
+    width:anchor-size(width);margin-block:5px 14px;padding:5px;
+    color:var(--text);background:linear-gradient(135deg,#302b3e,#191e32 65%,#232438),#191e32;
+    border:1px solid #b49665;border-radius:12px;box-shadow:0 10px 34px #02040c91;
+    scrollbar-color:#88765d transparent;overscroll-behavior:contain;
+  }
+  /* 番号、名前、選択印を、閉じたカードの目盛り・名前・矢印に合わせる。 */
+  .field-choice select option {
+    display:grid;grid-template-columns:calc(var(--inset) - 18px) minmax(0,1fr) 20px;gap:8px;align-items:center;
+    min-height:45px;padding:8px 0;border-radius:7px;line-height:1.4;font-weight:500;
+    background:none;white-space:normal;overflow-wrap:anywhere;cursor:pointer;
+  }
+  .field-choice option span {font:600 17px/1 var(--num);color:var(--tone);text-align:center}
+  .field-choice option svg {width:21px;height:21px;justify-self:center;color:var(--tone)}
+  .field-choice select option::checkmark {grid-area:1/3;color:var(--tone);justify-self:center;font:700 18px/1 system-ui,sans-serif}
+  .field-choice select option:checked {
+    background:linear-gradient(100deg,#74503d,#4b3940 53%,#403442);
+    color:#fff3d9;font-weight:650;
+  }
+  .field-choice select option:not(:checked):hover {background:#ffffff12}
+  .field-choice select option:focus-visible {outline:2px solid var(--tone);outline-offset:-2px}
+}
+.skill-caption {pointer-events:none;padding:5px 28px 5px 0;overflow-wrap:anywhere;text-wrap:pretty}
+.field-summary {
+  display:flex;flex-wrap:wrap;align-items:baseline;gap:3px 12px;font-size:12px;line-height:1.55;
+  color:#c4d6ed;margin-top:7px;overflow-wrap:anywhere;
+}
+.attack-field .field-summary {color:#d9d9e8}
+.attack-summary {display:flex;flex-wrap:wrap;gap:inherit}
+.editor-field:has(.quick-list:not(:empty)) {z-index:4}
+.editor-field .quick-list:not(:empty) {width:min(460px,calc(100% + var(--inset)));left:calc(5px - var(--inset))}
+@container editor (max-width:360px) {
+  .field-choice {font-size:17px}
+  .field-summary {gap:2px 9px;font-size:11.5px}
+}
+@media(max-width:1000px) {
+  .editor-field {--inset:74px;--pad:13px}
+  .field-seal {width:61px;height:61px;left:7px}
+}
+@media(max-width:700px) {
+  .lineup {grid-template-columns:minmax(0,1fr);gap:9px}
+}
+@media(max-width:840px) and (min-width:701px),(max-width:440px) {
+  .editor-field {--inset:59px;--pad:10px;padding-block:7px 10px}
+  .field-seal {top:52px;left:5px;width:50px;height:50px}
+  .field-choice,.field-choice input {min-height:36px}
+  .field-choice input {height:36px}
+  .field-tools {top:2px;right:5px;gap:2px}
+  .field-tools button[data-fly],.field-tools .info-key[data-fly] {font-size:11.5px;padding-inline:6px;gap:4px}
+  .field-tools .ui-icon {width:15px;height:15px}
+  .field-summary {margin-top:5px}
+}
+@media(max-width:365px) {
+  .field-pick label {font-size:11px;letter-spacing:0}
+  .field-tools button[data-fly],.field-tools .info-key[data-fly] {padding-inline:4px;font-size:11px}
+  .field-choice {font-size:16px}
+}
+@media(forced-colors:active) {
+  .editor-field {outline:1px solid ButtonBorder}
+  .editor-field>.tile-chart {display:none}
+  .field-seal {color:CanvasText;forced-color-adjust:none;filter:none}
+  .field-choice:focus-within {outline:2px solid Highlight}
+  .field-choice select option svg {color:CanvasText;forced-color-adjust:none}
+}

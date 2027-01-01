@@ -12,8 +12,11 @@ pub mod buffers;
 mod conditional_source;
 pub mod dto;
 mod entry;
+mod hit_groups;
 mod inspire;
 mod overrides;
+pub mod passives;
+mod skill_attack;
 pub mod tags;
 mod validate;
 
@@ -25,8 +28,8 @@ pub use overrides::{
     OverrideSpecial, OverrideStoneBoard, OverrideVariant, Overrides, OverridesMap,
 };
 
-use crate::engine::external_source::fk_data::FkSheetData;
-use crate::engine::external_source::operator_combat::OperatorCombat;
+use crate::engine::external_source::fk_data::{FkSheetData, FkSheetRow};
+use crate::engine::external_source::operator_combat::{OperatorCombat, RawOperatorCombat};
 use crate::engine::external_source::operator_data::OperatorData;
 use crate::engine::external_source::skill_data::SkillData;
 use crate::engine::fk_data_search::search::skill_id_by_num;
@@ -35,7 +38,7 @@ use std::collections::HashMap;
 
 use entry::{
     build_combined_entry, build_entry, resolve_multiplier_defaults, resolve_variant_multiplier,
-    resolve_variant_self_atk_pct, to_special_dto, to_stone_board_dto, values_by_level_for_key,
+    resolve_variant_self_atk_pct, to_special_dto, to_stone_board_dto,
 };
 use inspire::build_inspire_sources;
 pub use validate::{
@@ -56,10 +59,35 @@ fn to_catalog_modules(
             type_name: m.eq_type.clone(),
             name: m.name.clone(),
             atk_by_level: m.atk_by_level.clone(),
+            cost_by_level: if m.stages.iter().any(|s| s.attributes.contains_key("cost")) {
+                m.stages
+                    .iter()
+                    .map(|s| s.attributes.get("cost").copied().unwrap_or_default())
+                    .collect()
+            } else {
+                Vec::new()
+            },
             unlock_phase: m.unlock_phase,
             unlock_level: m.unlock_level,
         })
         .collect()
+}
+
+/// potentialRanks[0] は潜在2で解放。潜在1には補正がない。
+fn cost_potential_by_rank(op: &RawOperatorCombat) -> [f64; 6] {
+    let mut cost = [0.0; 6];
+    for (i, rank) in op.detail.potentials.iter().take(5).enumerate() {
+        cost[i + 1] = rank
+            .modifiers
+            .iter()
+            .filter(|m| m.attribute == "COST" && m.formula == "ADDITION")
+            .map(|m| m.value)
+            .sum();
+    }
+    for i in 1..cost.len() {
+        cost[i] += cost[i - 1];
+    }
+    cost
 }
 
 /// `operator_combat::RawPhaseAtk`一覧をDTO(`dto::PhaseAtk`)へ変換する
@@ -93,10 +121,31 @@ pub struct CatalogBuild {
     pub skipped: Vec<String>,
 }
 
-/// 機械データ(`operator_combat`/`skill_data`)と手動補正(`overrides.yaml`)をマージして
-/// カタログを組み立てる。fk_dataに載っているオペレーター名を起点に処理する
-/// (逆に、fk_dataに情報が無いオペレーターはカタログに載らない。
-/// フレームキル計算機はFK情報が無いスキルを扱えないため)。
+// FKシートの掲載有無に関係なく、付与元のS2から直接読む。
+fn silverash_slash(ops: &OperatorData, skills: &SkillData) -> Option<Vec<dto::SlashLevel>> {
+    let skill = ops.operators.get("char_1045_svash2")?.skills.get(1)?;
+    let levels = skills.get_blackboard_by_level(&skill.skill_id)?;
+    if levels.is_empty() {
+        return None;
+    }
+    levels
+        .iter()
+        .map(|bb| {
+            let multiplier = *bb.get("atk_scale")?;
+            let stacks = *bb.get("max_stack_cnt")?;
+            // 時刻が分かっているのは配置後33F・48Fの2撃まで。
+            if multiplier <= 0.0 || !matches!(stacks, 1.0 | 2.0) {
+                return None;
+            }
+            Some(dto::SlashLevel {
+                multiplier,
+                max_stacks: stacks as u32,
+            })
+        })
+        .collect()
+}
+
+/// 戦闘データを持つ全員を収録し、FKシートの行をIDごとに元の順序で紐付ける。
 pub fn build_catalog(
     fk: &FkSheetData,
     ops: &OperatorData,
@@ -115,6 +164,7 @@ pub fn build_catalog(
         .map(|(n, id)| (normalize_operator_name(n), id.as_str()))
         .collect();
 
+    let mut by_id: HashMap<&str, (&str, Vec<&FkSheetRow>)> = HashMap::new();
     for (name, rows) in &fk.by_operator {
         let Some(op_id) = normalized_name_to_id
             .get(&normalize_operator_name(name))
@@ -123,31 +173,76 @@ pub fn build_catalog(
             skipped.push(name.clone());
             continue;
         };
-        let Some(combat_op) = combat.operators.get(op_id) else {
+        if !combat.operators.contains_key(op_id) || !ops.operators.contains_key(op_id) {
             skipped.push(name.clone());
             continue;
-        };
-        // skill_num -> skillId の解決には`operator_data`(消費素材ドメイン)の`skills`一覧を使う
-        // (fk_data_search::search と同じロジック。`skill_id_by_num`を共有する)。
-        // 名前ではなく`op_id`(operator_combatの名前解決を経て確定済み)でoperator_data側を
-        // 引くことで、fk_dataとoperator_data間の名前表記ゆれも同時に吸収する
-        // (operator_combatとoperator_dataは同じchar_table.jsonキーをidにしているため)。
-        let Some(cost_op) = ops.operators.get(op_id) else {
-            skipped.push(name.clone());
-            continue;
-        };
+        }
+        by_id
+            .entry(op_id)
+            .or_insert_with(|| (name, Vec::new()))
+            .1
+            .extend(rows);
+    }
 
-        let skill_ids = skill_id_by_num(cost_op);
-        let operator_tags = tags::tags_for(
-            &combat_op.profession,
-            &combat_op.position,
-            &combat_op.nation_id,
-        );
-        let default_damage_type = tags::guess_damage_type(&combat_op.profession);
+    for (op_id, combat_op) in &combat.operators {
+        let op_id = op_id.as_str();
+        let (name, rows) = by_id.remove(op_id).unwrap_or((&combat_op.name, Vec::new()));
+        let skill_ids = ops
+            .operators
+            .get(op_id)
+            .map(skill_id_by_num)
+            .unwrap_or_default();
+        let mut sources: Vec<_> = rows
+            .into_iter()
+            .map(|fk| entry::EntrySource {
+                skill_num: fk.skill_num.clone(),
+                fk: Some(fk),
+            })
+            .collect();
+        for n in 1..=skill_ids.len() {
+            let skill_num = n.to_string();
+            if !sources.iter().any(|s| s.skill_num == skill_num) {
+                sources.push(entry::EntrySource {
+                    skill_num,
+                    fk: None,
+                });
+            }
+        }
+        let operator_tags = tags::operator_tags(combat_op);
+        let branch = combat_op.detail.sub_profession_id.as_str();
+        let basic_damage_type = match combat_op.detail.damage_type.as_str() {
+            // 通常攻撃属性欄が物理でも、非攻撃時は初期Hit数を0にする。
+            _ if branch == "librator" || op_id == "char_376_therex" => None,
+            "PHYSICAL" => Some(dto::DamageType::Physical),
+            "MAGICAL" => Some(dto::DamageType::Arts),
+            "HEAL" | "NONE" => None,
+            _ => Some(tags::guess_damage_type(&combat_op.profession)),
+        };
 
         let mut fk_entries = Vec::new();
-        for row in rows {
+        let mut skill_entries = Vec::new();
+        let mut grouped_entries = Vec::new();
+        // 特性・素質でスキル中に通常攻撃の属性が変わる職分。明示されたスキルの属性を優先。
+        let skill_damage_type = match branch {
+            "phalanx" | "artsprotector" => Some(dto::DamageType::Arts),
+            "librator" => Some(dto::DamageType::Physical),
+            "blessing" => None,
+            _ if op_id == "char_411_tomimi" => Some(dto::DamageType::Physical),
+            _ => basic_damage_type,
+        };
+        for row in &sources {
+            let mut entries = Vec::new();
             let skill_id = skill_ids.get(row.skill_num.as_str()).copied();
+            let item = skill_id.and_then(|id| skills.get(id));
+            let info = skill_id
+                .zip(item)
+                .map(|(id, item)| skill_attack::info(id, item, skill_damage_type));
+            let default_damage_type = skill_attack::damage_type(
+                item,
+                skill_damage_type
+                    .or(basic_damage_type)
+                    .unwrap_or_else(|| tags::guess_damage_type(&combat_op.profession)),
+            );
             let blackboard = skill_id.and_then(|id| skills.get_blackboard(id));
             // スキルLv別blackboard(空Vecなら「無い」扱いに正規化する。levels.rsが
             // deserialize失敗時に空Mapを積むことがあるため、要素はあっても値が全部0の
@@ -165,10 +260,13 @@ pub fn build_catalog(
             let (default_multiplier, default_multiplier_by_level, multiplier_candidates) =
                 resolve_multiplier_defaults(blackboard, blackboard_by_level);
             let num_levels = default_multiplier_by_level.len();
-            let default_self_atk_pct_by_level =
-                values_by_level_for_key(blackboard_by_level, "atk", num_levels);
+            let default_self_atk_pct_by_level = skill_attack::self_atk(item, num_levels);
             let default_self_atk_pct = default_self_atk_pct_by_level.last().copied().unwrap_or(0.0);
-            let default_hits: u32 = 1;
+            let default_hits = info
+                .as_ref()
+                .and_then(|i| i.hits_by_level.last())
+                .copied()
+                .unwrap_or(1);
 
             // このエントリ(スキル単位)のタグ = オペレーター機械タグ + 弾薬スキル機械タグ
             // (`skill_data::is_ammo_skill`。skill_idが解決できないエントリ(素質行等)は
@@ -178,12 +276,19 @@ pub fn build_catalog(
             if is_ammo {
                 entry_tags.push(tags::AMMO_SKILL_TAG.to_string());
             }
+            if item.is_some_and(|s| s.sp_type == "INCREASE_WHEN_ATTACK") {
+                entry_tags.push(tags::OFFENSIVE_SKILL_TAG.to_string());
+            }
+            if skill_id == Some("skchr_orchd2_2") {
+                entry_tags.push("離陸可能".into());
+            }
 
-            match overrides.variants_for(op_id, &row.skill_num) {
+            let variants = overrides.variants_for(op_id, &row.skill_num);
+            match variants {
                 // 同じskill_num内でcombined:trueのバリアント群は「同時発生する
                 // 複数ダメージパーツ」として1つのFkEntryにまとめる(選択肢を増やさない)。
                 Some(variants) if !variants.is_empty() && variants[0].combined => {
-                    fk_entries.push(build_combined_entry(
+                    entries.push(build_combined_entry(
                         row,
                         &skill_label,
                         variants,
@@ -221,6 +326,7 @@ pub fn build_catalog(
                                 variant,
                                 &default_self_atk_pct_by_level,
                                 default_self_atk_pct,
+                                blackboard_by_level,
                                 num_levels,
                             );
                         // `mul_multiplier`(素質値テーブル参照)が実データに解決
@@ -263,11 +369,11 @@ pub fn build_catalog(
                                 }
                             }
                         });
-                        fk_entries.push(entry);
+                        entries.push(entry);
                     }
                 }
                 _ => {
-                    fk_entries.push(build_entry(
+                    entries.push(build_entry(
                         row,
                         skill_label.clone(),
                         None,
@@ -286,23 +392,69 @@ pub fn build_catalog(
                     ));
                 }
             }
+            // 段別選択は新しいスキル行。既存のFK番号と共有URLの派生名を保つ。
+            if let Some(info) = &info {
+                if let Some(grouped) =
+                    hit_groups::build(info, &entries[0], blackboard_by_level, &mut skipped)
+                {
+                    grouped_entries.push(grouped);
+                }
+            }
+            for (index, mut entry) in entries.into_iter().enumerate() {
+                let variant = variants.and_then(|v| v.get(index));
+                entry.skill = info.clone();
+                if let (Some(skill), Some(v)) = (&mut entry.skill, variant) {
+                    if let Some(scope) = v.scope {
+                        skill.scope = scope;
+                    } else if v.hits.is_some() {
+                        skill.scope = if entry.hits.value == 0 {
+                            dto::AttackScope::Manual
+                        } else {
+                            dto::AttackScope::Attack
+                        };
+                    }
+                    if v.hits.is_some() {
+                        skill.hits_by_level.clear();
+                    }
+                }
+                if row.fk.is_some() && !variant.is_some_and(|v| v.skill_only) {
+                    fk_entries.push(entry);
+                } else {
+                    entry.fk_num.clear();
+                    entry.fk_err.clear();
+                    entry.detail.clear();
+                    entry.last_edited.clear();
+                    skill_entries.push(entry);
+                }
+            }
         }
 
+        skill_entries.extend(grouped_entries);
         operators.push(CatalogOperator {
             id: op_id.to_string(),
-            name: name.clone(),
+            name: name.to_owned(),
+            basic_damage_type,
             tags: operator_tags,
             atk_base: combat_op.atk_base,
             atk_potential: combat_op.atk_potential,
             atk_potential_by_rank: combat_op.atk_potential_by_rank,
+            cost_by_elite: combat_op.detail.phases.iter().map(|p| p.max.cost).collect(),
+            cost_potential_by_rank: cost_potential_by_rank(combat_op),
             modules: to_catalog_modules(&combat_op.modules),
+            passives: passives::build(combat_op),
             fk_entries,
+            skill_entries,
             phases: to_phase_atk_dtos(&combat_op.phases),
             atk_trust_max: combat_op.atk_trust_max,
             skill_unlock_phase: combat_op.skill_unlock_phase.clone(),
         });
     }
 
+    operators.sort_by(|a, b| a.name.cmp(&b.name));
+    let silverash_slash = silverash_slash(ops, skills);
+    if silverash_slash.is_none() {
+        skipped.push("slash:char_1045_svash2/2".into());
+    }
     let inspire_sources = build_inspire_sources(combat, ops, skills, &mut skipped);
 
     // 固定pct/flatのバフ(individual + 一部conditional)に、ゲームデータから動的解決した
@@ -327,6 +479,7 @@ pub fn build_catalog(
     CatalogBuild {
         catalog: Catalog {
             operators,
+            silverash_slash,
             buffers,
             inspire_sources,
         },
