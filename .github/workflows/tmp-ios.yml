@@ -1,0 +1,20 @@
+# 一時的な確認用（master には入れない）。iPhone シミュレーターの Safari で操作を確かめる。
+name: tmp-ios
+on:
+  push:
+    branches: [tmp/stargazer-ios-check]
+permissions:
+  contents: read
+jobs:
+  ios:
+    runs-on: macos-26
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo safaridriver --enable
+      - run: |
+          node tmpcheck/server.mjs & sleep 3
+          node tmpcheck/ios.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: {name: shots, path: shots, retention-days: 1}
