@@ -1,4 +1,5 @@
 // 試作の敵リスト。履歴、編集中の敵と共有先のブラウザーの状態を混ぜない。
+import { leadWithAngelina } from "./e2e_base.mjs";
 import assert from "node:assert/strict";
 import { loadBook, RECENT_LIMIT, switchEnemy, uniqueEnemyName } from "./static/ui/enemy_book.js";
 
@@ -55,6 +56,7 @@ export async function runEnemyBookScenario(browser,baseUrl) {
   try {
     await page.goto(baseUrl+"/FrameKillCalculator?example=roster");
     await loc(".op-tile").nth(2).waitFor();
+    await leadWithAngelina(page);
     await open();
     assert.equal(await name(),"敵1");
     await press("enemy-list");

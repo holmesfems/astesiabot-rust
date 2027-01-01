@@ -186,15 +186,15 @@ let shareQuery = "";
 let useEnemyBook = false;
 
 // 本番の編成は従来の保存先を使う。編成例と試作は、開いても本番の作業を上書きしない。
-export function useWorkspaceStorage({ preview, quick, example }) {
+export function useWorkspaceStorage({ preview, quick, example, exampleKey }) {
   useEnemyBook = true;
   if (preview) {
     // 最初に公開したオーキッドの保存先も維持する。
-    const suffix = example === "orchid" ? "-example" : "-example-" + example;
+    const suffix = example === "orchid" ? "-example" : "-example-" + exampleKey;
     saveKey = STORAGE_KEY + (example ? suffix : quick ? "-quick" : "-preview");
     fallbackKey = quick || example ? null : STORAGE_KEY;
   } else {
-    saveKey = example ? STORAGE_KEY + "-sample-" + example : STORAGE_KEY;
+    saveKey = example ? STORAGE_KEY + "-sample-" + exampleKey : STORAGE_KEY;
     fallbackKey = null;
   }
   shareQuery = example ? "?example=" + encodeURIComponent(example) : quick ? "?quick=1" : "";
