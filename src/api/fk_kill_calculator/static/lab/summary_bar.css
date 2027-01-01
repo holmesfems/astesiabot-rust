@@ -10,6 +10,7 @@
   :root:has(.hud-held,#hud [data-fly][aria-expanded=true]) {scroll-padding-top:0}
   #summary-bar {
     display:grid;grid-template-columns:30px minmax(0,1fr) 16px;grid-template-rows:25px 18px;align-content:center;gap:0 9px;
+    scroll-margin-top:calc(-8px - var(--summary-h));
     position:fixed;inset:0 0 auto;z-index:890;width:100%;height:var(--summary-h);padding:0 12px 3px;
     border:0;border-radius:0;text-align:left;color:var(--mist);touch-action:manipulation;
     --mist:#b2c5dd;--enough:var(--ng);
