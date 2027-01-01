@@ -7,6 +7,8 @@ const text = (page,name) => page.locator("#summary-bar " + name).innerText();
 const scrollTo = async (page,y) => {
   await page.evaluate(y => window.scrollTo(0,y),y);
   await page.waitForTimeout(60);
+  // 帯の出入りの動きが終わってから位置を測る。
+  await page.evaluate(() => Promise.all(document.getElementById("summary-bar").getAnimations().map(a => a.finished.catch(() => {}))));
 };
 
 async function open(browser,baseUrl,example,options = phone) {
