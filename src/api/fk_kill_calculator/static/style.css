@@ -440,6 +440,8 @@ body.verdict-glow-ng::after{opacity:1;--glow:var(--ng)}
    そのままに、タッチ端末だけ 16px にする。.cond-source-controls select は詳細度が高いので明示する。 */
 @media (pointer:coarse){
   input,select,.cond-source-controls select{font-size:16px}
+  /* 拡大されると開いている設定が画面の外へずれるので、文字を打つ欄は個別の指定より優先する。 */
+  input{font-size:16px!important}
 }
 
 /* 画面には出さず読み上げにだけ載せる（判定の通知用 #verdict-live） */

@@ -1,5 +1,6 @@
 import { $, fmtInt } from "../ui/dom.js";
 import { clockwork, reducedMotion } from "./clockwork.js";
+import { clearSummaryPreview, previewSummary } from "./summary_bar.js";
 
 // 表示上の上限は敵HPの125%。超過時も各人の区間は伸縮させず、右端の印と実数で示す。
 const target = 80;
@@ -96,6 +97,7 @@ function resting() {
 export function clearPrediction() {
   if (!current) return;
   resting();
+  clearSummaryPreview();
   highlight([]);
   announcement.textContent = "";
 }
@@ -128,6 +130,7 @@ export function predict(trial,remove,name) {
   }
   forecast.classList.toggle("large",text.length + margin.length > 21);
   announcement.textContent = [name,text,diff,margin].filter(Boolean).join("、");
+  previewSummary(prefix,value,margin || diff,hp > 0 && !excluded ? after >= hp : !diff.startsWith("−"));
   highlight(trial.changes);
   const end = hand(after,hp);
   const moved = Math.abs(angle-end) > .1;
