@@ -9,7 +9,7 @@ concurrency: {group: tmp-e2e, cancel-in-progress: true}
 jobs:
   ios:
     runs-on: macos-15
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
       - uses: actions/checkout@v4
@@ -23,3 +23,14 @@ jobs:
           node tmpcheck/ios.mjs || (grep -v status ~/ap/appium.log | tail -30)
           for d in before after; do for f in $d/*.png; do sips -Z 800 -s format jpeg -s formatOptions 50 "$f" --out "${f%.png}.jpg" >/dev/null; done; node tmpcheck/print.mjs $d || true; done
           echo "##before"; cat server-before.txt; echo "##after"; cat server-after.txt
+  web:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          sudo apt-get update -q && sudo apt-get install -yq fonts-noto-cjk >/dev/null
+          npm i --no-save playwright@1.63.0 && npx playwright install --with-deps chromium webkit >/dev/null
+      - run: |
+          PORT=3001 node tmpcheck/server.mjs & sleep 2
+          PORT=3001 node tmpcheck/mobile.mjs || true

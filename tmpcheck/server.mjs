@@ -7,6 +7,7 @@ http.createServer(async (q,s) => {
   const p = decodeURIComponent(new URL(q.url,"http://x").pathname);
   const m = p.match(/^\/FrameKillCalculator\/static\/(?:v\d+\/)?(.+)$/);
   if (p === "/__log") { let b=""; for await (const c of q) b+=c; console.log(b); return s.end(); }
+  if (p === "/__pos") { if (q.method==="POST") { let b=""; for await (const c of q) b+=c; globalThis.last=b; return s.end(); } s.setHeader("content-type","application/json"); return s.end(globalThis.last ?? '{"at":{},"state":{}}'); }
   if (p === "/health") return s.end("ok");
   if (m) { const f = path.join(root,m[1]); if (!f.startsWith(root) || !fs.existsSync(f)) { s.statusCode=404; return s.end(); }
     s.setHeader("content-type",types[path.extname(f)]); s.setHeader("cache-control","no-store"); return s.end(fs.readFileSync(f)); }
