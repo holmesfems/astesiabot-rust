@@ -18,14 +18,14 @@ async function checkExamples(browser,baseUrl) {
   const page = await browser.newPage({viewport:{width:390,height:844}});
   page.setDefaultTimeout(9000);
   const names = () => page.locator(".op-tile .tile-name").allTextContents();
-  const verdict = () => page.locator("#verdict-numbers").innerText();
+  const verdict = () => page.locator("#verdict-section").innerText();
   try {
     await page.goto(baseUrl + "/FrameKillCalculator");
     await page.getByRole("button",{name:"ブレイズ S3 で試す",exact:true}).click();
-    await page.locator(".brief").waitFor();
+    await page.locator(".row-expanded").waitFor();
     assert.deepEqual(await names(),["ブレイズ"]);
     assert.match(await page.locator(".attack-summary").innerText(),/400%/);
-    assert.equal(await page.locator("#verdict-numbers b").first().innerText(),"6,656");
+    assert.equal(await page.locator(".op-tile .tile-value").innerText(),"6,656");
 
     const old = { ...previous, enemy:{...previous.enemy,hp:30000} };
     await page.evaluate(state => {
@@ -35,13 +35,13 @@ async function checkExamples(browser,baseUrl) {
     await page.goto(baseUrl + "/FrameKillCalculator?example=clockwork");
     await page.locator(".op-tile").nth(2).waitFor();
     assert.deepEqual(await names(),["ブレイズ","ウァン","焔狐竜オーキッド"]);
-    assert.match(await verdict(),/あと 814/);
+    assert.match(await verdict(),/足りない\s*あと\s*814/);
     await page.click('.personal .effect-toggle[data-buff-id="durian"]');
-    assert.match(await verdict(),/撃破できる[\s\S]*余裕 1,064/,"バフを1つ足すと撃破できる");
+    assert.match(await verdict(),/撃破できる\s*余裕\s*1,064/,"バフを1つ足すと撃破できる");
     await page.waitForFunction(() => JSON.parse(localStorage.getItem("fkc-state-v1-sample-clockwork-2"))?.rows[0].buffIds.length);
     await page.reload();
     await page.locator(".op-tile").nth(2).waitFor();
-    assert.match(await verdict(),/余裕 1,064/,"編集した編成例は次回も残る");
+    assert.match(await verdict(),/余裕\s*1,064/,"編集した編成例は次回も残る");
     assert.deepEqual(await page.evaluate(() => JSON.parse(localStorage.getItem("fkc-state-v1-sample-clockwork"))),old,"前の例の編集は消さない");
   } finally { await page.close(); }
 }
