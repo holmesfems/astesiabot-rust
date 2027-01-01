@@ -209,6 +209,8 @@ final = attack × multiplier × specialMulFactor × passive.attackScale
 
 - 上部（`#hud`）の敵と合計は共通ナビの直下に固定する。高さは `ui.js` が測って `--toolnav-h` に入れる。
   高さ520px以下では結果の固定を解除する。敵の設定はカードに紐づくポップオーバーで開く。
+- スマホのキーボードは、見える範囲だけを縮めるものとページごと縮めるものがある。`flyout.js` は入力中の設定をスクロールでは閉じず、
+  縮んだ枠の中に欄を残す。`e2e_mobile.mjs` で検証する。
 - 札の下には設定欄を1つだけ出す（選んだオペレーターか全体バフ。`expandedIdx` / `buffPanelOpen`）。
 - 札の上端の色は棒グラフのセグメントと同じ（`rowColor`。札が凡例を兼ねる）。札に入らない昇進・Lv・スキルLv・バフ件数・
   パーツ内訳は `title`（`rowPlainSummary`）に出す。信頼度100%と特化3は省く。
