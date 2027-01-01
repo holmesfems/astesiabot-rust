@@ -158,7 +158,7 @@ final = attack × multiplier × specialMulFactor × passive.attackScale
   `engine/hit_groups.js` がLv別の上限・解放・排他を解決し、変更した段を `row.hitGroups` に保存する。
   `ui/hit_group_view.js` は共通Hit数の代わりに段ごとのカードと小計を描く。撃破案はONの段の上限内で探す。
   `attackOptions` が新規選択の段別を先頭にし、既存の編成や共有URLの派生は保持する。
-  `static/lab/full.html` に `?example=orchid` を付けると、編成・単体とは別保存のお試し画面になる。
+  `/FrameKillCalculator?example=orchid` ではオーキッドの段別命中を通常の編成と別に試せる。
 
 - **碁石盤（ウァン S3）**: `entry.stoneBoard` があるエントリは Hit 数欄の代わりに5x5の盤面を出す
   （`row.stones` はマス番号の配列、中央12は赤マスで置けない）。ルールは `engine/stone_board.js` の冒頭コメント
@@ -214,7 +214,7 @@ final = attack × multiplier × specialMulFactor × passive.attackScale
   パーツ内訳は `title`（`rowPlainSummary`）に出す。信頼度100%と特化3は省く。
 - 札は作り直しても横スクロールの位置を保つ（`withDeckScroll`）。
 - 敵の状態が他の行に影響するため、札・判定・素質・計算式は編成全体の同じ `computeTotal` の結果を使う。
-  試作 `static/lab/full.html` の `?example=wang` と `?example=angelina` は通常の編成・育成履歴と別に保存する。
+  `/FrameKillCalculator?example=wang` と `/FrameKillCalculator?example=angelina` は通常の編成・育成履歴と別に保存する。
   `e2e_passive_growth.mjs` と `e2e_enemy_status.mjs` が実カタログと試作の操作を検証する。
 - 編成例 `?example=roster` は初回に予願アンジェリーナ・ウァン・焔狐竜オーキッドを入れる。空にした場合も保存する。
   `static/lab/roster.js` が追加・複製・削除と復元を扱う。検索を確定するまで空行は作らない。
