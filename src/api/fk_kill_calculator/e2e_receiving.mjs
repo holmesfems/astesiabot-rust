@@ -1,4 +1,5 @@
 // 配置ごとに異なる鼓舞と「風雪の眼」を、同じ編成で設定・保存・共有する。
+import { leadWithAngelina } from "./e2e_base.mjs";
 import assert from "node:assert/strict";
 
 export async function runReceivingScenario(browser, baseUrl) {
@@ -27,6 +28,7 @@ export async function runReceivingScenario(browser, baseUrl) {
   };
   try {
     await page.goto(baseUrl + "/FrameKillCalculator?example=roster");
+    await leadWithAngelina(page);
     await member(1, "buffs");
     const base = await damages();
     await loc('[data-field="inspire-list"]').click();
