@@ -7,22 +7,6 @@ permissions:
   contents: read
 concurrency: {group: tmp-e2e, cancel-in-progress: true}
 jobs:
-  ios:
-    runs-on: macos-15
-    timeout-minutes: 45
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/checkout@v4
-        with: {ref: 233760435a9d65dab63badac8abe934d78307ffb, path: base}
-      - run: |
-          mkdir -p ~/ap && cd ~/ap && npm init -y >/dev/null && npm i appium >/dev/null 2>&1; npx appium driver install xcuitest 2>&1 | tail -3
-      - run: |
-          PROBE=1 ROOT=base PORT=3000 node tmpcheck/server.mjs > server-before.txt &
-          PROBE=1 PORT=3001 node tmpcheck/server.mjs > server-after.txt &
-          (cd ~/ap && npx appium --log-level error:debug --log appium.log > /dev/null 2>&1) & sleep 12
-          node tmpcheck/ios.mjs || (grep -v status ~/ap/appium.log | tail -30)
-          for d in before after; do for f in $d/*.png; do sips -Z 800 -s format jpeg -s formatOptions 50 "$f" --out "${f%.png}.jpg" >/dev/null; done; node tmpcheck/print.mjs $d || true; done
-          echo "##before"; cat server-before.txt; echo "##after"; cat server-after.txt
   web:
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -32,5 +16,4 @@ jobs:
           sudo apt-get update -q && sudo apt-get install -yq fonts-noto-cjk >/dev/null
           npm i --no-save playwright@1.63.0 && npx playwright install --with-deps chromium webkit >/dev/null
       - run: |
-          PORT=3001 node tmpcheck/server.mjs & sleep 2
-          PORT=3001 node tmpcheck/mobile.mjs || true
+          BASE=https://astesiabot.com node tmpcheck/mobile.mjs
