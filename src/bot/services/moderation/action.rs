@@ -22,7 +22,10 @@ pub(super) async fn dispatch(
 ) -> Result<bool, Error> {
     if detection.delete {
         // 罠チャンネルは管理者の発言も削除する（人間がしゃべる想定の場所ではない）
-        msg.delete(ctx).await?;
+        // 削除の失敗で後の処理を止めない。
+        if let Err(e) = msg.delete(ctx).await {
+            eprintln!("[moderation] 罠チャンネルの発言を削除できませんでした: {e}");
+        }
     }
 
     let Some(reason) = detection.kind.reason() else {
