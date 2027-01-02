@@ -74,6 +74,23 @@ pub(super) fn effects(branch: &str, bb: &Board, module: &str) -> Vec<Effect> {
             "bard" if module == "X" => {
                 out.push(effect(AtkPct, 0.08, "攻撃範囲内に自身以外の味方2名以上"))
             }
+            // 以下の5職分も、特性の数値は説明文だけにあり全段階で同じ。
+            "siegesniper" if module == "X" => out
+                .push(effect(AttackScale, 1.15, "重量ランク3以上").target(Target::WeightAtLeast3)),
+            "merchant" if module == "Y" => {
+                out.push(effect(AtkPct, 0.04, "コスト消費回数").stacks(5.))
+            }
+            "mercenary" if module == "X" => out.push(
+                effect(AtkPct, 0.02, "消費したコスト")
+                    .gate("skill")
+                    .stacks(10.),
+            ),
+            "incantationmedic" if module == "Y" => {
+                out.push(effect(DamageScale, 1.1, "攻撃範囲内に負傷した味方がいる"))
+            }
+            "skybreaker" if module == "X" => {
+                out.push(effect(AttackScale, 1.1, "地上の敵").gate("skill"))
+            }
             "lord" => out.push(effect(ExtraArts, k("atk_scale_m"), "")),
             "sword" if dmg > 1. => out.push(effect(DamageScale, dmg, "").gate("skill")),
             "fastshot" => {

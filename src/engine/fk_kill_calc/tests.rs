@@ -650,6 +650,122 @@ fn skill_defaults_read_values_stored_under_unusual_keys() {
 }
 
 #[test]
+fn module_traits_written_only_in_text_are_applied() {
+    use passives::{Stat, Target};
+    let catalog = build_from_seeds().catalog;
+    let choices = |id: &str, group: usize, module: &str| {
+        let op = catalog.operators.iter().find(|op| op.id == id).unwrap();
+        op.passives[group]
+            .choices
+            .iter()
+            .filter(|c| {
+                c.module_id
+                    .as_deref()
+                    .is_some_and(|m| m.starts_with(module))
+            })
+            .cloned()
+            .collect::<Vec<_>>()
+    };
+    // 説明文の数値が変わったら、コードに書いた値も見直す。
+    for (id, module, text, stat, value, limit) in [
+        (
+            "char_2012_typhon",
+            "uniequip_002",
+            "115%",
+            Stat::AttackScale,
+            1.15,
+            None,
+        ),
+        (
+            "char_363_toddi",
+            "uniequip_002",
+            "115%",
+            Stat::AttackScale,
+            1.15,
+            None,
+        ),
+        (
+            "char_197_poca",
+            "uniequip_002",
+            "115%",
+            Stat::AttackScale,
+            1.15,
+            None,
+        ),
+        (
+            "char_322_lmlee",
+            "uniequip_003",
+            "+4%",
+            Stat::AtkPct,
+            0.04,
+            Some(5),
+        ),
+        (
+            "char_1033_swire2",
+            "uniequip_003",
+            "+4%",
+            Stat::AtkPct,
+            0.04,
+            Some(5),
+        ),
+        (
+            "char_1049_catap2",
+            "uniequip_002",
+            "+2%",
+            Stat::AtkPct,
+            0.02,
+            Some(10),
+        ),
+        (
+            "char_1020_reed2",
+            "uniequip_003",
+            "110%",
+            Stat::DamageScale,
+            1.1,
+            None,
+        ),
+        (
+            "char_4218_aigis",
+            "uniequip_002",
+            "110％",
+            Stat::AttackScale,
+            1.1,
+            None,
+        ),
+    ] {
+        let found = choices(id, 0, module);
+        assert!(!found.is_empty(), "{id}");
+        for c in found {
+            assert!(c.description.contains(text), "{id}: {}", c.description);
+            let effect = c
+                .effects
+                .iter()
+                .find(|e| e.stat == stat && e.value == value)
+                .unwrap_or_else(|| panic!("{id}の特性がない"));
+            assert_eq!(effect.limit, limit, "{id}");
+            if text == "115%" {
+                assert_eq!(effect.target, Some(Target::WeightAtLeast3), "{id}");
+            }
+        }
+    }
+    // 特性用の補助レコードが、素質の倍率を消さない。
+    for (id, module, expected) in [
+        ("char_363_toddi", "uniequip_002", 1.45),
+        ("char_340_shwaz", "uniequip_003", 1.6),
+    ] {
+        let lv1 = choices(id, 1, module)
+            .into_iter()
+            .find(|c| c.module_lv == Some(1))
+            .unwrap();
+        assert!(
+            lv1.effects.iter().any(|e| e.value == expected),
+            "{id}: {:?}",
+            lv1.effects
+        );
+    }
+}
+
+#[test]
 fn ash_s3_has_three_manual_variants_with_expected_multipliers() {
     let result = build_from_seeds();
     let ash = result

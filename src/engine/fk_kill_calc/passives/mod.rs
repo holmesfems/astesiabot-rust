@@ -367,7 +367,17 @@ pub(super) fn build(op: &RawOperatorCombat) -> Vec<PassiveGroup> {
                         }
                     }
                     for part in &patch {
-                        bb.extend(part.blackboard.clone());
+                        // 特性の倍率が、名前も説明もない補助レコードとして第一素質の欄に
+                        // 入っていることがある（トギフォンスX、シュヴァルツY）。素質の倍率を残す。
+                        let auxiliary = part.name.is_empty()
+                            && part.description.is_empty()
+                            && part.upgrade_description.is_empty();
+                        for (key, value) in &part.blackboard {
+                            if auxiliary && key == "atk_scale" && bb.contains_key(key) {
+                                continue;
+                            }
+                            bb.insert(key.clone(), *value);
+                        }
                     }
                     for key in [
                         "text:ba.magicarcane",
