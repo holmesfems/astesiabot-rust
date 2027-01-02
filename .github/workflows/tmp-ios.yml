@@ -12,7 +12,7 @@ jobs:
     timeout-minutes: 30
     strategy:
       fail-fast: false
-      matrix: {what: [full, scenarios, shots]}
+      matrix: {what: [full, scenarios]}
     steps:
       - uses: actions/checkout@v4
         with: {ref: fix/orchid-talent1-skills}
