@@ -12,8 +12,8 @@ export async function runReceivingScenario(browser, baseUrl) {
   const choice = loc('[data-field="inspireSourceId"]');
   const receive = loc('[data-field="inspireOn"]');
   const bard = id => loc(`.inspire-only .effect-toggle[data-source-id="${id}"]`);
-  const members = loc(".op-tile");
-  const damages = () => members.locator(".tile-value").allTextContents();
+  const members = loc(".op-tile:not(.summon-member .op-tile)");
+  const damages = () => loc(":is(.roster-member:not(.excluded),.unit-line:not(.asleep)) .op-tile .tile-value").allTextContents();
   const pop = loc(".flyout:popover-open");
   const eye = loc(".passive-panel .eye-receipt");
   const member = async (i, section) => {
@@ -108,7 +108,7 @@ export async function runReceivingScenario(browser, baseUrl) {
     await page.waitForFunction(()=>window.copied);
     const url = await page.evaluate(()=>window.copied);
     await page.waitForFunction(() => JSON.parse(localStorage.getItem("fkc-state-v1-sample-roster-2"))
-      ?.rows[2]?.receiving?.silverash_alter === false);
+      ?.rows[3]?.receiving?.silverash_alter === false);
     await page.reload();
     await members.first().waitFor();
     assert.deepEqual(await damages(), expected);

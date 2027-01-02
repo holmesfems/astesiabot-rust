@@ -2,6 +2,7 @@
 
 import {
   BASIC_ATTACK,
+  addInitialSummon,
   attackKey,
   autoEnableSourcedBuffs,
   cleanPassiveCustom,
@@ -11,6 +12,10 @@ import {
   findOperator,
   makeDefaultExtraParts,
   makeDefaultRow,
+  memberRange,
+  replaceMember,
+  selectSummonAttack,
+  isSummon,
   maxLevelForElite,
   normalizeStones,
   resolveEntryValues,
@@ -54,6 +59,7 @@ import {
   shareUrlForState,
   sourceCfg,
   specialDescOpenIdx,
+  skillAndBuffIndex,
   stagePicker,
   state,
 } from "./store.js";
@@ -83,12 +89,12 @@ function onOperatorNameChange(idx, name) {
   if (!op) {
     // 一致しない入力(未確定/誤入力)は無視するが、opId自体はクリアしておく
     // (存在しないオペレーターのまま計算に混ざらないようにする)。
-    state.rows[idx] = { ...blankRow() };
+    setExpandedIdx(replaceMember(state.rows, idx, null, blankRow()));
     Object.assign(state, syncSkillBuffs(catalog, state));
     render();
     return;
   }
-  state.rows[idx] = makeDefaultRow(op);
+  setExpandedIdx(replaceMember(state.rows, idx, op, makeDefaultRow(op)));
   // このオペレーターをsource.operatorIdに持つ条件付きバフ(例: ホルンの「軍事要塞」)を
   // 一度だけ自動でONにする(以後はユーザー操作でOFFにでき、行の他フィールド変更では
   // 再ONにならない。呼び出しタイミングをここ[opId確定時]だけに絞ることで実現している)。
@@ -116,12 +122,15 @@ function snapRowToEntry(row, entry) {
 }
 
 function onRowFieldChange(el) {
-  const idx = Number(el.dataset.idx);
   const field = el.dataset.field;
+  const attack = field === "entryIdx" || field === "rosterAttack";
+  // data-idx はフォーカスを戻す元のカード。罠の指令のみ本人のスキル選択欄と共有する。
+  const idx = attack ? skillAndBuffIndex(Number(el.dataset.idx)) : Number(el.dataset.idx);
   const row = state.rows[idx];
   if (!row) return;
 
   if (field === "opName") {
+    if (isSummon(row)) return;
     onOperatorNameChange(idx, el.value);
     return;
   }
@@ -139,8 +148,9 @@ function onRowFieldChange(el) {
     }
     return;
   }
-  if (field === "entryIdx" || field === "rosterAttack") {
+  if (attack) {
     const op = findOperator(catalog, row.opId);
+    const wasBasic = row.entryIdx === BASIC_ATTACK;
     const newIdx = Number(el.value);
     const entry = op ? findEntry(op, newIdx) : null;
     row.entryIdx = newIdx;
@@ -153,6 +163,10 @@ function onRowFieldChange(el) {
     // FK対象を選び直しても、選んでいたスキルLvはそのまま保つ(育成状況はスキル間で
     // 揃っていることが多いため)。Lv数の少ないスキルでは値の解決時にクランプされる。
     snapRowToEntry(row, entry);
+    if (entry?.ownerAttack && wasBasic) {
+      const focus = addInitialSummon(op,state.rows,idx);
+      if (expandedIdx === idx) setExpandedIdx(focus);
+    }
     render();
     return;
   }
@@ -180,8 +194,10 @@ function onRowFieldChange(el) {
   }
   if (field === "inspireSourceId") {
     const source = catalog.inspireSources.find(s => s.id === el.value);
-    if (el.value && (!source || source.operatorId === row.opId)) return;
-    if (source) row.inspireSourceId = source.id;
+    const op = findOperator(catalog,row.opId);
+    if (op?.inspireByPotential && el.value === op.ownerId) row.inspireSourceId = op.ownerId;
+    else if (el.value && (!source || source.operatorId === row.opId)) return;
+    else if (source) row.inspireSourceId = source.id;
     else delete row.inspireSourceId;
     render();
     return;
@@ -225,6 +241,9 @@ function onRowFieldChange(el) {
   const isPercent = ROW_PERCENT_FIELDS.has(field);
   const value = readFieldValue(el, isPercent);
   const target = partTarget(row, el);
+  if (field === "selfPct" && isSummon(row)) {
+    for (const input of el.closest(".decay-control")?.querySelectorAll("input") ?? []) if (input !== el) input.value = el.value;
+  }
   // 理由はonEnemyFieldChangeと同じ（blur時のchangeでクリック中のボタンを差し替えない）。
   if (valuesEqual(target[field], value)) return;
   target[field] = value;
@@ -399,14 +418,19 @@ function addRow() {
 }
 
 function dupRow(idx) {
-  const copy = JSON.parse(JSON.stringify(state.rows[idx]));
-  delete copy.solo;
-  state.rows.splice(idx + 1, 0, copy);
-  showPanel({ row: idx + 1 });
+  const { start, end } = memberRange(state.rows, idx);
+  const copies = structuredClone(state.rows.slice(start, end));
+  for (const copy of copies) {
+    delete copy.solo;
+    delete copy.soloWithOwner;
+  }
+  state.rows.splice(end, 0, ...copies);
+  showPanel({ row: end + idx - start });
 }
 
 function delRow(idx) {
-  state.rows.splice(idx, 1);
+  const { end } = memberRange(state.rows, idx);
+  state.rows.splice(idx, end - idx);
   Object.assign(state, syncSkillBuffs(catalog, state));
   showPanel({ row: state.rows.length ? Math.min(idx, state.rows.length - 1) : null });
 }
@@ -435,10 +459,16 @@ function focusSource(idx, bardId, target) {
     focusBard(bardId);
   } else if (state.rows[idx]?.opId) {
     showPanel({row:idx});
+    if (target === "buffs") {
+      const link = document.querySelector('.detail-nav [data-section="buffs"]');
+      if (link?.getAttribute("aria-expanded") === "false") link.click();
+      link?.focus();
+      return;
+    }
     const skill = target === "skillLevel";
     const anchor = document.querySelector(skill ? '[data-fly="auto"]' : '[data-fly="growth"]');
     anchor?.scrollIntoView({block:"center"});
-    anchor?.click();
+    if (anchor?.getAttribute("aria-expanded") !== "true") anchor?.click();
     document.querySelector(`.row-expanded [data-role="row"][data-field="${skill ? "skillLevel" : "elite"}"]`)?.focus();
   }
 }
@@ -628,6 +658,12 @@ export function onAppClick(ev) {
     case "add-row":
       addRow();
       break;
+    case "summon-burst": {
+      const owner = findOperator(catalog,state.rows[idx].opId);
+      selectSummonAttack(owner,state.rows,idx,"素質2");
+      showPanel({ row:idx+1 });
+      break;
+    }
     case "edit-row":
       showPanel({ row: idx });
       break;
@@ -642,7 +678,7 @@ export function onAppClick(ev) {
       break;
     case "open-inspire": {
       if (!state.rows[idx]?.opId) break;
-      const origin = { field:btn.dataset.field, top:window.scrollY };
+      const origin = { field:btn.dataset.field, top:window.scrollY, row:expandedIdx };
       showPanel({ row:idx, buffs:true, origin });
       if (btn.dataset.sourceId) focusBard(btn.dataset.sourceId);
       else {
@@ -657,7 +693,7 @@ export function onAppClick(ev) {
     case "back-from-inspire": {
       const origin = inspireOrigin;
       if (!origin) break;
-      showPanel({ row:expandedIdx });
+      showPanel({ row:origin.row ?? expandedIdx });
       const link = document.querySelector(`[data-action="open-inspire"][data-field="${CSS.escape(origin.field)}"]`) ??
         document.querySelector('[data-field="inspire-list"]');
       window.scrollTo(0,origin.top);

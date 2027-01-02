@@ -61,7 +61,10 @@ export function previewBuffChange(catalog, state, base, patch, edited) {
   const active = activeFormation(catalog,next);
   const trial = computeTotal(catalog,next.rows,next.enemy,active.globalBuffIds,
     next.inspire?.sources,computeEffectiveGlobalBuffLevels(catalog,active));
-  return comparison(base,trial,null,edited);
+  // 設置者をOFFにして罠だけを試す場合、本人の仮の通常攻撃でバフ候補を増やさない。
+  const child = base.results[edited + 1];
+  const linked = child && !child.excluded && child.passive?.ownerAttack != null;
+  return comparison(base,trial,null,linked ? undefined : edited);
 }
 
 // 表示判定とプレビューで同じ試算を使う。重複オペレーターの区別には行そのものを使う。
@@ -73,7 +76,7 @@ export function globalBuffImpact(catalog, state, base, formation = activeFormati
   if (!slots.size) return { buffs, sources };
 
   function compare(group, id, next, levels) {
-    const trial = computeTotal(catalog, formation.rows, state.enemy, next.globalBuffIds, next.inspire?.sources, levels);
+    const trial = computeTotal(catalog, state.rows, state.enemy, next.globalBuffIds, next.inspire?.sources, levels);
     const preview = comparison(base,trial,slots);
     if (preview.changes.length) group.set(id,preview);
   }

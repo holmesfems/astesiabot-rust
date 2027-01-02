@@ -3,11 +3,13 @@ import { BASIC_ATTACK, findEntry, valueAtLevel } from "./entry.js";
 import { effectiveElite, effectiveModuleId, maxEliteFor, maxLevelForElite } from "./stats.js";
 import { airborne } from "./buff_rules.js";
 import { targetCondition } from "./enemy.js";
+import { resolveStoneBoardValues, STONE_BOARD_SIZE } from "./stone_board.js";
 
 // FK表で単独の攻撃として掲載されている素質。発動自体が選択されているため
 // 同じ効果を通常攻撃に追加するスイッチとは別扱いにする。
 const SINGLE = {
   char_003_kalts: { 素質2: "once", モジュールX: "once" },
+  token_10002_kalts_mon3tr: { 素質2: "once", モジュールX: "once" },
   char_1014_nearl2: { 素質1: "deploy", モジュールY: "deploy" },
   char_1023_ghost2: { 素質1: "tick" },
   char_1035_wisdel: { 素質1: "once" },
@@ -60,6 +62,7 @@ function clampCount(value, limit) {
 export function normalizePassiveSettings(op, settings) {
   if (!settings || typeof settings !== "object") return {};
   const valid = new Map();
+  if (op.ownerId === "char_2027_wang") valid.set("talent2:stoneLine", STONE_BOARD_SIZE);
   for (const group of op.passives ?? []) {
     valid.set(group.id + ":custom", 1);
     for (const choice of group.choices) {
@@ -158,6 +161,8 @@ function applies(e, entry, row) {
 // 既に派生行で扱う余震、特性が常時有効になるスキル、スキルLv別の素質強化など。
 function forAttack(effect, op, entry, row) {
   if (!applies(effect, entry, row)) return null;
+  // 撃破時とHP低下時は通常の一撃に混ぜない。旧FKの単独行も引き続き計算できる。
+  if ((op.ownerId ?? op.id) === "char_003_kalts" && effect.key === "once" && !SINGLE[op.id]?.[entry?.skillNum]) return null;
   const e = { ...effect };
   const id = entry?.skill?.id;
   const factor = valueAtLevel(entry?.skill?.passiveScaleByLevel, row.skillLevel);
@@ -205,8 +210,10 @@ function controlFor(effect, group, row, linkedIds, standalone, enemy) {
   const target = targetCondition(effect.target, enemy);
   const value = target != null ? Number(target) : linked ? Number(linkedIds.includes(linked)) :
     standalone ? 1 : row.passiveSettings?.[id] ?? initial;
-  const count = clampCount(value, limit);
-  return { id, key, linked, initial, count, limit, standalone, target: effect.target, condition: effect.condition, effects: [] };
+  const minimum = effect.minimum ?? 1;
+  const n = clampCount(value,limit);
+  const count = n ? Math.max(minimum,n) : 0;
+  return { id, key, linked, initial, count, limit, minimum, standalone, target: effect.target, condition: effect.condition, effects: [] };
 }
 
 export function passiveGroups(op, row, globalBuffIds = [], enemy) {
@@ -219,7 +226,17 @@ export function passiveGroups(op, row, globalBuffIds = [], enemy) {
     const choice = selectPassive(g, op, row);
     const group = { id: g.id, choice, unlock: g.choices[0], controls: [] };
     if (!choice) return group;
-    const effects = choice.effects.map((effect) => forAttack(effect, op, entry, row)).filter(Boolean);
+    const trapOwner = entry?.ownerAttack && op.summons?.[0].trap && g.id === "trait";
+    const effects = trapOwner ? [] : choice.effects.map((effect) => forAttack(effect, op, entry, row)).filter(Boolean);
+    if (entry?.stoneLine && g.id === "talent2") {
+      const {damagePerStack, resPenPerStack, maxStacks} = resolveStoneBoardValues(op,entry,row);
+      if (maxStacks >= 2) {
+        // 自分を含む直線は2個以上で成立。S3の盤面計算とは排他。
+        const line = { key:"stoneLine", condition:"起動時の直線上の碁石数", minimum:2, limit:maxStacks };
+        effects.push({ ...line, stat:"damageScale", value:damagePerStack },
+          { ...line, stat:"resIgnoreFlat", value:resPenPerStack });
+      }
+    }
     if (op.id === "char_4165_ctrail" && g.id === "talent1") {
       for (const e of effects) if (e.stat === "attackScale") {
         e.defaultOn = airborne({ ...row, passiveSettings: null }, entry);
@@ -279,7 +296,7 @@ export function setPassiveCount(op, row, id, count) {
   const settings = row.passiveSettings;
   // 複数重複したまま一時的にOFFにしたら、次のONで同じ個数を復元する。
   const stored = id + ".count";
-  const requested = count === true ? settings[stored] ?? 1 : Number(count);
+  const requested = count === true ? settings[stored] ?? control.minimum : Number(count);
   const next = clampCount(requested, control.limit);
   if (!next && control.count > 1) settings[stored] = control.count;
   if (next) delete settings[stored];

@@ -127,6 +127,7 @@ async function desktop(page) {
   assert.equal(await total(page),"34,268");
   assert.ok(Math.abs(mark.length/mark.width-.8*34268/35100)<.001);
   assert.equal(await loc(".damage-delta").isHidden(),true);
+  await buff.scrollIntoViewIfNeeded();
   const pos = await buff.boundingBox();
   const panel = await loc(".observation").boundingBox();
   const hand = () => loc(".dial-hand").evaluate(el => el.style.transform);
@@ -224,7 +225,9 @@ async function desktop(page) {
     await page.setViewportSize({width,height:830});
     await gauge(page);
     assert.ok(await page.evaluate(() => document.body.scrollWidth <= document.body.clientWidth));
-    if (width >= 600) assert.ok(await loc("#deck-tiles").evaluate(el => el.scrollWidth <= el.clientWidth+1));
+    // ウァン本人と碁石で2枚。4列に入るときはスクロール不要、3列なら横に送れる。
+    const strip = await loc("#deck-tiles").evaluate(el => ({capacity:el.clientWidth, content:el.scrollWidth}));
+    if (width >= 600) assert.equal(strip.content <= strip.capacity+1,strip.capacity >= 760);
   }
 }
 

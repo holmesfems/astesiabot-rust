@@ -1,16 +1,18 @@
 // 編成欄。選択は既存の行を使い、並べ替え・削除時も同じ人の設定を保つ。
-import { syncSkillBuffs } from "../engine.js";
+import { addSummon, linkedUnit, tokensFor, isSummon, memberRange, syncSkillBuffs } from "../engine.js";
 import { $, showToast } from "../ui/dom.js";
 import { render } from "../ui/page_view.js";
 import {
-  autoOpenIdx, buffPanelOpen, catalog, expandedIdx, formation, inspireOrigin, setBuffPanelOpen, setExpandedIdx, specialDescOpenIdx, state,
+  autoOpenIdx, buffPanelOpen, catalog, expandedIdx, formation, setBuffPanelOpen, setExpandedIdx, specialDescOpenIdx, state,
 } from "../ui/store.js";
 import { block } from "./cards.js";
 import { closeFlyout, flyout } from "./flyout.js";
 import { icon } from "./icons.js";
 import { remember, searchToAdd } from "./quick.js";
 import { attachAttackPicker } from "./attack_picker.js";
-import { setupFollowUp } from "./follow_up.js";
+import { hasFollowUp, setupFollowUp } from "./follow_up.js";
+import { unify } from "./unified.js";
+import { decorateAtlas } from "./atlas.js";
 import { installDrag } from "./roster_drag.js";
 
 const addIcon = icon("add");
@@ -73,8 +75,12 @@ function mutateRows(change) {
 
 function moveMember(from,to) {
   if (from === to || !state.rows[from] || !state.rows[to]) return;
-  mutateRows(rows => rows.splice(to,0,rows.splice(from,1)[0]));
-  selectMember(to);
+  const {start,end} = memberRange(state.rows,from);
+  const target = memberRange(state.rows,to);
+  if (start === target.start) return;
+  const dest = to < from ? target.start : target.end - (end - start);
+  mutateRows(rows => rows.splice(dest,0,...rows.splice(start,end-start)));
+  selectMember(dest + from - start);
 }
 
 // 「元に戻す」で編成全体を巻き戻さない。外したことで消えた自動バフだけを戻す。
@@ -94,31 +100,39 @@ function removeMember(idx) {
   const row = rows[idx];
   if (!row) return;
   const selected = rows[expandedIdx];
-  const next = rows[idx + 1];
-  const name = $("deck-tiles").children[idx].querySelector(".tile-name").textContent;
+  const {end} = memberRange(rows,idx);
+  const next = rows[end];
+  const owner = isSummon(row) && rows[idx - 1];
+  const tiles = $("deck-tiles").querySelectorAll(".op-tile .tile-name");
+  const name = tiles[idx].textContent + (end > idx + 1 ? "と" + tiles[idx+1].textContent : "");
   const before = state.autoSkillBuffIds ?? [];
   remember(row);
-  mutateRows(rows => rows.splice(idx,1));
+  const removed = rows.slice(idx,end);
+  mutateRows(rows => rows.splice(idx,removed.length));
   Object.assign(state,syncSkillBuffs(catalog,state));
   const lost = before.filter(id => !state.globalBuffIds.includes(id));
   const current = rows.indexOf(selected);
-  selectMember(rows.length ? current >= 0 ? current : Math.min(idx,rows.length - 1) : null);
+  selectMember(rows.length ? current >= 0 ? current : owner ? idx - 1 : Math.min(idx,rows.length - 1) : null);
   showToast(name + "を編成から外しました",() => {
     const anchor = rows.indexOf(next);
-    const at = anchor >= 0 ? anchor : Math.min(idx,rows.length);
-    if (rows.some(r => r.solo)) delete row.solo;
-    mutateRows(rows => rows.splice(at,0,row));
+    const at = owner ? rows.indexOf(owner) + 1 : anchor >= 0 ? anchor : Math.min(idx,rows.length);
+    if (owner && (!at || isSummon(rows[at]))) return;
+    if (rows.some(r => r.solo)) for (const item of removed) {
+      delete item.solo;
+      delete item.soloWithOwner;
+      delete item.soloPart;
+    }
+    mutateRows(rows => rows.splice(at,0,...removed));
     restoreBuffs(lost);
     selectMember(at);
   },"元に戻す");
 }
 
 // 札の選択と計算対象は別々に操作できる。Solo を移しても元の ON/OFF は残す。
-function memberControls(tile) {
+function memberControls(tile,result) {
   const idx = Number(tile.dataset.idx);
   const row = state.rows[idx];
-  const name = tile.querySelector(".tile-name").textContent;
-  const active = formation.rows.includes(row);
+  const active = formation.rows.includes(row) && row.slashMode !== "only";
   const solo = state.rows.find(r => r.solo);
   const member = block("", "roster-member");
   member.style.setProperty("--tile-color",tile.style.getPropertyValue("--tile-color"));
@@ -128,50 +142,50 @@ function memberControls(tile) {
     heading.className = "tile-heading";
     heading.append(tile.querySelector(".tile-name"),skill);
     tile.prepend(heading);
-    tile.insertAdjacentHTML("afterbegin",tileChart(row.opId));
+    tile.insertAdjacentHTML("afterbegin",tileChart(result?.op.ownerId ?? row.opId));
+  }
+  if (result?.op.ownerId) {
+    member.classList.add("summon-member");
+    tile.querySelector(".tile-name").after(block(result.op.trap ? "罠" : "召喚","summon-tag"));
+    tile.title = result.op.ownerName + (result.op.trap ? "の罠 ・ " : "の召喚物 ・ ") + tile.title;
   }
   member.classList.toggle("excluded",!active);
   member.classList.toggle("solo",row === solo);
-  const controls = block(`<button type="button" data-role="deck" data-field="enabled" data-idx="${idx}" aria-pressed="${active}">
-      <span class="member-switch" aria-hidden="true"></span>${active ? "ON" : "OFF"}</button>
-    <button type="button" data-role="deck" data-field="solo" data-idx="${idx}" aria-pressed="${row === solo}">Solo</button>`,
-    "member-controls");
-  const [toggle, isolate] = controls.children;
   if (!active) {
     const value = tile.querySelector(".tile-value");
-    if (value) value.textContent = solo && row.enabled !== false ? "待機中" : "対象外";
-    tile.title = "合計対象外 ・ 試算 " + tile.title;
+    if (value) value.textContent = solo && row.enabled !== false && row.slashMode !== "only" ? "待機中" : "対象外";
+    tile.title = (row.slashMode === "only" && !result.excluded ? "本人の攻撃はOFF ・ " : "合計対象外 ・ 試算 ") + tile.title;
   }
-  toggle.title = (solo ? "Soloを解除して" : "") + name + (active ? "を計算から外す" : "を計算に含める");
-  toggle.setAttribute("aria-label",name + "を計算に含める");
-  toggle.addEventListener("click",() => {
-    if (solo) delete solo.solo;
-    if (active) row.enabled = false;
-    else delete row.enabled;
-    render();
-  });
-  isolate.title = row === solo ? "Soloを解除して元の編成に戻る" : name + "だけで試す（もう一度押すと元の編成に戻ります）";
-  isolate.setAttribute("aria-label",name + "のSolo");
-  isolate.addEventListener("click",() => {
-    if (solo) delete solo.solo;
-    if (row !== solo) {
-      row.solo = true;
-      // 全体バフを見ながら Solo の対象を切り替えられるようにする。
-      if (inspireOrigin) setBuffPanelOpen(false);
-      setExpandedIdx(idx);
-    }
-    render();
-  });
+  if (row.opId === "char_003_kalts" && !row.hits && !hasFollowUp(row)) {
+    tile.querySelector(".tile-value").textContent = "回復";
+    member.classList.add("summon-owner");
+  }
   tile.replaceWith(member);
-  member.append(tile,controls);
+  member.append(tile);
 }
 
-export function setupRoster({results,total}, live) {
+export function summonControl(idx, op) {
+  const linked = isSummon(state.rows[idx+1]);
+  const button = document.createElement("button");
+  button.type = "button";
+  button.className = "summon-button";
+  const unit = linkedUnit(op,state.rows[idx],state.rows[idx+1]?.opId);
+  const kind = unit.trap ? "罠" : "召喚";
+  button.textContent = linked ? unit.name + " ↗" : "＋ " + kind;
+  button.setAttribute("aria-label",unit.name + (linked ? "の" + kind + "カードへ" : unit.trap ? "を追加する" : "を召喚する"));
+  button.onclick = () => {
+    if (!linked) mutateRows(rows => addSummon(op,rows,idx));
+    selectMember(idx+1);
+  };
+  return button;
+}
+
+export function setupRoster(calc, live) {
   const deck = $("deck");
   const strip = $("deck-tiles");
   const add = $("add-row-btn");
   const buffs = $("buff-tile");
-  const tools = block(`<strong>編成 <span>${state.rows.length}</span></strong>`, "roster-tools");
+  const tools = block(`<strong>編成 <span>${state.rows.filter(row => !isSummon(row)).length}</span></strong>`, "roster-tools");
   deck.setAttribute("role","group");
   deck.setAttribute("aria-label","編成");
   deck.prepend(tools);
@@ -194,13 +208,16 @@ export function setupRoster({results,total}, live) {
   const idx = expandedIdx;
   const enabled = !buffPanelOpen && !!state.rows[idx];
   const current = strip.children[idx]?.querySelector(".tile-name")?.textContent ?? "";
+  const pair = enabled && (isSummon(state.rows[idx]) || isSummon(state.rows[idx+1]));
   copy.disabled = remove.disabled = !enabled;
   copy.dataset.idx = idx;
-  copy.title = enabled ? current + "を複製" : "メンバーを選択してください";
-  remove.title = enabled ? current + "を編成から外す" : copy.title;
+  const start = pair ? memberRange(state.rows,idx).start : idx;
+  const copyName = pair ? calc.results[start].op.name + "と" + calc.results[start+1].op.name : current;
+  copy.title = enabled ? copyName + "を複製" : "メンバーを選択してください";
+  remove.title = enabled ? (isSummon(state.rows[idx]) ? current + "だけ" : copyName) + "を編成から外す" : copy.title;
   copy.setAttribute("aria-label",copy.title);
   remove.setAttribute("aria-label",remove.title);
-  copy.addEventListener("click",() => showToast(current + "を複製しました"));
+  copy.addEventListener("click",() => showToast(copyName + "を複製しました"));
   remove.addEventListener("click",() => removeMember(idx));
   buffs.insertAdjacentHTML("afterbegin",groupIcon);
   tools.append(actions,buffs);
@@ -209,18 +226,27 @@ export function setupRoster({results,total}, live) {
   drop.setAttribute("aria-hidden","true");
   deck.append(drop);
   for (const tile of [...strip.children]) {
-    memberControls(tile);
-    const result = results[Number(tile.dataset.idx)];
-    setupFollowUp(tile, result, total, live);
-    if (result) attachAttackPicker(tile,result.op,state.rows[tile.dataset.idx]);
+    const idx = Number(tile.dataset.idx);
+    const result = calc.results[idx];
+    memberControls(tile,result);
+    // 子を外した直後は札から直接戻す。凛御S2の付与斬撃はオペレーターだけが対象。
+    if (tokensFor(result?.op).length && !isSummon(state.rows[idx+1]) && !hasFollowUp(result.row)) {
+      const button = summonControl(idx,result.op);
+      button.classList.add("follow-add");
+      tile.parentElement.append(button);
+    } else if (!isSummon(state.rows[idx])) setupFollowUp(tile, result, calc, live);
+    if (result && !result.op.ownerId) attachAttackPicker(tile,result.op,state.rows[tile.dataset.idx]);
     tile.insertAdjacentHTML("afterbegin",'<span class="grip" aria-hidden="true" title="ドラッグで並べ替え・編成から外す"></span>');
     tile.setAttribute("aria-keyshortcuts","Alt+ArrowLeft Alt+ArrowRight");
     tile.addEventListener("keydown",e => {
       if (!e.altKey || !["ArrowLeft","ArrowRight"].includes(e.key)) return;
       e.preventDefault();
       const from = Number(tile.dataset.idx);
-      moveMember(from,from + (e.key === "ArrowLeft" ? -1 : 1));
+      const {start,end} = memberRange(state.rows,from);
+      moveMember(from,e.key === "ArrowLeft" ? start-1 : end);
     });
   }
+  unify(strip,calc);
+  decorateAtlas(strip,calc);
   installDrag(strip,drop,moveMember,removeMember);
 }

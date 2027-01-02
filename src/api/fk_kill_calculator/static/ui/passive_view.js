@@ -8,7 +8,7 @@ import { buffRequirement, enemyReference, renderBuffTarget, weightText } from ".
 
 function effectText(e, count) {
   const { stat, value, base } = e;
-  const n = count || 1;
+  const n = count || e.minimum || 1;
   const v = value * n;
   const pct = (x) => fmtPct(x, 2) + "%";
   const plus = (x) => x > 0 ? "+" : "";
@@ -105,7 +105,8 @@ function renderControl(c, name, idx, result) {
     `<input type="checkbox" ${attrs} data-field="${key}" ${on ? "checked" : ""} aria-label="${escapeHtml(name + " " + condition + " " + text)}">`;
   const select = c.limit > 1 && !c.standalone ?
     `<select ${attrs} data-field="${key}-count" aria-label="${escapeHtml(condition)}の指定">
-      ${Array.from({ length: c.limit + 1 }, (_, i) => `<option value="${i}"${i === c.count ? " selected" : ""}>${i} / ${c.limit}</option>`).join("")}
+      ${Array.from({ length: c.limit + 1 }, (_, i) => i > 0 && i < c.minimum ? "" :
+        `<option value="${i}"${i === c.count ? " selected" : ""}>${i} / ${c.limit}</option>`).join("")}
     </select>` : "";
   const airLink = guaranteed ? enemyReference("flying", "敵は地上", "空中で確定") : "";
   return airLink + `<div class="passive-control${on ? " is-on" : ""}">
@@ -165,10 +166,11 @@ function stoneBonus(op, entry, row) {
     <b>術耐性${trimNum(bonus.resPenPerStack)}無視</b></div>`;
 }
 
-function renderEditor(row, idx, group) {
+function renderEditor(row, idx, group, referenceOwner) {
   const item = row.passiveCustom?.[group.id];
-  const options = Object.entries(CUSTOM_LABELS).map(([key, text]) =>
-    `<option value="${key}"${item?.stat === key ? " selected" : ""}>${text}</option>`).join("");
+  const options = Object.entries(CUSTOM_LABELS)
+    .filter(([key]) => !referenceOwner || (key !== "atkPct" && key !== "atkFlat"))
+    .map(([key, text]) => `<option value="${key}"${item?.stat === key ? " selected" : ""}>${text}</option>`).join("");
   return `<form class="passive-editor" data-role="passive-edit" data-group="${group.id}" data-idx="${idx}">
     <span>手動補正を1つ追加できます。自動で反映済みの効果との重複にご注意ください。</span>
     <select name="stat" aria-label="手動補正の種類">${options}</select>
@@ -284,7 +286,7 @@ export function renderPassives(row, idx, result) {
   const groups = result.passive.groups;
   const entry = findEntry(result.op, row.entryIdx);
   const special = renderSpecialCheckbox(result.op, entry, row, idx);
-  if (!groups.length && !result.breakdown.recipients.length && !special) return "";
+  if (!groups.length && (entry?.referenceOwner || !result.breakdown.recipients.length) && !special) return "";
   // FK専用の計算に切り替わる素質。未解放・モジュール未装備でも同じカードに条件を表示する。
   const specialGroup = special && result.op.passives.find(g =>
     g.choices.some(choice => choice.effects.some(e => e.gate === "noSpecial")))?.id;
@@ -293,12 +295,14 @@ export function renderPassives(row, idx, result) {
     const c = g.choice ?? g.unlock;
     const title = g.id === "trait" ? "特性" : "素質" + g.id.slice(6);
     const tag = !g.choice ? `昇進${c.phase} Lv${c.level}で解放` : c.moduleId ? "モジュール反映" : "";
-    const controls = g.controls.map((control) => renderControl(control, c.name, idx, result)).join("") +
+    const burst = g.id === "talent2" && (result.op.ownerId ?? result.op.id) === "char_003_kalts" && entry?.skillNum !== "素質2";
+    const controls = burst ? `<button type="button" class="summon-burst" data-action="summon-burst" data-idx="${result.op.ownerId ? idx-1 : idx}">Mon3trで素質2を計算 ↗</button>` :
+      g.controls.map((control) => renderControl(control, c.name, idx, result)).join("") +
       (g.id === specialGroup ? special : "");
     const board = entry?.stoneBoard && g.id === "talent2" && g.choice && row.slashMode !== "only";
     const note = board ? "碁石に反映" : [tag, !controls && g.choice ? "説明のみ" : ""].filter(Boolean).join(" · ");
-    const growth = renderPassiveGrowth(result.op, row, idx, g, title);
-    const editor = g.choice && !result.passive.standalone && result.parts[0]?.stacks == null ? renderEditor(row, idx, g) : "";
+    const growth = renderPassiveGrowth(result.op, row, result.op.ownerId ? idx - 1 : idx, g, title);
+    const editor = !burst && g.choice && !result.passive.standalone && result.parts[0]?.stacks == null ? renderEditor(row, idx, g, entry?.referenceOwner) : "";
     return `<div class="passive-group${g.choice ? "" : " is-locked"}">
       <details data-passive-group="${g.id}"><summary><span>${title}</span> ${escapeHtml(c.name)}<small>${note}</small></summary>
         ${growth}${board ? stoneBonus(result.op, entry, row) : ""}
@@ -318,8 +322,8 @@ export function renderPassives(row, idx, result) {
     ${ownFlight ? `<label class="receive-buff${flying ? " is-on" : ""}">
       <input type="checkbox" data-role="receiving" data-idx="${idx}" data-buff-id="angelina_alter"
         data-field="receiving-angelina_alter" ${flying ? "checked" : ""}>離陸中（反重力と連動）</label>` : ""}
-    ${renderReceiving(result.breakdown, row.opId, row, `data-idx="${idx}"`, flightLinked)}
-    <div class="passive-result">バフ・鼓舞込みの攻撃力 <b>${fmtInt(result.attack)}</b></div>
+    ${entry?.referenceOwner ? "" : renderReceiving(result.breakdown, row.opId, row, `data-idx="${idx}"`, flightLinked)}
+    <div class="passive-result">${entry?.referenceOwner ? escapeHtml(result.op.ownerName) + "の攻撃力" : "バフ・鼓舞込みの攻撃力"} <b>${fmtInt(result.attack)}</b></div>
     <p class="field-hint">名前を開くと説明と設定を確認できます。潜在・モジュールの変更はこの行の育成に反映されます。</p>
   </div>`;
 }

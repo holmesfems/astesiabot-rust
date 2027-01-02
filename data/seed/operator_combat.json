@@ -4097,6 +4097,11 @@
                 "def": 15.0,
                 "max_hp": 110.0
               },
+              "token_attributes": {
+                "token_10017_skadi2_dedant": {
+                  "respawn_time": -3.0
+                }
+              },
               "traits": [
                 {
                   "additional_description": "攻撃範囲内に他のオペレーターが2名以上いる場合、自身の攻撃力<@ba.kw>+8%</>（スキルの影響を受けない）",
@@ -4111,6 +4116,11 @@
                 "atk": 35.0,
                 "def": 17.0,
                 "max_hp": 130.0
+              },
+              "token_attributes": {
+                "token_10017_skadi2_dedant": {
+                  "respawn_time": -5.0
+                }
               },
               "traits": [
                 {
@@ -15510,6 +15520,12 @@
                 "def": 31.0,
                 "max_hp": 220.0
               },
+              "token_attributes": {
+                "token_10032_jesca2_jckshd": {
+                  "def": 57.0,
+                  "max_hp": 300.0
+                }
+              },
               "traits": [
                 {
                   "additional_description": "攻撃範囲内の敵の<$ba.invisible>ステルス</>状態を無効にする",
@@ -15524,6 +15540,12 @@
                 "atk": 65.0,
                 "def": 37.0,
                 "max_hp": 250.0
+              },
+              "token_attributes": {
+                "token_10032_jesca2_jckshd": {
+                  "def": 79.0,
+                  "max_hp": 380.0
+                }
               },
               "traits": [
                 {
@@ -27504,6 +27526,12 @@
                 "atk": 20.0,
                 "max_hp": 80.0
               },
+              "token_attributes": {
+                "token_10001_deepcl_tentac": {
+                  "cost": -2.0,
+                  "max_deploy_count": 3.0
+                }
+              },
               "traits": [
                 {
                   "additional_description": "召喚物の最大所持数<@ba.kw>+{cnt}</>、召喚物の配置コスト<@ba.kw>減少</>",
@@ -27520,6 +27548,12 @@
                 "atk": 30.0,
                 "max_hp": 100.0
               },
+              "token_attributes": {
+                "token_10001_deepcl_tentac": {
+                  "cost": -2.0,
+                  "max_deploy_count": 3.0
+                }
+              },
               "traits": [
                 {
                   "additional_description": "召喚物の最大所持数<@ba.kw>+{cnt}</>、召喚物の配置コスト<@ba.kw>減少</>",
@@ -27535,6 +27569,12 @@
               "attributes": {
                 "atk": 35.0,
                 "max_hp": 115.0
+              },
+              "token_attributes": {
+                "token_10001_deepcl_tentac": {
+                  "cost": -2.0,
+                  "max_deploy_count": 3.0
+                }
               },
               "traits": [
                 {
@@ -55575,6 +55615,13 @@
                 "attack_speed": 6.0,
                 "cost": -8.0
               },
+              "token_attributes": {
+                "token_10015_dusk_drgn": {
+                  "atk": 15.0,
+                  "def": 15.0,
+                  "max_hp": 250.0
+                }
+              },
               "traits": [
                 {
                   "additional_description": "配置コスト<@ba.kw>減少</>",
@@ -55589,6 +55636,13 @@
                 "atk": 82.0,
                 "attack_speed": 7.0,
                 "cost": -8.0
+              },
+              "token_attributes": {
+                "token_10015_dusk_drgn": {
+                  "atk": 25.0,
+                  "def": 25.0,
+                  "max_hp": 400.0
+                }
               },
               "traits": [
                 {
@@ -56419,6 +56473,20 @@
                 "atk": 30.0,
                 "max_hp": 100.0
               },
+              "token_attributes": {
+                "token_10020_ling_soul1": {
+                  "cost": -3.0,
+                  "max_deck_stack_cnt": 3.0
+                },
+                "token_10020_ling_soul2": {
+                  "cost": -3.0,
+                  "max_deck_stack_cnt": 3.0
+                },
+                "token_10020_ling_soul3": {
+                  "cost": -5.0,
+                  "max_deck_stack_cnt": 3.0
+                }
+              },
               "traits": [
                 {
                   "additional_description": "召喚物の最大所持数<@ba.kw>+{cnt}</>、召喚物の配置コスト<@ba.kw>減少</>",
@@ -56435,6 +56503,20 @@
                 "atk": 40.0,
                 "max_hp": 130.0
               },
+              "token_attributes": {
+                "token_10020_ling_soul1": {
+                  "cost": -3.0,
+                  "max_deck_stack_cnt": 3.0
+                },
+                "token_10020_ling_soul2": {
+                  "cost": -3.0,
+                  "max_deck_stack_cnt": 3.0
+                },
+                "token_10020_ling_soul3": {
+                  "cost": -5.0,
+                  "max_deck_stack_cnt": 3.0
+                }
+              },
               "traits": [
                 {
                   "additional_description": "召喚物の最大所持数<@ba.kw>+{cnt}</>、召喚物の配置コスト<@ba.kw>減少</>",
@@ -56450,6 +56532,26 @@
               "attributes": {
                 "atk": 50.0,
                 "max_hp": 150.0
+              },
+              "token_attributes": {
+                "token_10020_ling_soul1": {
+                  "atk": 45.0,
+                  "cost": -3.0,
+                  "max_deck_stack_cnt": 3.0,
+                  "max_hp": 150.0
+                },
+                "token_10020_ling_soul2": {
+                  "atk": 35.0,
+                  "cost": -3.0,
+                  "max_deck_stack_cnt": 3.0,
+                  "max_hp": 100.0
+                },
+                "token_10020_ling_soul3": {
+                  "atk": 60.0,
+                  "cost": -5.0,
+                  "max_deck_stack_cnt": 3.0,
+                  "max_hp": 250.0
+                }
               },
               "traits": [
                 {
@@ -58519,6 +58621,12 @@
                 "atk": 36.0,
                 "max_hp": 100.0
               },
+              "token_attributes": {
+                "token_10064_wang_stone1": {
+                  "cost": -1.0,
+                  "max_deploy_count": 1.0
+                }
+              },
               "traits": [
                 {
                   "additional_description": "",
@@ -58533,6 +58641,12 @@
                 "atk": 50.0,
                 "max_hp": 130.0
               },
+              "token_attributes": {
+                "token_10064_wang_stone1": {
+                  "cost": -1.0,
+                  "max_deploy_count": 1.0
+                }
+              },
               "traits": [
                 {
                   "additional_description": "",
@@ -58546,6 +58660,12 @@
               "attributes": {
                 "atk": 60.0,
                 "max_hp": 150.0
+              },
+              "token_attributes": {
+                "token_10064_wang_stone1": {
+                  "cost": -1.0,
+                  "max_deploy_count": 1.0
+                }
               },
               "traits": [
                 {
@@ -70059,6 +70179,20 @@
                 "atk": 25.0,
                 "def": 25.0
               },
+              "token_attributes": {
+                "token_10005_mgllan_drone1": {
+                  "cost": -1.0,
+                  "max_deck_stack_cnt": 3.0
+                },
+                "token_10005_mgllan_drone2": {
+                  "cost": -3.0,
+                  "max_deck_stack_cnt": 3.0
+                },
+                "token_10005_mgllan_drone3": {
+                  "cost": -3.0,
+                  "max_deck_stack_cnt": 3.0
+                }
+              },
               "traits": [
                 {
                   "additional_description": "召喚物の最大所持数<@ba.kw>+{cnt}</>、召喚物の配置コスト<@ba.kw>減少</>",
@@ -70075,6 +70209,20 @@
                 "atk": 34.0,
                 "def": 34.0
               },
+              "token_attributes": {
+                "token_10005_mgllan_drone1": {
+                  "cost": -1.0,
+                  "max_deck_stack_cnt": 3.0
+                },
+                "token_10005_mgllan_drone2": {
+                  "cost": -3.0,
+                  "max_deck_stack_cnt": 3.0
+                },
+                "token_10005_mgllan_drone3": {
+                  "cost": -3.0,
+                  "max_deck_stack_cnt": 3.0
+                }
+              },
               "traits": [
                 {
                   "additional_description": "召喚物の最大所持数<@ba.kw>+{cnt}</>、召喚物の配置コスト<@ba.kw>減少</>",
@@ -70090,6 +70238,26 @@
               "attributes": {
                 "atk": 40.0,
                 "def": 40.0
+              },
+              "token_attributes": {
+                "token_10005_mgllan_drone1": {
+                  "cost": -1.0,
+                  "def": 50.0,
+                  "max_deck_stack_cnt": 3.0,
+                  "max_hp": 100.0
+                },
+                "token_10005_mgllan_drone2": {
+                  "atk": 40.0,
+                  "attack_speed": 3.0,
+                  "cost": -3.0,
+                  "max_deck_stack_cnt": 3.0
+                },
+                "token_10005_mgllan_drone3": {
+                  "atk": 50.0,
+                  "attack_speed": 3.0,
+                  "cost": -3.0,
+                  "max_deck_stack_cnt": 3.0
+                }
               },
               "traits": [
                 {
@@ -71526,6 +71694,13 @@
               "attributes": {
                 "atk": 75.0,
                 "def": 30.0
+              },
+              "token_attributes": {
+                "token_10007_phatom_twin": {
+                  "atk": 60.0,
+                  "def": 40.0,
+                  "max_hp": 100.0
+                }
               },
               "traits": [
                 {
@@ -103594,6 +103769,11 @@
                 "atk": 70.0,
                 "attack_speed": 6.0
               },
+              "token_attributes": {
+                "token_10012_rosmon_shield": {
+                  "max_deploy_count": 18.0
+                }
+              },
               "traits": [
                 {
                   "additional_description": "<@ba.kw>統合戦略</>において、攻撃時に追加で攻撃力の<@ba.kw>100%</>の術ダメージを<@ba.kw>1回</>与える",
@@ -103616,6 +103796,11 @@
               "attributes": {
                 "atk": 90.0,
                 "attack_speed": 7.0
+              },
+              "token_attributes": {
+                "token_10012_rosmon_shield": {
+                  "max_deploy_count": 18.0
+                }
               },
               "traits": [
                 {
@@ -106712,6 +106897,11 @@
                 "atk": 60.0,
                 "def": 36.0
               },
+              "token_attributes": {
+                "token_10009_weedy_cannon": {
+                  "respawn_time": -5.0
+                }
+              },
               "traits": [
                 {
                   "additional_description": "",
@@ -106728,6 +106918,11 @@
               "attributes": {
                 "atk": 68.0,
                 "def": 40.0
+              },
+              "token_attributes": {
+                "token_10009_weedy_cannon": {
+                  "respawn_time": -8.0
+                }
               },
               "traits": [
                 {
@@ -119702,6 +119897,13 @@
                 "atk": 36.0,
                 "def": 12.0
               },
+              "token_attributes": {
+                "token_10025_doroth_recttp": {
+                  "cost": -1.0,
+                  "max_deck_stack_cnt": 3.0,
+                  "max_deploy_count": 3.0
+                }
+              },
               "traits": [
                 {
                   "additional_description": "",
@@ -119716,6 +119918,13 @@
                 "atk": 50.0,
                 "def": 22.0
               },
+              "token_attributes": {
+                "token_10025_doroth_recttp": {
+                  "cost": -1.0,
+                  "max_deck_stack_cnt": 3.0,
+                  "max_deploy_count": 3.0
+                }
+              },
               "traits": [
                 {
                   "additional_description": "",
@@ -119729,6 +119938,13 @@
               "attributes": {
                 "atk": 60.0,
                 "def": 30.0
+              },
+              "token_attributes": {
+                "token_10025_doroth_recttp": {
+                  "cost": -1.0,
+                  "max_deck_stack_cnt": 3.0,
+                  "max_deploy_count": 3.0
+                }
               },
               "traits": [
                 {
@@ -121820,6 +122036,11 @@
                 "atk": 65.0,
                 "max_hp": 150.0
               },
+              "token_attributes": {
+                "token_10026_bgsnow_subbow": {
+                  "atk": 50.0
+                }
+              },
               "traits": [
                 {
                   "additional_description": "正面にいる敵を攻撃時、攻撃力が<@ba.kw>105%</>に上昇し、対象の物理回避を無視する",
@@ -121835,6 +122056,11 @@
               "attributes": {
                 "atk": 75.0,
                 "max_hp": 170.0
+              },
+              "token_attributes": {
+                "token_10026_bgsnow_subbow": {
+                  "atk": 70.0
+                }
               },
               "traits": [
                 {
@@ -127084,6 +127310,20 @@
                 "attack_speed": 5.0,
                 "def": 25.0
               },
+              "token_attributes": {
+                "token_10027_ironmn_pile1": {
+                  "cost": -1.0,
+                  "max_deck_stack_cnt": 1.0
+                },
+                "token_10027_ironmn_pile2": {
+                  "cost": -1.0,
+                  "max_deck_stack_cnt": 1.0
+                },
+                "token_10027_ironmn_pile3": {
+                  "cost": -4.0,
+                  "max_deck_stack_cnt": 1.0
+                }
+              },
               "traits": [
                 {
                   "additional_description": "「支援装置」の最大所持数<@ba.kw>+{cnt}</>、配置コスト<@ba.kw>減少</>",
@@ -127101,6 +127341,20 @@
                 "attack_speed": 5.0,
                 "def": 35.0
               },
+              "token_attributes": {
+                "token_10027_ironmn_pile1": {
+                  "cost": -1.0,
+                  "max_deck_stack_cnt": 1.0
+                },
+                "token_10027_ironmn_pile2": {
+                  "cost": -1.0,
+                  "max_deck_stack_cnt": 1.0
+                },
+                "token_10027_ironmn_pile3": {
+                  "cost": -4.0,
+                  "max_deck_stack_cnt": 1.0
+                }
+              },
               "traits": [
                 {
                   "additional_description": "「支援装置」の最大所持数<@ba.kw>+{cnt}</>、配置コスト<@ba.kw>減少</>",
@@ -127117,6 +127371,20 @@
                 "atk": 45.0,
                 "attack_speed": 5.0,
                 "def": 45.0
+              },
+              "token_attributes": {
+                "token_10027_ironmn_pile1": {
+                  "cost": -1.0,
+                  "max_deck_stack_cnt": 1.0
+                },
+                "token_10027_ironmn_pile2": {
+                  "cost": -1.0,
+                  "max_deck_stack_cnt": 1.0
+                },
+                "token_10027_ironmn_pile3": {
+                  "cost": -4.0,
+                  "max_deck_stack_cnt": 1.0
+                }
               },
               "traits": [
                 {
@@ -127203,6 +127471,17 @@
                 "def": 45.0,
                 "max_hp": 260.0
               },
+              "token_attributes": {
+                "token_10027_ironmn_pile1": {
+                  "respawn_time": -5.0
+                },
+                "token_10027_ironmn_pile2": {
+                  "respawn_time": -5.0
+                },
+                "token_10027_ironmn_pile3": {
+                  "respawn_time": -10.0
+                }
+              },
               "traits": [
                 {
                   "additional_description": "<支援装置>の再配置時間が<@ba.kw>短縮</>",
@@ -127217,6 +127496,17 @@
                 "def": 54.0,
                 "max_hp": 340.0
               },
+              "token_attributes": {
+                "token_10027_ironmn_pile1": {
+                  "respawn_time": -5.0
+                },
+                "token_10027_ironmn_pile2": {
+                  "respawn_time": -5.0
+                },
+                "token_10027_ironmn_pile3": {
+                  "respawn_time": -10.0
+                }
+              },
               "traits": [
                 {
                   "additional_description": "<支援装置>の再配置時間が<@ba.kw>短縮</>",
@@ -127230,6 +127520,17 @@
               "attributes": {
                 "def": 60.0,
                 "max_hp": 400.0
+              },
+              "token_attributes": {
+                "token_10027_ironmn_pile1": {
+                  "respawn_time": -5.0
+                },
+                "token_10027_ironmn_pile2": {
+                  "respawn_time": -5.0
+                },
+                "token_10027_ironmn_pile3": {
+                  "respawn_time": -10.0
+                }
               },
               "traits": [
                 {
@@ -137477,6 +137778,11 @@
                 "def": 20.0,
                 "max_hp": 180.0
               },
+              "token_attributes": {
+                "token_10034_ray_sndbst": {
+                  "respawn_time": -5.0
+                }
+              },
               "traits": [
                 {
                   "additional_description": "弾を撃ち切った後、次弾装填時の装弾数+1",
@@ -137495,6 +137801,11 @@
                 "atk": 70.0,
                 "def": 25.0,
                 "max_hp": 200.0
+              },
+              "token_attributes": {
+                "token_10034_ray_sndbst": {
+                  "respawn_time": -10.0
+                }
               },
               "traits": [
                 {
@@ -152076,6 +152387,12 @@
                 "def": 20.0,
                 "max_hp": 100.0
               },
+              "token_attributes": {
+                "token_10041_cathy_catsld": {
+                  "cost": -2.0,
+                  "max_deck_stack_cnt": 1.0
+                }
+              },
               "traits": [
                 {
                   "additional_description": "「支援装置」の最大所持数<@ba.kw>+{cnt}</>、配置コスト<@ba.kw>減少</>",
@@ -152093,6 +152410,12 @@
                 "def": 25.0,
                 "max_hp": 160.0
               },
+              "token_attributes": {
+                "token_10041_cathy_catsld": {
+                  "cost": -2.0,
+                  "max_deck_stack_cnt": 1.0
+                }
+              },
               "traits": [
                 {
                   "additional_description": "「支援装置」の最大所持数<@ba.kw>+{cnt}</>、配置コスト<@ba.kw>減少</>",
@@ -152109,6 +152432,12 @@
                 "atk": 30.0,
                 "def": 30.0,
                 "max_hp": 200.0
+              },
+              "token_attributes": {
+                "token_10041_cathy_catsld": {
+                  "cost": -2.0,
+                  "max_deck_stack_cnt": 1.0
+                }
               },
               "traits": [
                 {
@@ -153106,6 +153435,13 @@
                 "atk": 35.0,
                 "attack_speed": 6.0
               },
+              "token_attributes": {
+                "token_10042_tecno_puppet": {
+                  "atk": 100.0,
+                  "def": 50.0,
+                  "max_hp": 400.0
+                }
+              },
               "traits": [
                 {
                   "additional_description": "攻撃範囲<@ba.kw>拡大</>",
@@ -153119,6 +153455,13 @@
               "attributes": {
                 "atk": 42.0,
                 "attack_speed": 7.0
+              },
+              "token_attributes": {
+                "token_10042_tecno_puppet": {
+                  "atk": 100.0,
+                  "def": 50.0,
+                  "max_hp": 400.0
+                }
               },
               "traits": [
                 {
@@ -157376,6 +157719,12 @@
                 "atk": 45.0,
                 "def": 25.0
               },
+              "token_attributes": {
+                "token_10045_alanna_crane": {
+                  "cost": -2.0,
+                  "max_deck_stack_cnt": 1.0
+                }
+              },
               "traits": [
                 {
                   "additional_description": "「支援装置」の最大所持数<@ba.kw>+{cnt}</>、配置コスト<@ba.kw>減少</>",
@@ -157392,6 +157741,12 @@
                 "atk": 50.0,
                 "def": 30.0
               },
+              "token_attributes": {
+                "token_10045_alanna_crane": {
+                  "cost": -2.0,
+                  "max_deck_stack_cnt": 1.0
+                }
+              },
               "traits": [
                 {
                   "additional_description": "「支援装置」の最大所持数<@ba.kw>+{cnt}</>、配置コスト<@ba.kw>減少</>",
@@ -157407,6 +157762,12 @@
               "attributes": {
                 "atk": 55.0,
                 "def": 35.0
+              },
+              "token_attributes": {
+                "token_10045_alanna_crane": {
+                  "cost": -2.0,
+                  "max_deck_stack_cnt": 1.0
+                }
               },
               "traits": [
                 {
@@ -168061,6 +168422,20 @@
                 "def": 25.0,
                 "max_hp": 78.0
               },
+              "token_attributes": {
+                "token_10059_nasti_nstdef": {
+                  "cost": -2.0,
+                  "max_deck_stack_cnt": 1.0
+                },
+                "token_10060_nasti_nstchr": {
+                  "cost": -2.0,
+                  "max_deck_stack_cnt": 1.0
+                },
+                "token_10061_nasti_nstbld": {
+                  "cost": -3.0,
+                  "max_deck_stack_cnt": 1.0
+                }
+              },
               "traits": [
                 {
                   "additional_description": "「支援装置」の最大所持数<@ba.kw>+{cnt}</>、配置コスト<@ba.kw>減少</>",
@@ -168078,6 +168453,20 @@
                 "def": 35.0,
                 "max_hp": 102.0
               },
+              "token_attributes": {
+                "token_10059_nasti_nstdef": {
+                  "cost": -2.0,
+                  "max_deck_stack_cnt": 1.0
+                },
+                "token_10060_nasti_nstchr": {
+                  "cost": -2.0,
+                  "max_deck_stack_cnt": 1.0
+                },
+                "token_10061_nasti_nstbld": {
+                  "cost": -3.0,
+                  "max_deck_stack_cnt": 1.0
+                }
+              },
               "traits": [
                 {
                   "additional_description": "「支援装置」の最大所持数<@ba.kw>+{cnt}</>、配置コスト<@ba.kw>減少</>",
@@ -168094,6 +168483,20 @@
                 "atk": 40.0,
                 "def": 45.0,
                 "max_hp": 145.0
+              },
+              "token_attributes": {
+                "token_10059_nasti_nstdef": {
+                  "cost": -2.0,
+                  "max_deck_stack_cnt": 1.0
+                },
+                "token_10060_nasti_nstchr": {
+                  "cost": -2.0,
+                  "max_deck_stack_cnt": 1.0
+                },
+                "token_10061_nasti_nstbld": {
+                  "cost": -3.0,
+                  "max_deck_stack_cnt": 1.0
+                }
               },
               "traits": [
                 {
@@ -174876,6 +175279,11 @@
                 "atk": 70.0,
                 "cost": -8.0,
                 "max_hp": 200.0
+              },
+              "token_attributes": {
+                "token_10070_aphris_pc": {
+                  "respawn_time": -10.0
+                }
               },
               "traits": [
                 {
@@ -183822,6 +184230,12 @@
                 "atk": 30.0,
                 "max_hp": 140.0
               },
+              "token_attributes": {
+                "token_10023_windft_wrench": {
+                  "cost": -2.0,
+                  "max_deck_stack_cnt": 1.0
+                }
+              },
               "traits": [
                 {
                   "additional_description": "「支援装置」の最大所持数<@ba.kw>+{cnt}</>、配置コスト<@ba.kw>減少</>",
@@ -183838,6 +184252,12 @@
                 "atk": 40.0,
                 "max_hp": 220.0
               },
+              "token_attributes": {
+                "token_10023_windft_wrench": {
+                  "cost": -2.0,
+                  "max_deck_stack_cnt": 1.0
+                }
+              },
               "traits": [
                 {
                   "additional_description": "「支援装置」の最大所持数<@ba.kw>+{cnt}</>、配置コスト<@ba.kw>減少</>",
@@ -183853,6 +184273,12 @@
               "attributes": {
                 "atk": 48.0,
                 "max_hp": 300.0
+              },
+              "token_attributes": {
+                "token_10023_windft_wrench": {
+                  "cost": -2.0,
+                  "max_deck_stack_cnt": 1.0
+                }
               },
               "traits": [
                 {
@@ -195741,6 +196167,12 @@
                 "def": 28.0,
                 "max_hp": 150.0
               },
+              "token_attributes": {
+                "token_10018_robrta_mach": {
+                  "cost": -2.0,
+                  "max_deck_stack_cnt": 1.0
+                }
+              },
               "traits": [
                 {
                   "additional_description": "「支援装置」の最大所持数<@ba.kw>+{cnt}</>、配置コスト<@ba.kw>減少</>",
@@ -195757,6 +196189,12 @@
                 "def": 38.0,
                 "max_hp": 200.0
               },
+              "token_attributes": {
+                "token_10018_robrta_mach": {
+                  "cost": -2.0,
+                  "max_deck_stack_cnt": 1.0
+                }
+              },
               "traits": [
                 {
                   "additional_description": "「支援装置」の最大所持数<@ba.kw>+{cnt}</>、配置コスト<@ba.kw>減少</>",
@@ -195772,6 +196210,12 @@
               "attributes": {
                 "def": 46.0,
                 "max_hp": 250.0
+              },
+              "token_attributes": {
+                "token_10018_robrta_mach": {
+                  "cost": -2.0,
+                  "max_deck_stack_cnt": 1.0
+                }
               },
               "traits": [
                 {

@@ -1,11 +1,11 @@
 import { initUi } from "../ui.js";
 import { installMemory, openExample, openRosterExample, organize, startScreen, summarize } from "./quick.js";
-import { $, fmtInt } from "../ui/dom.js";
-import { BASIC_ATTACK, findEntry } from "../engine.js";
+import { $, fmtInt, fmtPct } from "../ui/dom.js";
+import { BASIC_ATTACK, findEntry, isSummon, tokensFor, resolveEntryValues } from "../engine.js";
 import { skillLevelOptionLabel } from "../ui/buff_view.js";
 import { attackSummaryFields } from "../ui/row_view.js";
 import { attackMark, decorateOptions, skillNumber } from "./attack_picker.js";
-import { setupRoster, tileChart } from "./roster.js";
+import { setupRoster, summonControl, tileChart } from "./roster.js";
 import { icon } from "./icons.js";
 import { setPageEnhancer } from "../ui/page_view.js";
 import { buffPanelOpen, expandedIdx, setEnemyOpen, state, useWorkspaceStorage } from "../ui/store.js";
@@ -86,23 +86,42 @@ function field(lineup, label, kind, text, key, title, content) {
   pick.append(label);
   tools.append(trigger);
   pair.append(pick, tools);
-  const box = flyout(trigger,key,title,content);
+  const box = content ? flyout(trigger,key,title,content) : null;
   const summary = block("", "field-summary");
   group.append(pair,summary);
   lineup.append(group);
   return { group, tools, box, summary };
 }
 
-function setupRow(root,row) {
+function setupRow(root,row,result) {
   const head = root.querySelector(".row-field");
   root.querySelector(".rowfoot").remove();
   if (!row.opId) return;
   const attack = head.nextElementSibling;
   const lineup = block("", "lineup");
   root.prepend(lineup);
-  const growth = root.querySelector('[data-role="module-grid"]').closest(".group");
-  const operator = field(lineup, head.querySelector("label"), "operator-field", "育成", "growth", "育成・モジュール", growth);
-  operator.group.insertAdjacentHTML("afterbegin",tileChart(row.opId));
+  const growth = root.querySelector('[data-role="module-grid"]')?.closest(".group");
+  const child = result.op.ownerId;
+  const operator = field(lineup, head.querySelector("label"), "operator-field", "育成", "growth", "育成・モジュール", child ? null : growth);
+  operator.group.insertAdjacentHTML("afterbegin",tileChart(child ?? row.opId));
+  if (tokensFor(result.op).length && (isSummon(state.rows[expandedIdx+1]) || ["add","only"].includes(row.slashMode))) {
+    operator.tools.prepend(summonControl(expandedIdx,result.op));
+  }
+  if (child) {
+    root.querySelector(".summon-growth").remove();
+    operator.group.classList.add("summon-field");
+    const label = operator.group.querySelector("label");
+    [...label.childNodes].find(node => node.nodeType === Node.TEXT_NODE).textContent = result.op.trap ? "罠" : "召喚物";
+    label.querySelector(".field-choice").textContent = result.op.name;
+    operator.tools.innerHTML = `<button type="button" class="summon-source" data-action="focus-source" data-idx="${expandedIdx-1}">育成 ↗</button>`;
+    const source = document.createElement("button");
+    source.type = "button";
+    source.className = "owner-link";
+    source.dataset.action = "edit-row";
+    source.dataset.idx = expandedIdx-1;
+    source.textContent = result.op.ownerName + " ↗";
+    label.querySelector(".field-choice").append(source);
+  }
   head.remove();
 
   const skill = block("", "attack-fields");
@@ -111,8 +130,28 @@ function setupRow(root,row) {
   skill.append(levelLine);
   if (values) skill.append(values);
   const basic = row.entryIdx === BASIC_ATTACK;
+  const settings = basic || result.passive.standalone || (child && !result.op.trap) ? "攻撃設定" : "スキル設定";
   const edit = field(lineup, attack.querySelector("label"), "attack-field",
-    basic ? "攻撃設定" : "スキル設定", "auto", basic ? "通常攻撃の設定" : "スキル設定", skill);
+    settings, "auto", basic ? "通常攻撃の設定" : settings, skill);
+  if (child) {
+    const decay = skill.querySelector(".decay-control");
+    if (decay) {
+      skill.querySelector(".skill-line").after(decay);
+      decay.classList.add("skill-decay");
+    }
+  }
+  if (row.opId === "char_003_kalts" && !basic && values && row.slashMode !== "only") {
+    const manual = document.createElement("details");
+    manual.className = "owner-manual";
+    manual.innerHTML = "<summary>ケルシー本人の攻撃を手入力</summary>";
+    manual.open = !!row.hits;
+    manual.append(levelLine.querySelector('[data-field="hits"]').closest("label"),values);
+    skill.append(manual);
+  }
+  if (child && !result.op.trap && findEntry(result.op,row.entryIdx).skill) {
+    const source = block(`<button class="owner-skill" type="button" data-action="focus-source" data-idx="${expandedIdx-1}" data-target="skillLevel">${result.op.ownerName}のスキルLvを変更 ↗</button>`);
+    skill.prepend(source);
+  }
   if (values) edit.box.addEventListener("beforetoggle", e => { values.open = e.newState === "open"; });
   const description = attack.querySelector(".skill-info");
   if (description) {
@@ -145,7 +184,7 @@ function setupRow(root,row) {
   if (buffs) {
     buffs.classList.add("personal");
     const title = buffs.querySelector(".group-title");
-    title.textContent = "個別バフ";
+    title.textContent = result.op.trap ? result.op.ownerName + "の個別バフ" : "個別バフ";
     const tags = root.querySelector(".row-tags");
     if (tags) buffs.querySelector(".personal-head").after(tags);
     buffs.querySelector(".group-label")?.classList.add("visually-hidden");
@@ -154,17 +193,17 @@ function setupRow(root,row) {
       line.firstChild.textContent = "対象の全体バフ　";
       buffs.append(line);
     }
-    setupPersonal(buffs,row);
+    setupPersonal(buffs);
   }
   const formula = root.querySelector(".row-formula");
   formula.before(block("", "row-stats"), block("", "row-effects"));
 }
 
-function updateSection(root, row, calc) {
+function updateSection(root, calc) {
   if (root.dataset.section === "math") {
     root.querySelector(".row-effects").innerHTML = buffBreakdown(expandedIdx, calc);
   } else {
-    updatePersonal(root, row, calc);
+    updatePersonal(root, calc);
   }
 }
 
@@ -176,21 +215,42 @@ function showFacts(container, facts) {
   }));
 }
 
-function settingsSummary(root,row,result) {
+function settingsSummary(root,row,result,child) {
   const damage = fmtInt(result.rowDamage);
   const label = result.excluded ? "対象外・試算" : "この攻撃";
-  for (const total of root.querySelectorAll(".member-total")) total.textContent = label + " " + damage;
+  const healing = row.opId === "char_003_kalts" && !row.hits && row.slashMode !== "only" && row.slashMode !== "add";
+  for (const total of root.querySelectorAll(".member-total")) {
+    total.textContent = !healing ? label + " " + damage :
+      child ? child.op.name + (child.excluded ? " 試算 " : " ") + fmtInt(child.rowDamage) : "召喚なし";
+  }
   const mod = result.op.modules.find(m => m.id === row.moduleId);
   const growth = ["E" + row.elite + " Lv" + row.level, "潜在" + (row.potential + 1),
     mod ? mod.typeName + " Lv" + row.moduleLv : "モジュールなし"];
-  if (row.trust !== 100) growth.push("信頼" + row.trust + "%");
+  if (result.passive.ownerAttack != null) growth.push(result.op.ownerName + "の攻撃力 " + fmtInt(result.attack));
+  else if (result.op.ownerId && result.op.basicDamageType) growth.push("基礎攻撃力 " + fmtInt(result.atk));
+  else if (row.trust !== 100) growth.push("信頼" + row.trust + "%");
   showFacts(root.querySelector(".operator-field .field-summary"), growth);
   const skill = [];
-  if (row.entryIdx !== BASIC_ATTACK) skill.push(skillLevelOptionLabel(row.skillLevel));
+  if (row.entryIdx !== BASIC_ATTACK && !result.passive.standalone) skill.push(skillLevelOptionLabel(row.skillLevel));
   const board = root.querySelector(".board-key");
   if (board) board.textContent = "碁石を配置（" + result.parts.reduce((n,p) => n + p.count,0) + "個発動）";
-  else if (row.slashMode !== "only" && result.groupHits == null) skill.push(result.hits + " Hit");
-  skill.push(...attackSummaryFields(findEntry(result.op,row.entryIdx),row,result.condition,true));
+  else if (!healing && row.slashMode !== "only" && result.groupHits == null) skill.push(result.hits + " Hit");
+  const entry = findEntry(result.op,row.entryIdx);
+  if (healing) {
+    skill.push(child ? child.op.name : "召喚なし");
+    const childEntry = child && findEntry(child.op,child.row.entryIdx);
+    if (childEntry?.skill) {
+      const pct = resolveEntryValues(childEntry,row.skillLevel).selfPct;
+      skill.push(pct ? "攻撃力 +" + fmtPct(pct,2) + "%" + (entry.skillNum === "3" ? " → 0% ・ 確定" : "") : "通常攻撃");
+    } else if (childEntry) skill.push(childEntry.skillNum);
+  } else {
+    const fields = attackSummaryFields(entry,row,result.condition,true,result.passive);
+    if (result.op.ownerId && entry.skill?.id === "skchr_kalts_3" && row.slashMode !== "only") {
+      const max = resolveEntryValues(entry,row.skillLevel).selfPct;
+      fields.push(row.selfPct === max ? "発動直後" : row.selfPct === 0 ? "減衰後 +0%" : "手動指定");
+    }
+    skill.push(...fields);
+  }
   showFacts(root.querySelector(".attack-summary"), skill);
   const summary = root.querySelector(".row-stats");
   summary.innerHTML = `<span>攻撃力 <b>${fmtInt(result.attack)}</b></span><span>${label} <b>${damage}</b></span>`;
@@ -214,13 +274,13 @@ function enhance(live, calc) {
   const root = document.querySelector(".row-expanded");
   if (root) {
     const row = state.rows[expandedIdx];
-    if (!live) { setupRow(root,row); organize(root,row,() => updateSection(root,row)); }
+    if (!live) { setupRow(root,row,calc.results[expandedIdx]); organize(root,row,calc.results[expandedIdx],() => updateSection(root)); }
     if (row?.opId) {
       passiveCards(root.querySelector(".passive-panel"));
       const result = calc.results[expandedIdx];
-      settingsSummary(root,row,result);
+      settingsSummary(root,row,result,isSummon(state.rows[expandedIdx+1]) ? calc.results[expandedIdx+1] : null);
       summarize(root,row,result);
-      updateSection(root,row,calc);
+      updateSection(root,calc);
     }
   }
   if (buffPanelOpen) {
@@ -235,7 +295,7 @@ function enhance(live, calc) {
 }
 
 const params = new URLSearchParams(location.search);
-const example = ["orchid","wang","angelina","roster","clockwork"].find(key => params.get("example") === key) ?? "";
+const example = ["atlas","unified","orchid","wang","angelina","roster","clockwork","kaltsit","slash","ling","magallan","dorothy","mayer","radian","frost"].find(key => params.get("example") === key) ?? "";
 const preview = document.documentElement.hasAttribute("data-preview");
 const quick = preview && params.get("quick") === "1";
 // 顔ぶれや初期HPを替えた編成例は保存名も替える。前の例を開いた端末でも新しい例から始まり、前の編集は元の保存先に残る。
@@ -257,10 +317,24 @@ function keepScrollRoom() {
 window.addEventListener("scroll", keepScrollRoom, {passive:true});
 window.addEventListener("resize", keepScrollRoom);
 initUi().then(fresh => {
+  if ((example === "atlas" || example === "unified") && fresh) openRosterExample(22000,example);
   if ((example === "roster" || example === "clockwork") && fresh) {
     openRosterExample(example === "clockwork" ? 35100 : 25000);
   }
   if (example === "clockwork") document.querySelector('.detail-nav [data-section="buffs"]')?.click();
+  if (example === "slash" && fresh) {
+    Object.assign(state.enemy, { hp:10000, def:500 });
+    openExample("skchr_huang_3",{slashMode:"add"});
+  }
+  const summonExamples = {ling:"ling_3",magallan:"mgllan_3",dorothy:"doroth_3",mayer:"otter_2",radian:"radian_2",frost:"rfrost_2"};
+  if (summonExamples[example] && fresh) {
+    Object.assign(state.enemy,{hp:5000,def:300,res:20});
+    openExample("skchr_" + summonExamples[example]);
+  }
+  if (example === "kaltsit" && fresh) {
+    Object.assign(state.enemy, { hp:5000, def:500, res:50 });
+    openExample("skchr_kalts_3");
+  }
   if (example === "angelina") {
     if (fresh) {
       Object.assign(state.enemy, { weight: 4, res: 50 });

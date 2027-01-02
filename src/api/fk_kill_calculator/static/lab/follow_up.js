@@ -1,13 +1,35 @@
 // 追撃は編成枠を消費しない。複製・移動・Solo と共有は参照元の行に従う。
-import { findEntry } from "../engine.js";
-import { computeSlashes } from "../engine/damage.js";
+import { computeSlashes, findEntry, previewBuffChange } from "../engine.js";
 import { shortSkillRef } from "../ui/deck_view.js";
 import { $, fmtInt } from "../ui/dom.js";
 import { render } from "../ui/page_view.js";
 import { renderSlashControls, renderSlashSummary } from "../ui/row_view.js";
-import { catalog, state } from "../ui/store.js";
+import { catalog, clearSolo, state } from "../ui/store.js";
 import { block } from "./cards.js";
 import { bindFlyout, closeFlyout, flyout } from "./flyout.js";
+
+// 既存の共有URLと同じ形式で、本人と斬撃の2つのスイッチを表す。
+// どちらもOFFのときだけ行全体を外し、育成・斬撃回数・各撃の攻撃力は保持する。
+export function hasFollowUp(row) {
+  return row.slashMode === "add" || row.slashMode === "only";
+}
+
+function setAttacks(row, own, slash) {
+  row.slashMode = own ? "add" : "only";
+  if (slash) delete row.slashDisabled;
+  else row.slashDisabled = true;
+  if (own || slash) delete row.enabled;
+  else row.enabled = false;
+}
+
+export function toggleAttack(row, target, on) {
+  if (!row.solo) clearSolo();
+  // 旧形式では本人のOFFで2枚まとめて無効になっていた。
+  const enabled = row.enabled !== false || row.solo === true;
+  const own = target === "own" ? on : enabled && row.slashMode !== "only";
+  const slash = target === "slash" ? on : enabled && !row.slashDisabled;
+  setAttacks(row,own,slash);
+}
 
 function projected(result) {
   const {row,enemy,attack,breakdown,ownDamage} = result;
@@ -20,7 +42,7 @@ function refresh(idx, toggle = false) {
   closeFlyout();
   render();
   const strip = $("deck-tiles");
-  const group = strip.children[idx];
+  const group = strip.querySelector(`.op-tile[data-idx="${idx}"]`).closest(".unit-card,.roster-pair,.roster-member");
   group.querySelector(toggle ? ".follow-actions button" : ".follow-button")?.focus({preventScroll:true});
   const rect = group.getBoundingClientRect();
   const edge = strip.getBoundingClientRect();
@@ -28,7 +50,7 @@ function refresh(idx, toggle = false) {
   else if (rect.left < edge.left) strip.scrollLeft += rect.left - edge.left;
 }
 
-function offer(member, idx, result, total) {
+function offer(member, idx, result, calc) {
   const name = result.op.name;
   const button = document.createElement("button");
   button.type = "button";
@@ -39,15 +61,27 @@ function offer(member, idx, result, total) {
   member.append(button);
   const preview = projected(result);
   // カードは単独の実ダメージ、追加前の予告は合計表示が何点変わるかを示す。
-  const base = result.excluded ? result.rowDamage : total;
-  const added = Math.round(base + preview.slashDamage) - Math.round(base);
+  const waiting = state.rows.some(r => r.solo && r !== result.row);
+  const own = result.row.enabled !== false || result.row.solo === true;
+  const added = Math.round(calc.total + preview.slashDamage) - Math.round(calc.total);
   const list = block(`<button type="button"><span>凛御シルバーアッシュ S2</span>
     <small>物理斬撃 ×${preview.slashes.length}</small><b>+${fmtInt(added)}</b></button>`,"follow-list");
-  if (result.excluded) list.querySelector("small").append("・対象外のため試算");
+  if (waiting) list.querySelector("small").append("・Solo中のため試算");
+  else if (!own) list.querySelector("small").append("・斬撃のみ");
   const box = flyout(button,"follow-add-"+idx,name+"の追撃",list);
   box.classList.add("follow-picker");
+  // OFFの配置先に斬撃を足すと、育成の参照元や自動バフも編成に戻る。
+  if (!own && !waiting) box.addEventListener("beforetoggle",e => {
+    if (e.newState !== "open") return;
+    const rows = state.rows.slice();
+    rows[idx] = { ...result.row };
+    setAttacks(rows[idx],false,true);
+    const trial = previewBuffChange(catalog,state,calc,{rows});
+    const delta = Math.round(trial.total) - Math.round(calc.total);
+    list.querySelector("b").textContent = (delta > 0 ? "+" : "") + fmtInt(delta);
+  });
   list.querySelector("button").onclick = () => {
-    state.rows[idx].slashMode = "add";
+    setAttacks(state.rows[idx],own,true);
     refresh(idx);
   };
 }
@@ -75,6 +109,12 @@ function settings(button, idx, result, live) {
   remove.className = "follow-remove";
   remove.textContent = "凛御S2 斬撃を外す";
   remove.onclick = () => {
+    // 斬撃だけを使っていた場合も、外した瞬間に本人をONにしない。
+    if (row.slashMode === "only") {
+      row.enabled = false;
+      delete row.solo;
+    }
+    if (row.soloPart === "slash") clearSolo();
     row.slashMode = "off";
     delete row.slashDisabled;
     refresh(idx);
@@ -82,31 +122,32 @@ function settings(button, idx, result, live) {
   content.append(remove);
 }
 
-export function setupFollowUp(tile, result, total, live) {
+export function setupFollowUp(tile, result, calc, live) {
   if (!result?.op) return;
   const idx = Number(tile.dataset.idx);
   const row = state.rows[idx];
   const member = tile.parentElement;
-  if (row.slashMode !== "add" && row.slashMode !== "only") {
-    if (catalog.silverashSlash?.length) offer(member,idx,result,total);
+  if (!hasFollowUp(row)) {
+    if (catalog.silverashSlash?.length) offer(member,idx,result,calc);
     return;
   }
   const name = result.op.name;
   const skill = findEntry(result.op,row.entryIdx);
   tile.querySelector(".tile-skill").textContent = shortSkillRef(skill,{...row,slashMode:"off"});
-  if (!result.excluded) tile.querySelector(".tile-value").textContent = row.slashMode === "only" ? "斬撃のみ" : fmtInt(result.ownDamage);
+  if (!result.excluded && row.slashMode !== "only") tile.querySelector(".tile-value").textContent = fmtInt(result.ownDamage);
   const pair = block("","roster-pair");
   member.replaceWith(pair);
-  const on = !row.slashDisabled;
-  const value = !on ? "OFF" : result.excluded ? "対象外" : !result.slashes.length ? "データなし" : fmtInt(result.slashDamage);
-  const viewCount = on ? result.slashes.length : row.slashCount;
+  const on = !row.slashDisabled && !result.excluded;
+  const waiting = result.excluded && row.enabled !== false && !row.slashDisabled;
+  const value = !on ? waiting ? "待機中" : "対象外" : !result.slashes.length ? "データなし" : fmtInt(result.slashDamage);
+  const viewCount = row.slashDisabled ? row.slashCount : result.slashes.length;
   const card = block(`<button class="follow-button follow-main" type="button" data-idx="${idx}">
     <span>凛御S2 斬撃${viewCount > 1 ? " ×"+viewCount : ""}</span><b>${value}</b>
     <small>↳ </small></button>
     <div class="follow-actions"><button type="button" aria-pressed="${on}"><span class="member-switch" aria-hidden="true"></span>${on ? "ON" : "OFF"}</button>
     <button type="button">設定</button></div>`,"follow-card");
   pair.append(member,card);
-  card.classList.toggle("inactive",!on || result.excluded);
+  card.classList.toggle("inactive",!on);
   const button = card.querySelector(".follow-main");
   button.style.setProperty("--digits",String(Math.max(6,value.length)));
   button.querySelector("small").append(name);
@@ -119,8 +160,7 @@ export function setupFollowUp(tile, result, total, live) {
   const [toggle, edit] = card.querySelectorAll(".follow-actions button");
   toggle.setAttribute("aria-label",name+"の凛御S2 斬撃を有効にする");
   toggle.onclick = () => {
-    if (on) row.slashDisabled = true;
-    else delete row.slashDisabled;
+    toggleAttack(row,"slash",!on);
     refresh(idx,true);
   };
   edit.setAttribute("aria-label",button.title);

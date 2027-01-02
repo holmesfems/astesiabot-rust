@@ -9,6 +9,8 @@
 // 後始末（サーバー停止）は正常・異常・例外いずれの経路でも必ず行う。
 
 import { openBaseForm } from "./e2e_base.mjs";
+import { runCompanionScenario } from "./e2e_companions.mjs";
+import { runSummonScenario } from "./e2e_summons.mjs";
 import { runWorkspaceScenario } from "./e2e_workspace.mjs";
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
@@ -26,7 +28,7 @@ import { runEnemyBookScenario } from './e2e_enemy_book.mjs';
 import { runObservatoryScenario } from './e2e_observatory.mjs';
 import { runMobileScenario } from './e2e_mobile.mjs';
 import { runComparisonScenario, runGlobalImpactScenario, runPersonalScenario } from './e2e_comparison.mjs';
-import { attackEntries, BASIC_ATTACK, computeTotal, dropStaleRows, makeDefaultExtraParts, makeDefaultRow, resolveEntryValues } from './static/engine.js';
+import { attackEntries, BASIC_ATTACK, computeTotal, dropStaleRows, isSummonAttack, makeDefaultExtraParts, makeDefaultRow, resolveEntryValues } from './static/engine.js';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 // このファイルは src/api/fk_kill_calculator/e2e.mjs なので、リポジトリルートは3階層上。
@@ -2152,9 +2154,15 @@ async function runSlashScenario(browser, baseUrl) {
             const v = { ...row, slashMode, slashCount: 2 };
             const r = computeTotal(catalog, [v], enemy).results[0];
             const { state } = dropStaleRows({ v: 1, enemy, rows: [v] }, catalog);
+            // 旧ケルシーの素質2/Xだけは攻撃主体を子へ移行する。FKのキーと全モードの合計は不変。
+            const moved = isSummonAttack(op,entry);
+            const restored = state.rows[moved ? 1 : 0];
+            const sameAttack = moved
+              ? state.rows[0]?.opId === op.id && restored?.opId === op.summons[0].id && restored.entryKey === v.entryKey
+              : restored?.entryIdx === idx;
             if (r.slashes.length !== (slashMode === 'off' ? 0 : 2) || !Number.isFinite(r.rowDamage)
               || r.ownDamage !== (slashMode === 'only' ? 0 : own)
-              || state.rows[0]?.entryIdx !== idx || state.rows[0]?.skillLevel !== level
+              || !sameAttack || restored?.skillLevel !== level
               || computeTotal(catalog, state.rows, enemy).total !== r.rowDamage) bad.push([op.name, idx, level, slashMode]);
           }
         }
@@ -2428,6 +2436,8 @@ try {
 
   await runWorkspaceScenario(browser, baseUrl);
   await runPassiveGrowthScenario(browser, baseUrl);
+  await runSummonScenario(browser, baseUrl);
+  await runCompanionScenario(browser, baseUrl);
   await runEnemyScenario(browser, baseUrl);
   await runHitGroupScenario(browser, baseUrl);
   await runPreviewScenario(browser, baseUrl);

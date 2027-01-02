@@ -190,6 +190,9 @@ pub struct RawCombatDetail {
 pub struct RawModuleStage {
     /// ステータスの実数加算（`attributeBlackboard`）。
     pub attributes: IndexMap<String, f64>,
+    /// 装備者とは別に召喚物へ加算する値。キーは token ID。
+    #[serde(skip_serializing_if = "IndexMap::is_empty")]
+    pub token_attributes: IndexMap<String, IndexMap<String, f64>>,
     pub traits: Vec<RawModuleTrait>,
 }
 
@@ -587,6 +590,19 @@ pub(super) fn parse_module_stages(battle_value: Option<&Value>) -> Vec<RawModule
                 attributes: super::operator_combat::parse_blackboard(
                     phase.get("attributeBlackboard"),
                 ),
+                token_attributes: phase
+                    .get("tokenAttributeBlackboard")
+                    .and_then(Value::as_object)
+                    .into_iter()
+                    .flatten()
+                    .map(|(id, bb)| {
+                        (
+                            id.clone(),
+                            super::operator_combat::parse_blackboard(Some(bb)),
+                        )
+                    })
+                    .filter(|(_, attrs)| !attrs.is_empty())
+                    .collect(),
                 traits,
             }
         })
@@ -597,6 +613,19 @@ pub(super) fn parse_module_stages(battle_value: Option<&Value>) -> Vec<RawModule
 mod tests {
     use super::*;
     use serde_json::json;
+
+    #[test]
+    fn module_stats_are_separate_for_each_token() {
+        let src = json!({"phases":[{"attributeBlackboard":[{"key":"atk","value":50}],
+            "tokenAttributeBlackboard":{"token_a":[{"key":"atk","value":45}],
+                "token_b":[{"key":"cost","value":-5}]}
+        },{"tokenAttributeBlackboard":null}]});
+        let stages = parse_module_stages(Some(&src));
+        assert_eq!(stages[0].attributes["atk"], 50.);
+        assert_eq!(stages[0].token_attributes["token_a"]["atk"], 45.);
+        assert_eq!(stages[0].token_attributes["token_b"]["cost"], -5.);
+        assert!(stages[1].token_attributes.is_empty());
+    }
 
     #[test]
     fn phases_keep_both_key_frames_and_range() {

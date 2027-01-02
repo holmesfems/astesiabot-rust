@@ -10,6 +10,7 @@ import { escapeHtml, fmtInt, fmtPct, pctFactor, trimNum } from "./dom.js";
 export function renderFormulaLine(op, row, result) {
   const entry = findEntry(op, row.entryIdx);
   const { rowDamage, breakdown, specialAddPct, specialMulFactor, inspireApplied, parts, slashes, passive } = result;
+  if (row.slashMode === "only" && row.slashDisabled) return "本人と斬撃がともにOFFのため、合計は <b>0</b> です。";
   const specialLabel = entry && entry.special ? entry.special.label : "";
   const pctPart = (excluded = 0) => pctFactor([
     ["自身", row.selfPct],
@@ -51,6 +52,7 @@ export function renderFormulaLine(op, row, result) {
     const beforeMultiplier = inspirePart ? `(${atkPart}${inspirePart})` : atkPart;
     const unit = stoneValues ? "個" : "hit";
     const source = d.sourceDef != null ? "敵防御" + trimNum(d.sourceDef)
+      : passive.ownerAttack != null ? op.ownerName + "の攻撃力 " + trimNum(passive.ownerAttack)
       : d.referenceAtk != null ? "付与元の攻撃力" + trimNum(d.referenceAtk) : beforeMultiplier;
     const line1 = d.fixed ? `${partLabel}固定 ${fmtInt(d.final)}` : `${partLabel}${source} × ${multiplierPart} = ${fmtInt(d.final)} /${unit}`;
     const floorNote = d.atFloor ? `<span class="floor-note">（${fmtPct(d.floorRate)}%最低保証）</span>` : "";

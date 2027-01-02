@@ -111,6 +111,9 @@
   .field-choice {font-size:17px}
   .field-summary {gap:2px 9px;font-size:11.5px}
 }
+@container editor (max-width:310px) {
+  .field-pick .skill-owner {display:none}
+}
 @media(max-width:1000px) {
   .editor-field {--inset:74px;--pad:13px}
   .field-seal {width:61px;height:61px;left:7px}
@@ -139,4 +142,33 @@
   .field-seal {color:CanvasText;forced-color-adjust:none;filter:none}
   .field-choice:focus-within {outline:2px solid Highlight}
   .field-choice select option svg {color:CanvasText;forced-color-adjust:none}
+}
+
+/* 召喚物は検索欄を持たず、育成・指令の参照元を表示する。 */
+.summon-field {
+  --tone:#94ebdd;--rim:#4eccba;
+  background:radial-gradient(ellipse 35% 118% at 8% 50%,#18697488,transparent),
+    linear-gradient(115deg,#164355,#142d43 65%,#173450);
+}
+.summon-field .field-choice {cursor:default;gap:12px}
+.summon-field .field-choice::before {display:none}
+.field-tools .summon-button,.summon-field .owner-link,.summon-field .summon-source,.owner-skill {
+  padding:4px 8px;border:0;background:#06142866;color:var(--tone,var(--sky));min-height:32px;
+  font-weight:500;font-size:12.5px;line-height:1.35;white-space:nowrap;
+}
+.summon-field .owner-link {background:transparent;letter-spacing:0}
+.field-tools .summon-button:hover,.summon-field button:hover,.owner-skill:hover {color:#fff;background:#ffffff14}
+.owner-skill {margin-bottom:8px;color:var(--sky)}
+.summon-burst {width:100%;border:0;color:#96ebda;background:#103442;font-size:13px;padding:8px}
+.summon-burst:hover {background:#1d4c59}
+.owner-manual {margin-top:12px;color:var(--faint);font-size:12px}
+.owner-manual>summary {cursor:pointer;padding:5px 0}
+.skill-decay {margin:6px 0 12px}
+.decay-control label {display:grid;grid-template-columns:1fr 100px;align-items:center}
+.decay-control .field-badges {grid-column:1/-1}
+.attack-fields input.summon-decay {display:block;padding:0;width:100%;min-height:26px;height:26px;accent-color:var(--gold);cursor:pointer}
+.decay-scale {display:flex;justify-content:space-between;font-size:11px;white-space:nowrap}
+@container editor (max-width:220px) {
+  .field-tools .summon-button,.summon-field .owner-link {padding-inline:2px;font-size:11px}
+  .summon-field .field-choice {gap:6px}
 }

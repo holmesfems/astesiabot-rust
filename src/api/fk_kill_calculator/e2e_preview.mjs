@@ -54,8 +54,8 @@ async function checkEditor(page) {
     const dial = el.closest("label").querySelector(".field-seal").getBoundingClientRect();
     return document.elementFromPoint(dial.x + dial.width / 2,dial.y + dial.height / 2) === el;
   }),"スキル番号も同じ選択欄のタップ範囲");
-  const chart = selector => page.locator(selector + " .tile-chart").evaluate(el => el.innerHTML);
-  assert.equal(await chart(".operator-field"),await chart(".op-tile[aria-pressed=true]"));
+  assert.equal(await page.locator(".operator-field .tile-chart").count(),1);
+  assert.equal(await page.locator(".op-tile[aria-pressed=true] .job-chart").count(),1);
 }
 
 export async function runPreviewScenario(browser, baseUrl) {
@@ -369,7 +369,7 @@ export async function runInspireNavigationScenario(browser, baseUrl) {
   const sora = loc('.inspire-only .effect-toggle[data-source-id="sora"]');
   const receive = loc('[data-field="inspireOn"]');
   const card = loc(".op-tile").nth(1);
-  const damage = () => card.locator(".tile-value").innerText();
+  const damage = () => loc(".summon-member .tile-value").innerText();
   const focus = () => page.evaluate(() => document.activeElement.dataset.field);
   const positions = () => loc("#buff-tile,.inspire-block .effect-toggle").evaluateAll(nodes =>
     nodes.map(n => [n.offsetLeft,n.offsetTop,n.offsetWidth,n.offsetHeight]));

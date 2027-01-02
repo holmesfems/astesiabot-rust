@@ -3,6 +3,9 @@
 import {
   BASIC_ATTACK,
   activeFormation,
+  buffRecipients,
+  isSummon,
+  syncSummons,
   computeEffectiveGlobalBuffLevels,
   defaultInspireSourceCfg,
   dropStaleRows,
@@ -20,8 +23,28 @@ export let catalog = null;
 export let state = null;
 // 描画ごとに1回だけ求め、ダメージ・内訳・育成リンクと全体バフ表示で共有する。
 export let formation = null;
+export let recipientRows = [];
+// 罠の攻撃方法と個別バフは、隣り合う設置者1人の設定を直接編集する。
+// 表示中のカードは変えず、罠の倍率・Hit数・碁石盤・ON/OFFは罠自身に残す。
+export function skillAndBuffIndex(idx) {
+  const row = state.rows[idx];
+  if (!isSummon(row)) return idx;
+  const unit = findOperator(catalog,row.opId);
+  return unit?.trap && state.rows[idx-1]?.opId === unit.ownerId ? idx-1 : idx;
+}
+
+export function clearSolo() {
+  const solo = state.rows.find(r => r.solo);
+  if (!solo) return;
+  delete solo.solo;
+  delete solo.soloWithOwner;
+  delete solo.soloPart;
+}
+
 export function updateFormation() {
+  syncSummons(catalog, state.rows);
   formation = activeFormation(catalog,state);
+  recipientRows = buffRecipients(catalog,state.rows,formation.rows);
 }
 // 敵リストはローカル専用。共有する現在の計算状態とは分ける。
 export let enemyBook = null;
@@ -285,7 +308,7 @@ export function takeStateFromSharedUrl() {
 
 export async function fetchCatalog() {
   // 配置コスト追加前のカタログ（最大5分キャッシュ）を新しいUIで読み込まない。
-  const res = await fetch("/FrameKillCalculator/catalog.json?v=10");
+  const res = await fetch("/FrameKillCalculator/catalog.json?v=12");
   return res.json();
 }
 

@@ -14,6 +14,7 @@ import {
 import { computeInspireForRow, computeInspireSource, defaultInspireSourceCfg } from "./inspire.js";
 import { aggregatePassives } from "./passives.js";
 import { hitGroups } from "./hit_groups.js";
+import { isSummon } from "./summons.js";
 import { reducedRes, resolveAtk, resolveDefEff, resolveResEff } from "./stats.js";
 import { resolveEnemy, targetAttack } from "./enemy.js";
 import { expandStoneBoardParts } from "./stone_board.js";
@@ -34,10 +35,10 @@ export function computeRowDamage(op, row, enemy, inspireFlat = 0, extraPct = 0, 
     const condition = targetAttack(findEntry(op, row.entryIdx), row, enemy);
     if (condition) row = { ...row, multiplier:condition.multiplier, hits:condition.inactive ? 0 : row.hits };
   }
-  const atk = resolveAtk(op, row);
-  const pct = row.selfPct + row.buffPct + extraPct + passive.atkPct;
+  const atk = passive.ownerAttack ?? resolveAtk(op, row);
+  const pct = passive.ownerAttack != null ? 0 : row.selfPct + row.buffPct + extraPct + passive.atkPct;
   const buffFlat = (Number.isFinite(row.buffFlat) ? row.buffFlat : 0) + passive.atkFlat;
-  const attack = (atk + buffFlat) * (1 + pct) + inspireFlat;
+  const attack = passive.ownerAttack ?? ((atk + buffFlat) * (1 + pct) + inspireFlat);
   const hits = row.hits * (1 + passive.extraHit);
   const multiplier = row.multiplier * multiplierFactor * passive.attackScale;
   return { atk, pct, attack, multiplier, ...resolveDamage(attack * multiplier, { ...row, hits }, enemy, passive) };
@@ -166,7 +167,7 @@ function allyAttack(effect, catalog, rows, enemy, ids, states, levels) {
 // 付与斬撃は配置された側の攻撃力を参照する。本人の倍率・防御無視・Hit数は持ち込まない。
 // 同フレームの攻撃力上昇は未反映。自動値と異なる時は各撃の直前の攻撃力で置き換える。
 export function computeSlashes(catalog, row, enemy, attack, shared) {
-  if (row.slashMode !== "add" && row.slashMode !== "only") return [];
+  if (isSummon(row) || (row.slashMode !== "add" && row.slashMode !== "only")) return [];
   const level = valueAtLevel(catalog.silverashSlash, row.slashLevel ?? 10);
   if (!level) return [];
   const count = Math.min(row.slashCount ?? 1, level.maxStacks);
@@ -205,20 +206,33 @@ export function computeSlashes(catalog, row, enemy, attack, shared) {
 export function computeTotal(catalog, rows, rawEnemy, globalBuffIds = [], inspireSourceStates = {}, globalBuffLevels = {}) {
   const active = activeRows(rows);
   const enemy = resolveEnemy(catalog, active, rawEnemy);
-  const results = rows.map((row) => {
+  // OFFの本人も先に計算する。親が重複しても直前の行だけを参照する。
+  function calculate(row, previous) {
     const op = findOperator(catalog, row.opId);
     if (!op) return null;
     const entry = findEntry(op, row.entryIdx);
-    const breakdown = computeBuffBreakdown(row, entry, catalog, globalBuffIds, globalBuffLevels, enemy);
+    const owner = op.ownerId && previous?.op.id === op.ownerId ? previous : null;
+    const reference = entry?.referenceOwner === true;
+    const breakdown = reference && owner ? owner.breakdown :
+      computeBuffBreakdown(row, entry, catalog, globalBuffIds, globalBuffLevels, enemy);
     const specialAddPct = resolveSpecialAddPct(op, entry, row);
     const specialMulFactor = resolveSpecialMultiplierFactor(op, entry, row);
     const passive = withSharedPassives(op, row, globalBuffIds, breakdown.shared, enemy);
-    if (!passive.standalone) for (const effect of breakdown.shared.additional) {
+    if (reference) passive.ownerAttack = owner?.attack ?? 0;
+    if (!passive.standalone && !reference) for (const effect of breakdown.shared.additional) {
       const referenceAtk = allyAttack(effect, catalog, active, enemy, globalBuffIds, inspireSourceStates, globalBuffLevels);
       const dmgType = effect.stat === "extraTrue" ? "true" : "arts";
       passive.extras.push({ label: effect.label, stat: effect.stat, dmgType, count: 1, value: effect.value, referenceAtk });
     }
-    const inspireApplied = computeInspireForRow(catalog, row, inspireSourceStates, globalBuffIds, globalBuffLevels);
+    let inspireApplied = reference ? null : computeInspireForRow(catalog, row, inspireSourceStates, globalBuffIds, globalBuffLevels);
+    // レイディアンの第二素質も他の鼓舞と競合する。受け取った鼓舞を再配布しない。
+    const ratio = row.elite === 2 && op.inspireByPotential?.[row.potential];
+    const ownerInspire = owner && op.inspireByPotential ? {
+      sourceId:owner.op.id, sourceName:owner.op.name + " 素質2",
+      amount:ratio ? (owner.attack - (owner.inspireApplied?.amount ?? 0)) * ratio : 0,
+    } : null;
+    if (ownerInspire && row.inspireOn !== false && (!row.inspireSourceId || row.inspireSourceId === ownerInspire.sourceId)
+        && ownerInspire.amount > (inspireApplied?.amount ?? 0)) inspireApplied = ownerInspire;
     const inspireFlat = breakdown.extraFlat + (inspireApplied ? inspireApplied.amount : 0);
     const extraPct = breakdown.extraPct + specialAddPct;
     // 混合スキル: 行をパーツ(`entry.parts`が無ければ`[row]`自身のみ)に展開し、
@@ -249,22 +263,27 @@ export function computeTotal(catalog, rows, rawEnemy, globalBuffIds = [], inspir
           };
         });
     const head = parts[0];
-    const slashes = row.slashDisabled ? [] : computeSlashes(catalog, row, enemy, head.attack, breakdown.shared);
+    const soloPart = row.solo && row.slashMode !== "off" ? row.soloPart : null;
+    const slashes = soloPart === "own" || (row.slashDisabled && soloPart !== "slash") ? [] :
+      computeSlashes(catalog, row, enemy, head.attack, breakdown.shared);
     // 同時に出る混合攻撃は1回、独立した連撃は命中した本体の回数だけ追撃を計算。
     const attackHits = groups.length ? parts.reduce((n,d) => n + (d.group.extra ? 0 : d.hits),0) : head.hits;
     const groupHits = groups.length ? parts.reduce((n,d) => n + d.hits,0) : null;
-    const ownParts = row.slashMode === "only" ? [] : entry?.stoneBoard || groupHits === 0 ? parts
+    const onlySlash = (soloPart === "slash" || (row.slashMode === "only" && soloPart !== "own")) && !isSummon(row);
+    const ownParts = onlySlash ? [] : entry?.stoneBoard || groupHits === 0 ? parts
       : passiveParts(parts, row, enemy, passive, attackHits);
     const ownDamage = ownParts.reduce((sum, d) => sum + d.rowDamage, 0);
     const slashDamage = slashes.reduce((sum, d) => sum + d.rowDamage, 0);
     return {
-      row, op, enemy, condition, breakdown, specialAddPct, specialMulFactor, inspireApplied, passive, ...(ownParts[0] ?? head),
+      row, op, enemy, condition, breakdown, specialAddPct, specialMulFactor, ownerInspire, inspireApplied, passive, ...(ownParts[0] ?? head),
       parts: ownParts, ownDamage, slashes, slashDamage, rowDamage: ownDamage + slashDamage,
       // OFF の行もそのまま編集・試算できる。合計と内訳には入れない。
       excluded: active !== rows && !active.includes(row),
-      ...(groups.length ? { groupHits: row.slashMode === "only" ? 0 : groupHits } : {}),
+      ...(groups.length ? { groupHits: onlySlash ? 0 : groupHits } : {}),
     };
-  });
+  }
+  const results = [];
+  for (const row of rows) results.push(calculate(row,results.at(-1)));
   const total = results.reduce((sum, r) => sum + (r && !r.excluded ? r.rowDamage : 0), 0);
   return { results, enemy, total, killed: total >= enemy.hp };
 }

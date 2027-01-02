@@ -8,13 +8,17 @@ export function hasHitGroups(entry) {
 // 旧URLの派生ラベルとFKの添字はそのまま。新規選択は段別を先に見せる。
 export function attackOptions(op, selectedIdx) {
   const entries = attackEntries(op);
+  // 旧URLの単独計算中はその攻撃方法を維持。新規検索と親子カードでは本人の指令を出す。
+  const commands = entries.some(e => e.ownerAttack);
+  const legacy = commands && selectedIdx >= 0 && !entries[selectedIdx]?.ownerAttack;
   const grouped = new Set(entries.filter(hasHitGroups).map(e => e.skillNum));
   // 対地・対空は敵欄に従う。保存済みの派生IDは変更しない。
   const cutter = "skchr_cutter_2";
   const auto = entries[selectedIdx]?.skill?.id === cutter ? selectedIdx : entries.findIndex(e => e.skill?.id === cutter);
   return entries.map((e, i) => ({ e, i, order: Number(e.skillNum) || 99 }))
+    .filter(({e}) => !commands || (legacy ? !e.ownerAttack : e.ownerAttack))
     .filter(({e,i}) => e.skill?.id !== cutter || i === auto)
-    .filter(({e,i}) => i === selectedIdx || !grouped.has(e.skillNum) || e.variantLabel || i < (op.fkEntries?.length ?? 0))
+    .filter(({e,i}) => e.ownerAttack || i === selectedIdx || !grouped.has(e.skillNum) || e.variantLabel || i < (op.fkEntries?.length ?? 0))
     .sort((a,b) => a.order - b.order || Number(hasHitGroups(b.e)) - Number(hasHitGroups(a.e)));
 }
 

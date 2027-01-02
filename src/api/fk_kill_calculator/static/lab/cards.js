@@ -1,9 +1,9 @@
-import { buffEligible, computeBuffBreakdown, computeInspireSource, findEntry, findOperator, findSingleTargetConflicts, receivesBuff, resolveConditionalValue, valueAtLevel, WIND_EYE_COST } from "../engine.js";
+import { buffEligible, isSummon, summonBuffCondition, computeBuffBreakdown, computeInspireSource, findEntry, findOperator, findSingleTargetConflicts, receivesBuff, resolveConditionalValue, valueAtLevel, WIND_EYE_COST } from "../engine.js";
 import { buffEffectName, buffValueLabel, renderBuffAxisControls, renderReceiving, renderWindEyeReceipt } from "../ui/buff_view.js";
 import { escapeHtml as esc, fmtInt, fmtPct, trimNum } from "../ui/dom.js";
 import { buffRequirement } from "../ui/enemy_view.js";
 import { renderInspireSourceCard } from "../ui/inspire_view.js";
-import { buffLevels, buffLevelsState, catalog, formation, inspireStates, linkedOperatorFor, sourceCfg, state } from "../ui/store.js";
+import { buffLevels, buffLevelsState, catalog, formation, recipientRows, inspireStates, linkedOperatorFor, sourceCfg, state } from "../ui/store.js";
 import { flyout } from "./flyout.js";
 import { icon } from "./icons.js";
 
@@ -74,7 +74,7 @@ function recipient(b, row, i) {
   const op = findOperator(catalog, row.opId);
   if (!op) return "";
   const entry = findEntry(op, row.entryIdx);
-  if (!formation.rows.includes(row) || !buffEligible(b, row, entry)) return "";
+  if (!recipientRows.includes(row) || !buffEligible(b, row, entry)) return "";
   const fixed = row.opId === b.source.operatorId && ["halo_arts","silverash_alter"].includes(b.id);
   const title = op.name + " " + (entry.skillNum ? /^\d+$/.test(entry.skillNum) ? "S" + entry.skillNum : entry.skillNum : "通常攻撃");
   const name = esc(title);
@@ -132,9 +132,10 @@ function buffCard(button, prefix) {
   const requirement = buffRequirement(b.id);
   const scope = tags?.join("/") ?? "";
   const target = scope === "全員" || scope === "離陸可能" ? b.rules?.recipient ?? scope : scope;
-  const caption = enemy ? requirement && !requirement.active ? "未成立" : "" : target;
+  const condition = !global && isSummon(state.rows[button.dataset.idx]) && summonBuffCondition(b.id);
+  const caption = enemy ? requirement && !requirement.active ? "未成立" : "" : condition?.label ?? target;
   const text = effect(b, value);
-  const note = buffNote(b, levels);
+  const note = condition?.note ?? buffNote(b, levels);
   const content = block(`${controls ? `<div class="cond-source-controls">${controls}</div>` : ""}${hint}
     ${note ? `<p class="explain">${esc(note)}</p>` : ""}
     ${global && !enemy ? recipients(b, scope) : ""}`, "buff-settings");
@@ -157,7 +158,7 @@ export function individualCards(root) {
 
 export function globalCards(root) {
   const levels = buffLevelsState();
-  const conflicts = findSingleTargetConflicts(catalog, formation.rows, inspireStates(), levels);
+  const conflicts = findSingleTargetConflicts(catalog, recipientRows, inspireStates(), levels);
   const template = document.createElement("template");
   for (const item of root.querySelectorAll(".buff-choice")) {
     const btn = item.querySelector("button");

@@ -1,0 +1,32 @@
+/* 札の上半分は選択領域と星環、下半分は攻撃の要約と職業の星図。 */
+#deck-tiles.atlas>.roster-member .op-tile {
+  min-height:calc(65px + var(--lines));grid-template-rows:21px 31px;align-content:start;
+  padding-top:8px;overflow:visible;
+}
+.atlas .job-chart {
+  position:absolute;right:6px;bottom:3px;width:35%;max-height:calc(100% - 59px);pointer-events:none;
+  color:var(--job-color);filter:drop-shadow(0 0 5px color-mix(in srgb,currentColor 22%,transparent));
+  background:radial-gradient(closest-side,color-mix(in srgb,currentColor 10%,transparent),transparent);
+}
+.atlas .unit-top .job-chart {height:57px;width:57px;max-height:none;right:58px;bottom:3px;opacity:.65;z-index:-1}
+.atlas .unit-top .tile-name {text-shadow:0 1px 3px #0b1a2d}
+.atlas .job-info {
+  position:absolute;top:65px;bottom:0;left:16px;right:calc(35% + 10px);display:flex;flex-direction:column;
+  align-items:stretch;justify-content:center;gap:5px;line-height:1.35;text-align:left;white-space:normal;
+}
+.atlas .job-title {
+  color:var(--job-color);display:flex;align-items:center;gap:7px;font-weight:600;font-size:11px;letter-spacing:.12em;
+}
+.atlas .job-title::before {content:"";height:5px;width:5px;transform:rotate(45deg);border:1px solid currentColor}
+.atlas .job-title::after {content:"";height:1px;flex:1;background:linear-gradient(90deg,currentColor,transparent);opacity:.55}
+.atlas .job-skill {display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;font-size:13px;font-weight:600;color:var(--text)}
+.atlas .job-damage {white-space:pre-wrap;font:500 12px/1.35 var(--num);color:#bfdbf2}
+.atlas .excluded :is(.job-info,.job-chart) {opacity:.56}
+@media(prefers-reduced-motion:no-preference) {
+  .atlas .job-chart {transition:scale .24s ease}
+  .atlas .op-tile:is(:hover,:focus-visible) .job-chart {scale:1.05}
+  .atlas .chart-transition .unit-head .job-chart {animation:chart-fold .32s ease-out}
+  .atlas .chart-transition .op-tile .job-chart {animation:chart-expand .32s ease-out}
+  @keyframes chart-expand {from {transform:translate(-36px,-70px) scale(.65);opacity:.25}}
+  @keyframes chart-fold {from {transform:translate(36px,70px) scale(1.54);opacity:.15} to {transform:none;opacity:.65}}
+}

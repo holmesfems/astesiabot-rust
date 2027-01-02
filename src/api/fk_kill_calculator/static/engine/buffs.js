@@ -2,6 +2,7 @@
 
 import { BASIC_ATTACK, findEntry, findOperator, resolveTalentTableValue, talentTableRowFor } from "./entry.js";
 import { effectiveElite, effectiveModuleId } from "./stats.js";
+import { isSummon } from "./summons.js";
 import { selectPassive } from "./passives.js";
 import { buffTarget } from "./enemy.js";
 import { addSharedEffect, buffBase, buffEligible, receivesBuff, sharedEffects } from "./buff_rules.js";
@@ -79,7 +80,9 @@ export function atkPotentialGroups(op, entry, row, includeCost = false) {
     if (rowVec) tables.push(rowVec);
   }
   // 碁石盤も素質の値で結果が変わるので、増加率と貫通の境目を合成する(ウァンは潜在5で変わる)。
-  const board = entry && entry.stoneBoard;
+  const board = entry?.stoneBoard ?? entry?.childBoard;
+  const inspire = op?.summons?.[0]?.inspireByPotential;
+  if (inspire && row?.elite === 2) tables.push(inspire);
   if (board && row) {
     const elite = effectiveElite(op, row);
     const moduleId = effectiveModuleId(op, row);
@@ -387,11 +390,48 @@ export function syncSkillBuffs(catalog, state, chosenRow, chosenSourceId) {
   return { globalBuffIds: [...enabled], autoSkillBuffIds: [...auto].filter((id) => enabled.has(id)) };
 }
 
-// Solo は通常の ON/OFF を一時的に覆う。複製した同じオペレーターも別の行として扱う。
+// 両方OFFのペアからは、自動バフも発動させない。旧URLでは enabled が省略されている。
+function bothAttacksOff(row) {
+  return row.slashMode === "only" && row.slashDisabled === true && !isSummon(row);
+}
+
+// Solo は行の ON/OFF を一時的に覆う。本人と付与斬撃の内訳はSolo中も維持する。
 export function activeRows(rows) {
   const solo = rows.find(r => r.solo === true);
-  if (solo) return [solo];
-  return rows.some(r => r.enabled === false) ? rows.filter(r => r.enabled !== false) : rows;
+  if (solo?.soloPart === "group") {
+    const child = rows[rows.indexOf(solo)+1];
+    if (!isSummon(child) && solo.slashMode !== "only" && solo.slashMode !== "add") return [solo];
+    return [solo, ...(isSummon(child) ? [child] : [])].filter(r => r.enabled !== false && !bothAttacksOff(r));
+  }
+  if (solo?.soloPart === "own" || solo?.soloPart === "slash") return [solo];
+  if (solo?.soloWithOwner && isSummon(solo)) {
+    const owner = rows[rows.indexOf(solo)-1];
+    if (owner?.slashMode === "only" && !bothAttacksOff(owner)) return [owner,solo];
+  }
+  if (solo) return bothAttacksOff(solo) ? [] : [solo];
+  // 編成札の一括OFFは、本人・召喚物・追撃のスイッチを変えない。
+  const enabled = (r,i) => r.enabled !== false && !bothAttacksOff(r) &&
+    !(isSummon(r) ? rows[i-1] : r)?.groupMuted;
+  return rows.every(enabled) ? rows : rows.filter(enabled);
+}
+
+// 有効な攻撃とバフの受け取り先は一致しない。設置者の攻撃力を参照する罠等は、
+// 本人OFF・子Soloでも本人の側で受け取る。直接攻撃する召喚物は独立した対象。
+export function buffRecipients(catalog,rows,active = activeRows(rows)) {
+  const recipients = new Set(active);
+  rows.forEach((row,i) => {
+    if (!isSummon(row) || !recipients.has(row)) return;
+    const unit = findOperator(catalog,row.opId);
+    if (!unit || rows[i-1]?.opId !== unit.ownerId) return;
+    if (findEntry(unit,row.entryIdx)?.referenceOwner) {
+      recipients.delete(row);
+      recipients.add(rows[i-1]);
+    } else if (unit.inspireByPotential && row.elite === 2 && row.inspireOn !== false
+        && (!row.inspireSourceId || row.inspireSourceId === unit.ownerId)) {
+      recipients.add(rows[i-1]);
+    }
+  });
+  return rows.filter(row => recipients.has(row));
 }
 
 // 保存する設定は書き換えず、発動元のいない自動バフだけを計算から外す。

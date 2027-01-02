@@ -10,13 +10,13 @@ export async function runComparisonScenario(browser,baseUrl) {
   const errors = [];
   page.on("pageerror",err => errors.push(err.message));
   const loc = key => page.locator(key);
-  const byRow = (i,field) => loc(`.member-controls [data-field="${field}"]`).nth(i);
+  const byRow = (i,field) => loc(`[data-field="${field}"]`).nth(i);
   const enable = i => byRow(i,"enabled").click();
   const solo = i => byRow(i,"solo").click();
-  const flags = () => loc(".member-controls [data-field=enabled]").evaluateAll(nodes => nodes.map(n => n.getAttribute("aria-pressed")==="true"));
+  const flags = () => loc("[data-field=enabled]").evaluateAll(nodes => nodes.map(n => n.getAttribute("aria-pressed")==="true"));
   const total = () => loc("#verdict-numbers b").first().innerText();
   const ratio = () => loc(".bar-track .bar-seg").count();
-  const placement = () => loc(".roster-member").evaluateAll(nodes => nodes.map(n => {
+  const placement = () => loc("#deck-tiles > div").evaluateAll(nodes => nodes.map(n => {
     const r = n.getBoundingClientRect();
     return [r.x,r.y,r.width,r.height];
   }));
@@ -24,63 +24,64 @@ export async function runComparisonScenario(browser,baseUrl) {
   const select = i => loc(".op-tile").nth(i).click();
   try {
     await page.goto(baseUrl+sample);
-    await loc(".op-tile").nth(2).waitFor();
+    await loc(".op-tile").nth(3).waitFor();
     await leadWithAngelina(page);
     const original = await total();
     const slots = await placement();
-    assert.deepEqual(await flags(),[true,true,true]);
-    await enable(2);
+    assert.deepEqual(await flags(),[true,false,true,true]);
+    await enable(3);
     const partial = await total();
     assert.notEqual(partial,original);
-    await solo(1);
-    assert.deepEqual(await flags(),[false,true,false]);
-    assert.equal(await total(),await loc(".op-tile .tile-value").nth(1).innerText());
+    await solo(2);
+    assert.deepEqual(await flags(),[false,false,true,false]);
+    assert.equal(await total(),await loc(".op-tile .tile-value").nth(2).innerText());
     assert.equal(await ratio(),1);
     assert.doesNotMatch(await loc("#enemy-plate").innerText(),/反重力/);
     assert.equal(await buffs(),"0件");
     await page.click('.detail-nav [data-section="math"]');
-    assert.equal(await loc(".op-tile[aria-pressed=true] .tile-name").innerText(),"ウァン");
+    assert.equal(await loc(".op-tile[aria-pressed=true] .tile-name").innerText(),"碁石");
     assert.equal(await loc(".row-stats b").last().innerText(),await total());
     assert.match(await loc(".row-formula").innerText(),/スタック/);
     assert.doesNotMatch(await loc(".row-effects").innerText(),/予願アンジェリーナ/);
     // OFF だった行も一時的に Solo にでき、Solo を移したり外したりしても元の指定を保つ。
-    await solo(2);
-    assert.deepEqual(await flags(),[false,false,true]);
-    assert.equal(await total(),await loc(".op-tile .tile-value").nth(2).innerText());
-    await solo(2);
+    await solo(3);
+    assert.deepEqual(await flags(),[false,false,false,true]);
+    assert.equal(await total(),await loc(".op-tile .tile-value").nth(3).innerText());
+    await solo(3);
     assert.equal(await total(),partial);
-    assert.deepEqual(await flags(),[true,true,false]);
+    assert.deepEqual(await flags(),[true,false,true,false]);
     assert.equal(await buffs(),"1件");
     assert.deepEqual(await placement(),slots);
-    await solo(1);
+    await solo(2);
     await page.reload();
-    await loc(".op-tile").nth(2).waitFor();
-    assert.equal(await loc(".op-tile[aria-pressed=true] .tile-name").innerText(),"ウァン");
-    assert.deepEqual(await flags(),[false,true,false]);
+    await loc(".op-tile").nth(3).waitFor();
+    assert.equal(await loc(".op-tile[aria-pressed=true] .tile-name").innerText(),"碁石");
+    assert.deepEqual(await flags(),[false,false,true,false]);
     await page.click(".roster-actions [data-action=dup-row]");
-    assert.equal(await loc(".roster-member.solo").count(),1);
-    assert.deepEqual(await flags(),[false,true,false,false]);
+    assert.equal(await loc("[data-field=solo][aria-pressed=true]").count(),1);
+    assert.deepEqual(await flags(),[false,false,true,false,false,false]);
+    await loc(".op-tile").nth(3).click();
     await page.click(".roster-remove");
-    await loc(".op-tile").nth(1).press("Alt+ArrowLeft");
-    assert.deepEqual(await flags(),[true,false,false]);
+    await loc(".op-tile").nth(2).press("Alt+ArrowLeft");
+    assert.deepEqual(await flags(),[false,true,false,false]);
     await loc(".op-tile").first().press("Alt+ArrowRight");
     await page.click(".roster-remove");
     assert.deepEqual(await flags(),[true,false]);
     await page.getByRole("button",{name:"元に戻す",exact:true}).last().click();
-    assert.deepEqual(await flags(),[false,true,false]);
-    await solo(1);
+    assert.deepEqual(await flags(),[false,false,true,false]);
+    await solo(2);
     assert.equal(await total(),partial);
     await enable(0);
-    await enable(1);
+    await enable(2);
     assert.equal(await total(),"0");
     assert.equal(await ratio(),0);
     assert.equal(await loc('[data-fly="tips"]').count(),0);
     await enable(0);
-    await enable(1);
     await enable(2);
+    await enable(3);
     assert.equal(await total(),original);
     // 除外中の発動元の自動バフを、手動で指定し直すことができる。
-    await solo(1);
+    await solo(2);
     await page.click("#buff-tile");
     const flight = loc('.effect-toggle[data-buff-id="angelina_alter"]');
     assert.equal(await flight.getAttribute("aria-pressed"),"false");
@@ -91,18 +92,18 @@ export async function runComparisonScenario(browser,baseUrl) {
     assert.equal(await flight.isVisible(),true);
     assert.match(await flight.innerText(),/変化なし/);
     assert.equal(await buffs(),"1件");
-    await solo(1);
     await solo(2);
+    await solo(3);
     assert.equal(await buffs(),"1件");
-    await solo(2);
+    await solo(3);
     // 自動反重力の切り替え前後で、縦にずれて次のボタンを誤操作しない。
     for (const width of [320,390,600,870,1150]) {
       await page.setViewportSize({width,height:830});
       await select(0);
       const y = (await loc(".roster-member").first().boundingBox()).y;
-      await solo(1);
+      await solo(2);
       assert.equal((await loc(".roster-member").first().boundingBox()).y,y);
-      await solo(1);
+      await solo(2);
       assert.equal((await loc(".roster-member").first().boundingBox()).y,y);
     }
     assert.deepEqual(errors,[]);
@@ -125,8 +126,11 @@ export async function runPersonalScenario(browser,baseUrl) {
   const card = loc(".inspire-card");
   try {
     await page.goto(baseUrl+sample);
-    await loc(".op-tile").nth(1).click();
+    await loc(".summon-member .op-tile").click();
     await topic();
+    assert.equal(await loc(".op-tile[aria-pressed=true] .tile-name").innerText(),"碁石");
+    assert.equal(await power.getAttribute("data-idx"),"1");
+    assert.match(await loc(".personal .group-title").innerText(),/ウァンの個別バフ/);
     assert.equal(await loc(".personal .effect-grid > :first-child.inspire-card").count(),1);
     assert.match(await card.innerText(),/鼓舞を設定/);
     assert.equal(await power.isVisible(),true);
@@ -154,8 +158,9 @@ export async function runPersonalScenario(browser,baseUrl) {
     await page.keyboard.press("Escape");
     await loc(".follow-add").first().click();
     await loc(".follow-picker:popover-open button:not(.fly-close)").click();
+    await loc(".unit-card:has(.follow-main) [data-kind=本人] .line-toggle").click();
     await loc(".follow-main").first().click();
-    await loc('[data-field="slashMode"]').selectOption("only");
+    assert.equal(await loc('[data-field="slashMode"]').count(),0);
     assert.equal(await pierce.isVisible(),false);
     assert.equal(await physical.isVisible(),false);
     assert.equal(await power.isVisible(),true);
@@ -174,7 +179,7 @@ export async function runGlobalImpactScenario(browser,baseUrl) {
   const errors = [];
   page.on("pageerror",err => errors.push(err.message));
   const loc = key => page.locator(key);
-  const member = (i,field) => loc(`.member-controls [data-field="${field}"]`).nth(i).click();
+  const member = (i,field) => loc(`[data-field="${field}"]`).nth(i).click();
   const button = id => loc(`.buff-choice .effect-toggle[data-buff-id="${id}"]`);
   const bard = id => loc(`.buff-choice .effect-toggle[data-source-id="${id}"]`);
   const physical = button("sesa");
@@ -216,16 +221,16 @@ export async function runGlobalImpactScenario(browser,baseUrl) {
     assert.equal(await total(),damage);
 
     // OFF・Soloは編成の合計と同じ対象を参照。物理だけ、術だけの各行に切り替える。
-    await member(2,"enabled");
+    await member(3,"enabled");
     await member(0,"enabled");
     assert.equal(await physical.isVisible(),false);
     assert.equal(await arts.isVisible(),true);
-    await member(2,"solo");
+    await member(3,"solo");
     assert.equal(await physical.isVisible(),true);
     assert.equal(await arts.isVisible(),false);
     await physical.click();
-    await member(1,"solo");
-    assert.match(await loc(".global-buff-head + .field-hint").innerText(),/Solo.*ウァン/);
+    await member(2,"solo");
+    assert.match(await loc(".global-buff-head + .field-hint").innerText(),/Solo.*碁石/);
     assert.equal(await physical.getAttribute("aria-pressed"),"true");
     assert.match(await physical.innerText(),/変化なし/);
     const solo = await total();
@@ -239,7 +244,7 @@ export async function runGlobalImpactScenario(browser,baseUrl) {
     assert.equal(await frozen.isVisible(),true);
     assert.equal(await more.isVisible(),false);
     assert.equal(await loc("#buff-search-result").innerText(),(await visible())+"件");
-    await member(1,"solo");
+    await member(2,"solo");
     assert.equal(await search.inputValue(),"のーしす");
     await search.fill("該当なしテスト");
     assert.equal(await visible(),0);
@@ -252,13 +257,13 @@ export async function runGlobalImpactScenario(browser,baseUrl) {
     await page.click("#enemy-frozen");
     assert.equal(await frozen.isVisible(),false);
     await page.keyboard.press("Escape");
-    await member(1,"enabled");
+    await member(2,"enabled");
     assert.equal(await visible(),0);
     assert.match(await more.innerText(),new RegExp(full+"件"));
     await more.click();
     assert.equal(await visible(),full);
     await more.click();
-    for (const i of [0,1,2]) await member(i,"enabled");
+    for (const i of [0,2,3]) await member(i,"enabled");
     assert.equal(await total(),damage);
     assert.equal(await visible(),initial);
 
@@ -274,7 +279,7 @@ export async function runGlobalImpactScenario(browser,baseUrl) {
     await swire.waitFor({state:"hidden"});
 
     // 本人に届かない補助バフでも、鼓舞の付与元を強化するなら表示する。
-    await member(1,"solo");
+    await member(2,"solo");
     assert.equal(await support.isVisible(),false);
     for (const width of [1200,390,320]) {
       await page.setViewportSize({width,height:890});
@@ -289,7 +294,7 @@ export async function runGlobalImpactScenario(browser,baseUrl) {
       assert.ok(await page.evaluate(() => document.body.scrollWidth <= document.body.clientWidth));
     }
     // 計算対象はいても、碁石が起動していない場合は効果のある候補がない。
-    await loc(".op-tile").nth(1).click();
+    await loc(".summon-member .op-tile").click();
     await page.click('[data-fly="stones"]');
     await page.click('[data-action="clear-stones"]');
     await page.keyboard.press("Escape");

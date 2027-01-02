@@ -19,6 +19,26 @@ function fixture(id = "char_001_test") {
   return seed;
 }
 
+test("本人に変更がなくても召喚物の攻撃力・固有スキルの更新を親に通知する", () => {
+  const before = fixture();
+  before.combat.char_001_test.detail.token_ids = ["token_test"];
+  before.tokens = { token_test: { phases:[{max:{atk:823}}],skill_ids:["sktok_form"] } };
+  before.skills.sktok_form = { blackboard:{"2.atk":0.8} };
+  const reviewed = new Set(["char_001_test"]);
+  for (const change of [
+    s => { s.tokens.token_test.phases[0].max.atk++; },
+    s => { s.skills.sktok_form.blackboard["2.atk"] = 0.9; },
+    s => { delete s.tokens.token_test; },
+  ]) {
+    const after = structuredClone(before);
+    change(after);
+    const [r] = reviewOperators(before,after,reviewed);
+    assert.deepEqual(r.changes,["召喚物・罠"]);
+    assert.deepEqual(r.tokenIds,["token_test"]);
+    assert.ok(r.checks.includes("召喚物・罠の攻撃主体とスキル連動"));
+  }
+});
+
 test("新規IDは名称や説明文によらず検出し、同名の異格と職分変更を混同しない", () => {
   const seed = fixture();
   const patch = fixture("char_002_patch");

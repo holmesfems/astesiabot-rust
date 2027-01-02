@@ -6,6 +6,9 @@ import {
   STONE_BOARD_SIZE,
   analyzeStoneBoard,
   attackOptions,
+  tokensFor,
+  isSummonAttack,
+  isSummon,
   computeInspireSource,
   hasHitGroups,
   buffEligible,
@@ -36,6 +39,7 @@ import {
   formation,
   autoOpenIdx,
   sourceCfg,
+  skillAndBuffIndex,
   state,
 } from "./store.js";
 
@@ -47,7 +51,12 @@ function entryOptionLabel(entry) {
 }
 
 export function attackOptionHtml(op,row,options = attackOptions(op,row.entryIdx)) {
-  const basicLabel = op.basicDamageType === null ? "手入力（通常攻撃ダメージなし）" : "通常攻撃・手入力";
+  if (tokensFor(op).length) options = options.filter(({e}) => !isSummonAttack(op,e));
+  if (op.ownerId) {
+    const linked = findEntry(op,row.linkedSkill)?.skill?.id;
+    options = options.filter(({e}) => !e.skill || e.skill.id === linked);
+  }
+  const basicLabel = tokensFor(op).length ? "スキル未使用・手入力" : op.basicDamageType === null ? "手入力（通常攻撃ダメージなし）" : "通常攻撃・手入力";
   return `<option value="${BASIC_ATTACK}"${row.entryIdx === BASIC_ATTACK ? " selected" : ""}>${basicLabel}</option>` +
     options.map(({ e, i }) => `<option value="${i}"${i === row.entryIdx ? " selected" : ""}>${escapeHtml(entryOptionLabel(e))}${i < op.fkEntries.length ? " 【FK】" : ""}</option>`).join("");
 }
@@ -150,7 +159,7 @@ function renderTagsChips(entry) {
 function renderIndividualBuffChips(row, idx, singleConflicts) {
   const entry = findEntry(findOperator(catalog, row.opId), row.entryIdx);
   const individual = (catalog.buffers || []).filter(b => b.scope.type === "individual" &&
-    (buffEligible(b, row, entry) || row.buffIds?.includes(b.id)));
+    (buffEligible(b, row, entry) || (!isSummon(row) && row.buffIds?.includes(b.id))));
   if (!individual.length) return "";
   const chips = individual
     .map((b) => {
@@ -182,9 +191,14 @@ function renderConditionalStatusLine(r) {
 }
 
 // 発生元の育成とON/OFFは編成で共有。受け取り先では有効な候補と、休止中の指定だけを示す。
-export function renderInspireChoice(row, idx) {
+export function renderInspireChoice(row, idx, ownerInspire) {
   const levels = buffLevelsState();
   const options = [];
+  if (ownerInspire) {
+    const {sourceId,sourceName,amount} = ownerInspire;
+    const selected = sourceId === row.inspireSourceId;
+    options.push(`<option value="${escapeHtml(sourceId)}"${selected ? " selected" : ""}>${escapeHtml(sourceName)}　${amount ? "+" + fmtInt(amount) : "未解放"}</option>`);
+  }
   for (const source of catalog.inspireSources) {
     if (source.operatorId === row.opId) continue;
     const selected = source.id === row.inspireSourceId;
@@ -207,21 +221,41 @@ function renderBuffHeader(result, row, idx) {
   const jump = sources.length ? `<button type="button" class="inspire-link" data-action="open-inspire"
     data-field="inspire-list" data-idx="${idx}">鼓舞を設定 <span aria-hidden="true">↗</span></button>` : "";
   const header = `<div class="personal-head"><p class="group-title">バフ <span class="group-sub">攻撃力に足すもの</span></p>${jump}</div>`;
-  if (!row.inspireSourceId && !sources.some(s => sourceCfg(s).on)) return header;
+  if (!result.ownerInspire && !row.inspireSourceId && !sources.some(s => sourceCfg(s).on)) return header;
   const applied = result.inspireApplied;
   const on = row.inspireOn !== false;
   const source = sources.find(s => s.id === (applied?.sourceId ?? row.inspireSourceId));
   const amount = applied ? `<b>攻撃力 +${fmtInt(applied.amount)}</b>` :
     !on ? "受け取りOFF" : source && !sourceCfg(source).on ? "発生元OFF" : "効果なし";
+  const viaOwner = result.ownerInspire && (applied?.sourceId ?? row.inspireSourceId) === result.ownerInspire.sourceId;
   const status = source ? `<button type="button" class="inspire-source-link" data-action="open-inspire"
     data-field="inspire-applied" data-idx="${idx}" data-source-id="${escapeHtml(source.id)}">
     <span class="inspire-name">${escapeHtml(source.name)} S${escapeHtml(sourceCfg(source).skillNum)}</span> ${amount} <span aria-hidden="true">↗</span></button>`
+    : viaOwner ? `<button type="button" class="inspire-source-link" data-action="focus-source" data-idx="${idx-1}">
+      <span class="inspire-name">${escapeHtml(result.ownerInspire.sourceName)}</span> ${amount} ↗</button>`
     : `<span class="inspire-unavailable">${on ? "適用できる鼓舞なし" : "受け取りOFF"}</span>`;
   return header + `<div class="inspire-receive">
     <label class="check-label"><input type="checkbox" data-role="row" data-field="inspireOn"
       data-idx="${idx}" ${on ? "checked" : ""}>鼓舞を受ける</label>
-    ${renderInspireChoice(row, idx)}${status}
+    ${renderInspireChoice(row, idx,result.ownerInspire)}${status}
   </div>`;
+}
+
+function renderPersonalFields(result,idx,singleConflicts) {
+  const {row} = result;
+  return `<div class="group" data-buff-idx="${idx}">
+      ${renderBuffHeader(result,row,idx)}
+      ${renderIndividualBuffChips(row, idx, singleConflicts)}
+      ${renderConditionalStatusLine(result)}
+      <div class="row-grid2">
+        <label>追加の攻撃力 +%
+          <input type="number" step="any" data-role="row" data-field="buffPct" data-idx="${idx}" value="${fmtPct(row.buffPct, 3)}">
+        </label>
+        <label>基礎攻撃力 +（%補正前）
+          <input type="number" step="any" data-role="row" data-field="buffFlat" data-idx="${idx}" value="${trimNum(row.buffFlat || 0)}">
+        </label>
+      </div>
+    </div>`;
 }
 
 // 昇進(0/1/2=E0/E1/E2)のセレクト選択肢。そのオペレーターが到達できる段階まで
@@ -350,43 +384,58 @@ function renderHitsSection(op, entry, row, idx) {
 // 2件以上ならパーツごとの小ブロック(見出し=パーツラベル。例: "物理"/"術"。倍率%/ダメージ倍率%だけ)。
 // ダメージ種別は見出しで自明なので選ばせず、倍率候補セレクトも出さない(overrideでキーが指定済みのため)。
 // どちらもその後にセルフ +%と防御無視。倍率は状態が小数(0.5)、入力欄は%(50)で見せる。
-function renderDamagePartsSection(entry, row, idx) {
+function standaloneEffect(passive) {
+  return passive?.extras.find(e => e.standalone);
+}
+
+function renderDamagePartsSection(entry, row, idx, passive) {
   const parts = (entry && entry.parts) || [];
-  const self = `<label>自身の攻撃力 +%
+  const decay = isSummon(row) && entry?.skill?.id === "skchr_kalts_3";
+  const max = decay ? fmtPct(resolveEntryValues(entry,row.skillLevel).selfPct, 3) : 0;
+  const selfInput = `<label>${decay ? "現在の攻撃力上昇" : "自身の攻撃力"} +%
         <input type="number" step="any" data-role="row" data-field="selfPct" data-idx="${idx}" value="${fmtPct(row.selfPct, 3)}">
         ${fieldBadges(entry, "selfPct", row.selfPct, idx, row.skillLevel)}
       </label>`;
+  const self = decay ? `<div class="decay-control">${selfInput}
+    <input class="summon-decay" type="range" min="0" max="${max}" step="1" dir="rtl" data-role="row" data-field="selfPct" data-idx="${idx}" aria-label="メルトダウンの攻撃力上昇率" value="${fmtPct(row.selfPct,3)}">
+    <span class="decay-scale"><span>発動 +${max}%</span><span>終了 0%</span></span></div>` : selfInput;
   if (row.slashMode === "only") return self;
+  const single = passive?.standalone;
+  const effect = standaloneEffect(passive);
+  const fixed = effect?.stat.startsWith("flat");
   const selfAndIgnore = `
     <div class="row-grid2">
-      ${self}
+      ${entry?.referenceOwner ? "" : self}
       <label>防御無視（固定値）
         <input type="number" step="any" data-role="row" data-field="ignoreDef" data-idx="${idx}" value="${row.ignoreDef}">
         ${fieldBadges(entry, "ignoreDef", row.ignoreDef, idx, row.skillLevel)}
       </label>
     </div>`;
   if (parts.length < 2) {
-    return `
-    <div class="row-grid2">
+    const fields = `
+    ${single ? "" : `<div class="row-grid2">
       <label>ダメージ種別
         <select data-role="row" data-field="dmgType" data-idx="${idx}">
           <option value="physical"${row.dmgType === "physical" ? " selected" : ""}>物理</option>
           <option value="arts"${row.dmgType === "arts" ? " selected" : ""}>術</option>
-          <option value="true"${row.dmgType === "true" ? " selected" : ""}>真</option>
+          <option value="true"${row.dmgType === "true" ? " selected" : ""}>確定</option>
         </select>
         ${fieldBadges(entry, "dmgType", row.dmgType, idx, row.skillLevel)}
       </label>
       ${multiplierCandidates(entry, row.skillLevel, idx)}
-    </div>
+    </div>`}
     <div class="row-grid2">
-      <label>攻撃倍率 %
+      <label>${single ? "補正倍率" : "攻撃倍率"} %
         <input type="number" step="any" data-role="row" data-field="multiplier" data-idx="${idx}" value="${fmtPct(row.multiplier, 3)}">
         ${fieldBadges(entry, "multiplier", row.multiplier, idx, row.skillLevel)}
       </label>
       <label>最終ダメージ倍率 %
         <input type="number" step="any" data-role="row" data-field="dmgMult" data-idx="${idx}" value="${fmtPct(row.dmgMult, 3)}">
       </label>
-    </div>${selfAndIgnore}`;
+    </div>`;
+    if (decay) return self + fields;
+    if (!single || effect?.dmgType === "physical") return fields + selfAndIgnore;
+    return fixed && row.slashMode !== "add" ? fields : fields + self;
   }
 
   return parts
@@ -415,15 +464,24 @@ function renderDamagePartsSection(entry, row, idx) {
     .join("") + selfAndIgnore;
 }
 
-const DMG_TYPE_LABEL = { physical: "物理", arts: "術", true: "真" };
+const DMG_TYPE_LABEL = { physical: "物理", arts: "術", true: "確定" };
 
 // 共通フォームとカードで倍率や条件の解決を共有し、概要では等倍の最終補正・ゼロの加算を省く。
-export function attackSummaryFields(entry, row, condition, compact = false) {
+export function attackSummaryFields(entry, row, condition, compact = false, passive) {
   if (condition?.inactive) return [condition.inactive];
   const parts = (entry && entry.parts) || [];
   const fields = [];
   if (row.slashMode === "only") {
-    if (compact) fields.push("斬撃のみ");
+    if (compact) fields.push(row.slashDisabled ? "本人・斬撃 OFF" : "斬撃のみ");
+  } else if (passive?.standalone) {
+    const effect = standaloneEffect(passive);
+    if (!effect) return [entry?.skillNum === "モジュールX" ? "X Lv2以上で解放" : "素質未解放"];
+    const type = { true: "確定", arts: "術", physical: "物理", elemental: "元素" }[effect.dmgType];
+    const fixed = effect.stat.startsWith("flat");
+    fields.push(type + "ダメージ", fixed ? `固定 ${fmtInt(effect.value)}` : `攻撃力の${fmtPct(effect.value, 3)}%`);
+    if (row.multiplier !== 1) fields.push(`補正倍率 ${fmtPct(row.multiplier, 3)}%`);
+    if (row.dmgMult !== 1) fields.push(`最終ダメージ倍率 ${fmtPct(row.dmgMult, 3)}%`);
+    if (fixed && row.slashMode !== "add") return fields;
   } else if (hasHitGroups(entry)) {
     fields.push("段ごとの倍率");
   } else if (parts.length >= 2) {
@@ -436,7 +494,7 @@ export function attackSummaryFields(entry, row, condition, compact = false) {
     fields.push(DMG_TYPE_LABEL[row.dmgType] || row.dmgType, `攻撃倍率 ${fmtPct(condition?.multiplier ?? row.multiplier, 3)}%`);
     if (!compact || row.dmgMult !== 1) fields.push(`最終ダメージ倍率 ${fmtPct(row.dmgMult, 3)}%`);
   }
-  if (!compact || row.selfPct) fields.push(`自身の攻撃力 ${row.selfPct < 0 ? "" : "+"}${fmtPct(row.selfPct, 3)}%`);
+  if (!entry?.referenceOwner && (!compact || row.selfPct)) fields.push(`自身の攻撃力 ${row.selfPct < 0 ? "" : "+"}${fmtPct(row.selfPct, 3)}%`);
   if (row.ignoreDef && row.slashMode !== "only") fields.push(`防御無視 ${trimNum(row.ignoreDef)}`);
   return fields;
 }
@@ -463,24 +521,24 @@ function autoHasChanges(entry, row) {
 }
 
 // summaryの動的部分(「変更あり」+今の値1行)。renderLiveが打鍵のたびに差し替える。
-export function renderAutoSummaryDynamic(entry, row, idx, condition) {
+export function renderAutoSummaryDynamic(entry, row, idx, condition, passive) {
   const changed = autoHasChanges(entry, row)
     ? `<span class="badge-changed" data-role="row-auto-changed" title="カタログ既定値と違う値が入っています">変更あり</span>`
     : "";
-  const summary = attackSummaryFields(entry, row, condition).join(" ／ ");
+  const summary = attackSummaryFields(entry, row, condition, false, passive).join(" ／ ");
   return `${changed}<span class="auto-now" data-role="row-auto-now" data-idx="${idx}">${escapeHtml(summary)}</span>`;
 }
 
 // 自動で埋まる値をまとめた<details>。開閉はautoOpenIdxで覚えてrender()後も保つ。
-function renderAutoValues(entry, row, idx, condition) {
+function renderAutoValues(entry, row, idx, { condition, passive }) {
   const open = autoOpenIdx.has(idx) ? " open" : "";
   const basic = row.entryIdx === BASIC_ATTACK;
   return `
     <details class="auto" data-role="row-auto" data-idx="${idx}"${open}>
-      <summary>${basic ? "攻撃の値を編集" : "スキルの値"}${renderAutoSummaryDynamic(entry, row, idx, condition)}</summary>
+      <summary>${basic || passive?.standalone ? "攻撃の値を編集" : "スキルの値"}${renderAutoSummaryDynamic(entry, row, idx, condition, passive)}</summary>
       <div class="auto-body">
-        <p class="field-hint">素質・特性の効果は別途計算します。</p>
-        ${renderDamagePartsSection(entry, row, idx)}
+        ${passive?.standalone || isSummon(row) ? "" : '<p class="field-hint">素質・特性の効果は別途計算します。</p>'}
+        ${renderDamagePartsSection(entry, row, idx, passive)}
         ${condition ? '<p class="field-hint">倍率欄はスキルの基準値です。変更すると手入力の倍率を優先します。</p>' : ""}
       </div>
     </details>`;
@@ -500,6 +558,7 @@ export function renderSlashSummary(result) {
 }
 
 export function renderSlashControls(row, idx, result, attached = false) {
+  if (isSummon(row)) return "";
   const levels = catalog.silverashSlash;
   const mode = row.slashMode ?? "off";
   const attrs = `data-role="row" data-idx="${idx}"`;
@@ -510,11 +569,11 @@ export function renderSlashControls(row, idx, result, attached = false) {
   }
   const level = row.slashLevel ?? levels.length;
   const settings = valueAtLevel(levels, level);
-  const selector = `<label class="slash-mode">${attached ? "計算に含める攻撃" : "凛御シルバーアッシュ S2"}
+  const selector = attached ? "" : `<label class="slash-mode">凛御シルバーアッシュ S2
     <select ${attrs} data-field="slashMode">
-      <option value="off"${attached ? " hidden disabled" : ""}${mode === "off" ? " selected" : ""}>斬撃なし</option>
+      <option value="off"${mode === "off" ? " selected" : ""}>斬撃なし</option>
       <option value="only"${mode === "only" ? " selected" : ""}>斬撃のみ</option>
-      <option value="add"${mode === "add" ? " selected" : ""}>${attached ? "本人＋斬撃" : "本人の攻撃 ＋ 斬撃"}</option>
+      <option value="add"${mode === "add" ? " selected" : ""}>本人の攻撃 ＋ 斬撃</option>
     </select></label>`;
   if (mode === "off") return selector;
   const counts = Array.from({ length: settings.maxStacks }, (_, i) =>
@@ -593,16 +652,19 @@ function renderSkillInfo(entry, row, idx) {
   return `<div class="skill-scope"><b>${status}</b> ${escapeHtml(entry.note || scope)}</div>${details}`;
 }
 
-export function renderRowExpanded(row, idx, singleConflicts, r, inlineSlash = true) {
+export function renderRowExpanded(row, idx, singleConflicts, results, inlineSlash = true) {
+  const r = results[idx];
+  const sourceIdx = skillAndBuffIndex(idx);
+  const source = results[sourceIdx];
   const op = findOperator(catalog, row.opId);
   const entry = op ? findEntry(op, row.entryIdx) : null;
   const basic = row.entryIdx === BASIC_ATTACK;
   const onlySlash = row.slashMode === "only";
 
-  const options = op ? attackOptions(op,row.entryIdx) : [];
+  const options = source ? attackOptions(source.op,source.row.entryIdx) : [];
   const grouped = entry && !hasHitGroups(entry) && options.find(({e}) => hasHitGroups(e) && e.skillNum === entry.skillNum);
   const entrySelectHtml = `<select data-role="row" data-field="entryIdx" data-idx="${idx}" ${op ? "" : "disabled"}>
-    ${op ? attackOptionHtml(op,row,options) : ""}</select>`;
+    ${source ? attackOptionHtml(source.op,source.row,options) : ""}</select>`;
 
   const moduleDisabled = !op || !op.modules.length ? "disabled" : "";
   const potentialHtml = op ? renderRowPotentialSelect(op, entry, row, idx) : "";
@@ -623,7 +685,7 @@ export function renderRowExpanded(row, idx, singleConflicts, r, inlineSlash = tr
     <div class="row-field">
       <label>オペレーター
         <input type="text" list="operator-datalist" data-role="row" data-field="opName" data-idx="${idx}"
-               value="${escapeHtml(op ? op.name : "")}" placeholder="名前を入力…">
+               value="${escapeHtml(op ? op.name : "")}" ${op?.ownerId ? "readonly" : ""} placeholder="名前を入力…">
       </label>
     </div>`;
   const foot = `
@@ -643,24 +705,24 @@ export function renderRowExpanded(row, idx, singleConflicts, r, inlineSlash = tr
 
   return `${head}
     <div class="row-field">
-      <label>攻撃方法 ${entrySelectHtml}</label>
+      <label>${op.trap ? `<span class="skill-owner">${escapeHtml(op.ownerName)}の</span>スキル` : "攻撃方法"} ${entrySelectHtml}</label>
       ${basic && op.basicDamageType === null && !onlySlash ? '<span class="field-hint">回復・非攻撃の職分は初期値が0Hitです。本人の攻撃も計算する場合はHit数と倍率を指定してください。</span>' : ""}
       <div class="row-grid2 skill-line">
-        ${entry && !basic ? renderSkillLevelSelect(entry, row, idx) : ""}
+        ${entry && !basic && !r.passive?.standalone && (!op.ownerId || op.trap) ? renderSkillLevelSelect(entry, source.row, sourceIdx) : ""}
         ${isBoard || onlySlash || hasHitGroups(entry) ? "" : renderHitsSection(op, entry, row, idx)}
       </div>
       ${renderSkillUnlockWarning(op, entry, row)}
-      ${entry && !basic ? renderSkillLevelWarning(row) : ""}
+      ${entry && !basic && !r.passive?.standalone ? renderSkillLevelWarning(row) : ""}
       ${renderSkillInfo(entry, row, idx)}
     </div>
     ${hasHitGroups(entry) && !onlySlash ? `<div class="hit-groups" data-idx="${idx}" data-op="${escapeHtml(row.opId)}">${renderHitGroups(idx,r)}</div>` : ""}
     ${grouped && !onlySlash ? `<button type="button" class="hit-switch" data-action="select-groups" data-idx="${idx}" data-entry="${grouped.i}">S${escapeHtml(entry.skillNum)} を段別に切り替える</button>` : ""}
-    ${renderTagsChips(entry)}
+    ${renderTagsChips(op.trap ? findEntry(source.op,source.row.entryIdx) : entry)}
     ${isBoard && !onlySlash ? renderHitsSection(op, entry, row, idx) : ""}
     ${r.condition ? `<div class="target-attack">${renderTargetAttack(r.condition)}</div>` : ""}
-    ${renderAutoValues(entry, row, idx, r.condition)}
+    ${renderAutoValues(entry, row, idx, r)}
     ${inlineSlash ? renderSlashControls(row, idx, r) : ""}
-    <div class="group">
+    ${op.ownerId ? `<button type="button" data-action="focus-source" data-idx="${idx-1}" class="summon-growth">召喚元の育成へ</button>` : `<div class="group">
       <p class="group-title">育成</p>
       ${renderEliteLevelTrustControls(op, row, idx)}
       <div class="${potentialHtml ? "row-grid3" : "row-grid2"}" data-role="module-grid">
@@ -677,21 +739,9 @@ export function renderRowExpanded(row, idx, singleConflicts, r, inlineSlash = tr
         </label>
       </div>
       <div class="module-hint-wrap" data-role="module-hint" data-idx="${idx}">${renderModuleUnusableHint(op, row)}</div>
-    </div>
+    </div>`}
     <div data-role="passive-panel">${renderPassives(row, idx, r)}</div>
-    <div class="group">
-      ${renderBuffHeader(r,row,idx)}
-      ${renderIndividualBuffChips(row, idx, singleConflicts)}
-      ${renderConditionalStatusLine(r)}
-      <div class="row-grid2">
-        <label>追加の攻撃力 +%
-          <input type="number" step="any" data-role="row" data-field="buffPct" data-idx="${idx}" value="${fmtPct(row.buffPct, 3)}">
-        </label>
-        <label>基礎攻撃力 +（%補正前）
-          <input type="number" step="any" data-role="row" data-field="buffFlat" data-idx="${idx}" value="${trimNum(row.buffFlat || 0)}">
-        </label>
-      </div>
-    </div>
+    ${renderPersonalFields(source,sourceIdx,singleConflicts)}
     <p class="row-formula" data-role="row-formula" data-idx="${idx}">${formula}</p>
     ${fkInfo}
     ${foot}

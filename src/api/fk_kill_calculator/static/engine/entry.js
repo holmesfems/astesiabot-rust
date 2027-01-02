@@ -1,9 +1,13 @@
 // フレームキル計算機 — カタログの引き方・スキルLv別の値・特殊強化・行の初期値。
 
+import { ownerCommands, summonFor, tokensFor } from "./summon_catalog.js";
 import { effectiveElite, effectiveModuleId, maxEliteFor, maxLevelForElite } from "./stats.js";
 
 /** カタログからoperatorIdでオペレーターを引く。無ければnull。 */
 export function findOperator(catalog, opId) {
+  if (typeof opId === "string" && opId.startsWith("token_")) {
+    return summonFor(catalog.operators.find(o => tokensFor(o).some(t => t.id === opId)),opId);
+  }
   return catalog.operators.find((o) => o.id === opId) ?? null;
 }
 
@@ -12,13 +16,13 @@ export const BASIC_ATTACK = -1;
 
 // FKの添字は従来通り。未掲載スキルはその後ろに並べ、表示順はUIで決める。
 export function attackEntries(op) {
-  return [...(op.fkEntries ?? []), ...(op.skillEntries ?? [])];
+  return [...(op.fkEntries ?? []), ...(op.skillEntries ?? []), ...ownerCommands(op)];
 }
 
 // 後日FKシートに追加されても同じスキル・派生を復元する。
 export function attackKey(entry) {
   if (!entry?.skillNum) return null;
-  return `${entry.skill?.id ?? entry.skillNum}/${entry.variantLabel ?? ""}`;
+  return `${entry.skill?.id ?? entry.skillNum}/${entry.ownerAttack ? "本人" : entry.variantLabel ?? ""}`;
 }
 
 /** 通常攻撃は本人のタグだけを使い、FK情報・固有のスキル効果は持たない。 */
@@ -28,6 +32,7 @@ export function findEntry(op, entryIdx) {
     return {
       skillNum: op.basicDamageType === null ? "手入力" : "通常攻撃",
       skillLabel: "手入力",
+      referenceOwner: !!op.trap,
       tags: op.tags,
       multiplier: { value: 1 },
       selfAtkPct: { value: 0 },
@@ -36,7 +41,9 @@ export function findEntry(op, entryIdx) {
       multiplierCandidates: [],
     };
   }
-  return op.fkEntries[entryIdx] ?? op.skillEntries?.[entryIdx - op.fkEntries.length] ?? null;
+  const index = entryIdx - op.fkEntries.length;
+  return op.fkEntries[entryIdx] ?? op.skillEntries?.[index] ??
+    ownerCommands(op)[index - (op.skillEntries?.length ?? 0)] ?? null;
 }
 
 /** lv3のatkByLevelが最大のモジュールIDを返す（モジュール無しならnull）。 */

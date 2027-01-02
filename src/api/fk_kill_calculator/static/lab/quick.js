@@ -1,8 +1,11 @@
-import { airborne, attackOptions, autoEnableSourcedBuffs, BASIC_ATTACK, findEntry, makeDefaultExtraParts, makeDefaultRow, maxLevelForElite, resolveEntryValues, syncSkillBuffs } from "../engine.js";
+import {
+  addSummon, airborne, attackOptions, autoEnableSourcedBuffs, BASIC_ATTACK, findEntry, isSummon, isSummonAttack,
+  makeDefaultExtraParts, makeDefaultRow, maxLevelForElite, replaceMember, resolveEntryValues, selectSummonAttack, syncSkillBuffs, tokensFor,
+} from "../engine.js";
 import { $, fmtInt, fmtPct } from "../ui/dom.js";
 import { render } from "../ui/page_view.js";
 import { weightEffect } from "../ui/passive_view.js";
-import { catalog, expandedIdx, setBuffPanelOpen, setExpandedIdx, state } from "../ui/store.js";
+import { catalog, expandedIdx, skillAndBuffIndex, setBuffPanelOpen, setExpandedIdx, state } from "../ui/store.js";
 import { block } from "./cards.js";
 import { closeFlyout } from "./flyout.js";
 import { icon } from "./icons.js";
@@ -14,7 +17,7 @@ let section = "";
 let selected;
 
 export function remember(row) {
-  if (!row?.opId) return;
+  if (!row?.opId || isSummon(row)) return;
   try {
     localStorage.setItem(key(row.opId), JSON.stringify(Object.fromEntries(growthKeys.map(k => [k,row[k]]))));
   } catch { /* 保存不可でも計算は続行 */ }
@@ -23,8 +26,6 @@ export function remember(row) {
 function prepareRow(op, index, preset, append = false) {
   const current = append ? null : state.rows[expandedIdx];
   const row = makeDefaultRow(op,index);
-  if (current?.solo) row.solo = true;
-  if (current?.enabled === false) row.enabled = false;
   if (preset) Object.assign(row,preset);
   const entry = findEntry(op,index);
   let prev = state.rows.findLast(r => r.opId === op.id);
@@ -44,8 +45,7 @@ function prepareRow(op, index, preset, append = false) {
   }
   remember(current);
   setBuffPanelOpen(false);
-  setExpandedIdx(append ? state.rows.length : expandedIdx ?? 0);
-  state.rows[expandedIdx] = row;
+  setExpandedIdx(replaceMember(state.rows, append ? state.rows.length : expandedIdx ?? 0, op, row));
   // 自動で付けた素質は発生元を入れ替えたら解除する。手動で選んだ全体バフは残す。
   const enabled = autoEnableSourcedBuffs(catalog,state.globalBuffIds,op.id);
   const added = enabled.filter(id => !state.globalBuffIds.includes(id));
@@ -56,7 +56,17 @@ function prepareRow(op, index, preset, append = false) {
 
 function choose(op, index, preset, append = false) {
   const current = append ? null : state.rows[expandedIdx];
+  if (current?.opId === op.id && isSummonAttack(op,findEntry(op,index))) {
+    selectSummonAttack(op,state.rows,expandedIdx,findEntry(op,index).skillNum);
+    setExpandedIdx(expandedIdx+1);
+    return render();
+  }
   if (current?.opId === op.id) {
+    const command = findEntry(op,index)?.ownerAttack;
+    if (command && current.entryIdx !== BASIC_ATTACK && !isSummon(state.rows[expandedIdx+1])) {
+      addSummon(op,state.rows,expandedIdx);
+      render();
+    }
     if (current.entryIdx === index) return render();
     const select = document.querySelector('.lineup [data-field=entryIdx]');
     select.value = String(index);
@@ -108,7 +118,7 @@ function search(input, pick = choose) {
       if (!skill) add(BASIC_ATTACK,op.basicDamageType === null ? "手入力" : "通常");
       function add(i,label) {
         const btn = document.createElement("button");
-        btn.textContent = label;
+        btn.textContent = isSummonAttack(op,findEntry(op,i)) ? tokensFor(op)[0].name + " " + label : label;
         btn.setAttribute("aria-label", op.name + " " + label);
         btn.addEventListener("click",() => pick(op,i));
         line.append(btn);
@@ -153,14 +163,17 @@ export function openExample(skillId, preset) {
 }
 
 // 編成例の読み込み中に、途中の合計との差分や撃破演出を出さない。
-export function openRosterExample(hp) {
+export function openRosterExample(hp, example) {
   state.enemy = { ...state.enemy,hp,def:500,weight:4,res:50 };
-  const rows = [["skchr_huang_3"],["skchr_wang_3",{stones:[6,7,8]}],["skchr_orchd2_1"]];
+  const rows = example === "atlas" ? [
+    ["skchr_huang_3"],["skchr_angel_3"],["skchr_amgoat_3"],["skchr_wang_3",{stones:[6,7,8]}],
+    ["skchr_bpipe_3"],["skchr_hsguma_3"],["skchr_plosis_2"],["skchr_aglina_3"],["skchr_phatom_3"],
+  ] : example === "unified" ? [["skchr_ling_3"],["skchr_wang_3",{stones:[6,7,8]}],["skchr_huang_3"]] : [["skchr_huang_3"],["skchr_wang_3",{stones:[6,7,8]}],["skchr_orchd2_1"]];
   for (const [id,preset] of rows) {
     const skill = exampleSkill(id);
     if (skill) prepareRow(...skill,preset,true);
   }
-  setExpandedIdx(0);
+  setExpandedIdx(example === "unified" ? 1 : 0);
   render();
 }
 
@@ -180,8 +193,8 @@ export function startScreen() {
   }
 }
 
-export function organize(root,row,onSectionChange) {
-  search(root.querySelector('[data-field="opName"]'));
+export function organize(root,row,result,onSectionChange) {
+  if (!isSummon(row)) search(root.querySelector('[data-field="opName"]'));
   if (selected !== row) section = "";
   selected = row;
   if (!row.opId) return;
@@ -189,9 +202,27 @@ export function organize(root,row,onSectionChange) {
   const brief = block("", "brief");
   root.querySelector(".lineup").after(brief);
   root.querySelector('[data-role="passive-panel"]').before(nav);
+  const reference = result.passive.ownerAttack != null;
   const groups = [["traits","素質・特性"],["buffs","個別バフ"],["math","計算式"]];
   for (const [id,label] of groups) {
+    if (id === "traits" && !root.querySelector(".passive-panel")) {
+      if (section === id) section = "";
+      continue;
+    }
     const btn = document.createElement("button");
+    if (id === "buffs" && reference && !result.op.trap) {
+      if (section === id) section = "";
+      const owner = document.createElement("span");
+      owner.className = "buff-recipient";
+      owner.textContent = result.op.ownerName + "の";
+      btn.append(owner,"個別バフ ↗");
+      btn.setAttribute("aria-label",result.op.ownerName + "の個別バフ設定へ");
+      btn.dataset.action = "focus-source";
+      btn.dataset.idx = expandedIdx - 1;
+      btn.dataset.target = "buffs";
+      nav.append(btn);
+      continue;
+    }
     btn.textContent = label;
     btn.dataset.section = id;
     nav.append(btn);
@@ -211,8 +242,17 @@ export function organize(root,row,onSectionChange) {
 export function summarize(root,row,r) {
   const entry = findEntry(r.op,row.entryIdx);
   const parts = [];
-  if (r.excluded) parts.push("合計対象外");
-  if (row.slashMode === "only") parts.push("本人の攻撃は対象外");
+  if (entry.ownerAttack && r.op.summons[0].trap) parts.push(entry.skill.id === "skchr_rfrost_2" ? "本人の追加射撃" : "本人の通常攻撃");
+  if (entry.skill?.id === "skchr_wang_3" && entry.ownerAttack) parts.push("S3発動中は攻撃停止");
+  if (entry.skill?.id === "skchr_wang_1" && r.op.trap) parts.push("継続ダメージ1秒分");
+  if (entry.stoneLine) {
+    const line = r.passive.groups.flatMap(g => g.controls).find(c => c.key === "stoneLine");
+    if (line) parts.push(line.count ? "碁石" + line.count + "個連結" : "連結補正なし");
+  }
+  if (r.op.ownerId && entry.skillNum === "素質2") parts.push("Mon3tr撃破時（撤退を除く）");
+  if (r.op.ownerId && entry.skillNum === "モジュールX") parts.push(r.inactive ? "ケルシーのX Lv2以上で解放" : "配置後、初めてHP50%未満になった時");
+  if (r.excluded && (r.op.id !== "char_003_kalts" || row.hits || r.slashes.length)) parts.push("合計対象外");
+  if (row.slashMode === "only" && !r.excluded) parts.push("本人の攻撃は対象外");
   const flight = r.breakdown.appliedConditional.find(b => b.id === "angelina_alter");
   if (entry.tags?.includes("離陸可能")) {
     const landing = entry.parts?.some(p => p.hitGroup?.grounded);
@@ -222,7 +262,8 @@ export function summarize(root,row,r) {
   const conditions = [...root.querySelectorAll(".passive-control.is-on label span")].map(el => el.textContent).filter(s => s !== "常時");
   if (conditions.length) parts.push(conditions.length > 1 ? "条件成立 " + conditions.length + "件" : conditions[0]);
   const chosen = catalog.inspireSources?.find(s => s.id === row.inspireSourceId);
-  if (r.inspireApplied) parts.push((chosen ? chosen.name + "の" : "") + "鼓舞 +" + fmtInt(r.inspireApplied.amount));
+  const source = r.inspireApplied && r.inspireApplied === r.ownerInspire ? r.op.ownerName + " 素質2" : chosen?.name;
+  if (r.inspireApplied) parts.push((source ? source + "の" : "") + "鼓舞 +" + fmtInt(r.inspireApplied.amount));
   else if (row.inspireOn === false && root.querySelector(".inspire-receive")) parts.push("鼓舞 OFF");
   else if (chosen) parts.push(chosen.name + "の鼓舞なし");
   if (row.buffFlat || row.buffPct || root.querySelector("[data-role=row-auto-changed]")) parts.push("手動補正あり");
@@ -247,8 +288,21 @@ export function summarize(root,row,r) {
     link.insertAdjacentHTML("beforeend",icon("link"));
     brief.append(link);
   }
-  root.querySelector('[data-section="buffs"]').textContent = "個別バフ" + (row.buffIds.length ? " " + row.buffIds.length : "");
-  if (!r.rowDamage && !row.hits && row.slashMode !== "only") {
+  const buffs = root.querySelector('[data-section="buffs"]');
+  if (buffs) {
+    const count = state.rows[skillAndBuffIndex(expandedIdx)].buffIds.length;
+    const text = "個別バフ" + (count ? " " + count : "");
+    if (r.op.trap) {
+      const recipient = document.createElement("span");
+      recipient.className = "buff-recipient";
+      recipient.textContent = r.op.ownerName + "の";
+      const label = document.createElement("span");
+      label.append(recipient,text);
+      buffs.replaceChildren(label);
+      buffs.setAttribute("aria-label",label.textContent);
+    } else buffs.textContent = text;
+  }
+  if (r.op.id !== "char_003_kalts" && !r.op.ownerId && !r.rowDamage && !row.hits && row.slashMode !== "only") {
     brief.append((row.entryIdx === BASIC_ATTACK ? "攻撃設定" : "スキル設定") + "でHit数・倍率を確認");
   }
 }

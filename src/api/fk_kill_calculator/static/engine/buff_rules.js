@@ -1,8 +1,25 @@
 // 全体バフの受け手側の条件と、発生元の状態を別々に扱う。
 import { resolveTalentTableValue } from "./entry.js";
 import { deploymentCost } from "./stats.js";
+import { isSummon } from "./summons.js";
+
+// 召喚物に直接付与できる個別バフだけを収録。オペレーター指定・治療条件などの
+// 判定根拠は data/fk_kill_calc/SHARED_BUFFS.md。カードにも同じ成立条件を表示する。
+const summonConditions = new Map([
+  ["plasma", { label:"範囲内で抽選", note:"攻撃範囲内の味方から、この召喚物が選ばれた場合に適用します。" }],
+  ["durian", { label:"15発を耐えた後", note:"この召喚物が対象に選ばれ、15発を耐えた場合に適用します。生存判定は含みません。" }],
+  ["hoederer", { label:"後方1マス", note:"ヘドリーの真後ろ1マスにいる召喚物の物理ダメージに適用します（X Lv2以上）。" }],
+]);
+
+export function summonBuffCondition(id) {
+  return summonConditions.get(id);
+}
 
 export function buffEligible(b, row, entry) {
+  if (b.scope.type === "individual" && isSummon(row)) {
+    // 罠は設置者を強化する。罠自身に付与できる個別バフはない。
+    if (!entry?.tags?.includes("召喚物") || !summonBuffCondition(b.id)) return false;
+  }
   if (b.rules?.onlyAllies && row.opId === b.source?.operatorId) return false;
   // S3の追加確定だけを単独表示する行には、同じ追撃を重ねない。
   if (b.id === "mlynar_s3" && entry?.skill?.id === "skchr_mlynar_3" && entry.variantLabel === "追加確定ダメージ") return false;

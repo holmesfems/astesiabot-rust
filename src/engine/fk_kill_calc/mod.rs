@@ -17,6 +17,7 @@ mod inspire;
 mod overrides;
 pub mod passives;
 mod skill_attack;
+mod summons;
 pub mod tags;
 mod validate;
 
@@ -430,7 +431,9 @@ pub fn build_catalog(
         }
 
         skill_entries.extend(grouped_entries);
+        let summons = summons::build(combat, skills, combat_op, &mut skipped);
         operators.push(CatalogOperator {
+            summons,
             id: op_id.to_string(),
             name: name.to_owned(),
             basic_damage_type,

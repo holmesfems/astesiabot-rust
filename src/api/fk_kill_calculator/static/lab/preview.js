@@ -29,7 +29,7 @@ function trialFor(button) {
       patch = { inspire:{ ...state.inspire,sources:{ ...state.inspire?.sources,[sourceId]:updated } } };
     } else patch = toggledInspireSource(catalog,state,source);
   } else if (button.matches(".check-label")) {
-    edited = Number(button.closest(".row-expanded").dataset.idx);
+    edited = Number(button.querySelector('input[data-field="inspireOn"]').dataset.idx);
     const rows = state.rows.slice();
     rows[edited] = { ...rows[edited],inspireOn:rows[edited].inspireOn === false };
     patch = {rows};

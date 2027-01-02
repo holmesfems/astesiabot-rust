@@ -22,7 +22,7 @@
 
 ## static の版つき URL と no-cache
 
-テンプレートは `/FrameKillCalculator/static/v13/…`（`mod.rs` の `STATIC_VERSION`）を読み、版なしの `/static` も残す。
+テンプレートは `/FrameKillCalculator/static/v14/…`（`mod.rs` の `STATIC_VERSION`）を読み、版なしの `/static` も残す。
 モジュールは相対 import なので入口（`lab/full.js`）の URL が変われば配下も全部新しい URL になる。
 モジュール間の取り決めが変わったら `STATIC_VERSION` を上げる。カタログの互換性も変わる場合は
 `ui/store.js` の取得 URL の版も上げる。static 応答は `no-cache`（変更がなければ 304）。
@@ -97,8 +97,10 @@ SEED更新時の判定とAIへの依頼例は [SEED_REVIEW.md](../../../data/fk_
   `e2e.mjs` で、通常・ON/OFF・育成変更・共有復元・斬撃を確認する。
 - 編成カード右の星環は攻撃方法の選択欄。下の攻撃方法カードと候補・変更処理を共用し、編集中の行やSoloを変えない。
 - 編成カードの「＋ 追撃」で凛御S2を追加。本人と斬撃を別々に表示し、並べ替え・複製・Solo・削除は同じ行として扱う。
-  追撃のOFFは `slashDisabled: true` で設定を保持する。「斬撃のみ」でOFFなら本人も攻撃しない。
-- 凛御シルバーアッシュS2の付与斬撃は行ごとに `slashMode`（省略時off、only、add）で選ぶ。
+  本人と斬撃の採否はそれぞれのカードのON/OFFで決める。本人OFFで追加したときは斬撃だけを計算する。
+  Solo中もこの2つのスイッチは独立。両方OFFの行は自動バフの対象からも外れる。斬撃を外しても本人のOFFは保つ。
+- 凛御シルバーアッシュS2の共有形式は従来通り。未追加は `slashMode: "off"`（省略可）、追加後は
+  本人ONで `"add"`、本人OFFで `"only"`。斬撃OFFは `slashDisabled: true` で回数・攻撃力を保持する。
   配置後33Fと48Fの各撃は本人のHit数・パーツ数から独立。各撃の攻撃力は手入力を優先し、空欄なら
   本人のバフ・鼓舞込み、攻撃倍率適用前の値。斬撃自体は物理で、本人の防御無視とダメージ倍率を継承しない。
 
@@ -171,6 +173,43 @@ final = attack × multiplier × specialMulFactor × passive.attackScale
   ずれはダメージに影響しない）。実機のスタックは石ごとの履歴（入った一番長い線）だが、盤面は履歴を持たず今の線を数える。
   5x5 の外に伸びる線も数えない。`verify.mjs` にオーナーの実測値（ATK 729 / 669）を入れてある。
 
+## 本人と召喚物・罠の親子カード
+
+- `static/lab/unified.js` で本人・召喚物または罠・追撃を1枚にまとめる。下段の一括OFF（`groupMuted`）で各行の選択は保持する。
+  下段のSoloはONの行をまとめて試し、各行の照準はその攻撃だけを試す。単体カードのSoloではOFFでも一時的に計算できる。
+- `static/lab/atlas.js` で職業ごとの星座を描き、単体カードには攻撃情報を添える。8職の表示例は `?example=atlas`。
+
+- `summons` はスキルに応じて選べる召喚物。検索候補・編成人数に含めない。
+  カタログ側の対応表は `src/engine/fk_kill_calc/summons.rs`、攻撃方法の割り当ては `engine/summon_catalog.js`。
+  `ownerCommands` は既存FK・スキルの後ろに本人用の攻撃方法を追加し、`entryKey` の「本人」で識別する。
+  旧URLの単独計算に子を自動追加しない。ケルシーの旧素質単独行だけ、下記の移行がある。
+- `?example=ling` と `?example=magallan` は本人の星環でスキルを変更すると同じ札の召喚物も替わる。
+  リィンS3は通常形態・上位形態・周囲術の1回を切り替える。マゼランS1のドローンは攻撃しない。
+  `?example=radian` ではレイディアンの素質2をほかの鼓舞と同じく最大1件だけ使う。
+- 召喚物への個別バフは `engine/buff_rules.js` の `buffEligible` で表示・計算・共有URLの復元を統一する。
+  候補を追加するときは [個別バフの対象表](../../../data/fk_kill_calc/SHARED_BUFFS.md) と `e2e_companions.mjs` も更新する。
+- 罠の星環と攻撃方法、スキルLv、個別バフ（鼓舞の受取・手入力を含む）は `skillAndBuffIndex` で直前の設置者の行を編集する。
+  罠側の選択・ON/OFF、Hit数・倍率・碁石盤はそのまま。罠への個別バフの直接付与は不可。
+- `referenceOwner` のある攻撃は直前の本人の強化後攻撃力を使う。罠、リィンS3の周囲術、メイヤーS2の起爆が対象。
+  本人OFF・子Soloでも参照するため、バフ試算の `computeTotal` には編成の全行を渡す。
+  全体バフの対象欄と単体バフの競合判定には `buffRecipients` を使う。発生元が攻撃するかと受け取り判定を分ける。
+  ウァンS1・S2は子の素質2の連結数で与ダメージと術耐性無視を計算し、S3の盤面とは重ねない。
+  `?example=wang`、`?example=dorothy`、`?example=mayer` は本人の通常攻撃を初期OFFにする。
+  `?example=frost` ではS2の追加射撃と罠が両方ON。Elaは本人の攻撃だけを扱う。回帰テストは `e2e_companions.mjs`。
+
+### ケルシーと召喚版 Mon3tr
+
+- `?example=kaltsit` は HP5,000・防御500の敵で、S3発動直後と素質2を試せる独立した保存先。
+- `engine/summon_catalog.js` は本人の `summons` から召喚用の攻撃候補を作る。名前でオペレーター版と結び付けない。
+  攻撃力は召喚物の成長曲線、S2・S3の加算値はスキルの `attack@atk`。S3の減衰は現在の上昇率を手動指定する。
+  Xの素質2・HP低下時は同じ固定確定値を別々に計算する。Aの統合戦略は条件を選んだ時だけ適用する。
+- `engine/summons.js` は同一オペレーターを複数置けるよう、行を本人→召喚物の順で隣接させる。
+  複製と並べ替えはペア単位。召喚物だけ外すと再追加するまで外れたまま。親を外すと子も外す。
+  ON/OFF・Soloで絞る前に親の育成とスキルを同期し、個別バフ・攻撃回数は各行で持つ。
+  凛御S2の付与斬撃はオペレーターのみ対象。召喚物には追撃を表示せず、復元時にも斬撃設定を取り除く。
+- 旧FKの添字は保持し、復元時に素質2とモジュールXの攻撃を子に移す。本人の付与斬撃は旧来の参照値を保つ。
+  旧Soloで両方を含む場合だけ `soloWithOwner` を使い、解除後は独立。回帰テストは `e2e_summons.mjs`。
+
 ## 状態と互換（ui.js / dropStaleRows）
 
 - 公開パスの編成は `fkc-state-v1`、各オペレーターの育成履歴は `fkc-growth-v1-<ID>` に保存する。
@@ -226,7 +265,7 @@ final = attack × multiplier × specialMulFactor × passive.attackScale
 - 敵の状態が他の行に影響するため、札・判定・素質・計算式は編成全体の同じ `computeTotal` の結果を使う。
   `/FrameKillCalculator?example=wang` と `/FrameKillCalculator?example=angelina` は通常の編成・育成履歴と別に保存する。
   `e2e_passive_growth.mjs` と `e2e_enemy_status.mjs` が実カタログと試作の操作を検証する。
-- 編成例 `?example=roster` は初回にブレイズ・ウァン・焔狐竜オーキッドを入れる。空にした場合も保存する。
+- 編成例 `?example=roster` は初回にブレイズ・ウァン・碁石・焔狐竜オーキッドの3人3枚（計算は4行）を入れる。空にした場合も保存する。
   `static/lab/roster.js` が追加・複製・削除と復元を扱う。検索を確定するまで空行は作らない。
   `static/lab/roster_drag.js` は左右の並べ替えと、下のごみ箱だけへのドロップを扱う。
   タッチでは左のグリップだけでドラッグする。上の「外す」はクリック・タップ用で、ドラッグ中は配置を保持して隠す。
@@ -236,11 +275,11 @@ final = attack × multiplier × specialMulFactor × passive.attackScale
   `computeTotal` には全行と有効な全体バフ・育成値を渡す。除外した行は `result.excluded` を付けて編集用に試算する。
   合計、反重力、全体バフの育成リンク、単体バフの競合には有効な行だけを使用する。
 - 名前の横の「育成」に昇進・Lv・信頼・潜在・モジュール、攻撃方法の横の設定にスキルLv・Hit数・倍率をまとめる。
-  `static/lab/editor.css` の青いカードは編成札と同じ星図、金のカードは目盛り内に S 番号を表示する。
+  `static/lab/editor.css` の青いカードは本人のIDに応じた星図、金のカードは目盛り内に S 番号を表示する。
   見出しは元の選択肢から作り、名前検索は input、番号・スキル名の選択は一つの select で行う。
   碁石と段別指定は対象スキルのそばに表示する。本人の値はその場で編集し、外部参照は参照元の設定に誘導する。
   `static/lab/flyout.js` の目盛りは開いている設定の特化・潜在・装置の選択位置に追従する。操作と値は元の select に保つ。
-  編成カードの星図はオペレーターIDから選ぶ装飾、色は合計ゲージの編成順、上辺の金の印は編集対象を示す。
+  編成カードの星図は職業ごとに選ぶ装飾、色は合計ゲージの編成順、上辺の金の印は編集対象を示す。
 - 個別バフ、全体バフ、鼓舞はカード本体だけで選択・解除し、右端のボタンは設定専用にする。
   `static/lab/effects.css` は `aria-pressed` に合わせて背景・星・軌道・効果量横のチェックを切り替える。
   未選択でも星とチェックの幅を確保し、切り替えで本文を動かさない。受け取りや装置数のように独立した条件の入力は残す。
