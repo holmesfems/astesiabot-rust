@@ -600,6 +600,172 @@ fn skill_defaults_follow_level_attack_phase_and_damage_source() {
 }
 
 #[test]
+fn skill_defaults_read_values_stored_under_unusual_keys() {
+    use dto::DamageType::{Arts, Physical, True};
+    let catalog = build_from_seeds().catalog;
+    // (ID, スキル, 何番目の項目, セルフ, 倍率, Hit数, 属性)。値はスキル説明文の最大レベル。
+    let cases = [
+        ("char_1051_headb2", "3", 0, 1.0, 2.4, 5, Physical),
+        ("char_4193_lemuen", "2", 0, 0.7, 1.0, 1, Physical),
+        ("char_4193_lemuen", "2", 1, 0.7, 4.25, 1, Physical),
+        ("char_4193_lemuen", "2", 2, 0.7, 1.8, 1, Physical),
+        ("char_4193_lemuen", "3", 0, 0.0, 4.5, 1, Physical),
+        ("char_4193_lemuen", "3", 1, 0.0, 3.0, 1, Physical),
+        ("char_4037_demetr", "3", 0, 1.7, 1.0, 1, Physical),
+        ("char_4037_demetr", "3", 1, 1.7, 1.85, 1, Physical),
+        ("char_4199_makiri", "2", 0, 0.7, 1.0, 1, Physical),
+        ("char_4162_cathy", "1", 0, 0.15, 1.0, 1, Physical),
+        ("char_1037_amiya3", "2", 0, 0.0, 2.0, 1, Arts),
+        ("char_1037_amiya3", "2", 1, 0.3, 1.0, 1, True),
+        ("char_4204_mantra", "3", 0, 2.75, 1.0, 1, Arts),
+        ("char_4098_vvana", "1", 0, 0.0, 2.0, 2, Arts),
+        ("char_4170_hdbell", "2", 0, 0.6, 1.0, 1, Physical),
+        ("char_4170_hdbell", "2", 1, 0.6, 1.48, 1, Physical),
+        ("char_4169_caledo", "2", 0, 1.2, 1.0, 1, Physical),
+        ("char_4245_alga", "1", 0, 0.0, 1.75, 2, Physical),
+        ("char_4246_dminon", "3", 0, 1.0, 1.0, 1, Physical),
+        ("char_4246_dminon", "3", 1, 1.0, 0.8, 1, Physical),
+    ];
+    for (id, num, variant, self_atk, multiplier, hits, damage) in cases {
+        let op = catalog.operators.iter().find(|op| op.id == id).unwrap();
+        let entry = op
+            .fk_entries
+            .iter()
+            .chain(&op.skill_entries)
+            .filter(|e| e.skill_num == num)
+            .nth(variant)
+            .unwrap_or_else(|| panic!("{id} S{num} の{variant}番目がない"));
+        let name = format!("{} S{num} {variant}", op.name);
+        assert_eq!(entry.self_atk_pct.value, self_atk, "{name} セルフ");
+        assert_eq!(entry.multiplier.value, multiplier, "{name} 倍率");
+        assert_eq!(entry.hits.value, hits, "{name} Hit数");
+        assert_eq!(entry.damage_type.value, damage, "{name} 属性");
+        if variant == 0 {
+            assert_eq!(
+                entry.variant_label, None,
+                "{name} 保存データのentryKeyを変えない"
+            );
+        }
+    }
+}
+
+#[test]
+fn module_traits_written_only_in_text_are_applied() {
+    use passives::{Stat, Target};
+    let catalog = build_from_seeds().catalog;
+    let choices = |id: &str, group: usize, module: &str| {
+        let op = catalog.operators.iter().find(|op| op.id == id).unwrap();
+        op.passives[group]
+            .choices
+            .iter()
+            .filter(|c| {
+                c.module_id
+                    .as_deref()
+                    .is_some_and(|m| m.starts_with(module))
+            })
+            .cloned()
+            .collect::<Vec<_>>()
+    };
+    // 説明文の数値が変わったら、コードに書いた値も見直す。
+    for (id, module, text, stat, value, limit) in [
+        (
+            "char_2012_typhon",
+            "uniequip_002",
+            "115%",
+            Stat::AttackScale,
+            1.15,
+            None,
+        ),
+        (
+            "char_363_toddi",
+            "uniequip_002",
+            "115%",
+            Stat::AttackScale,
+            1.15,
+            None,
+        ),
+        (
+            "char_197_poca",
+            "uniequip_002",
+            "115%",
+            Stat::AttackScale,
+            1.15,
+            None,
+        ),
+        (
+            "char_322_lmlee",
+            "uniequip_003",
+            "+4%",
+            Stat::AtkPct,
+            0.04,
+            Some(5),
+        ),
+        (
+            "char_1033_swire2",
+            "uniequip_003",
+            "+4%",
+            Stat::AtkPct,
+            0.04,
+            Some(5),
+        ),
+        (
+            "char_1049_catap2",
+            "uniequip_002",
+            "+2%",
+            Stat::AtkPct,
+            0.02,
+            Some(10),
+        ),
+        (
+            "char_1020_reed2",
+            "uniequip_003",
+            "110%",
+            Stat::DamageScale,
+            1.1,
+            None,
+        ),
+        (
+            "char_4218_aigis",
+            "uniequip_002",
+            "110％",
+            Stat::AttackScale,
+            1.1,
+            None,
+        ),
+    ] {
+        let found = choices(id, 0, module);
+        assert!(!found.is_empty(), "{id}");
+        for c in found {
+            assert!(c.description.contains(text), "{id}: {}", c.description);
+            let effect = c
+                .effects
+                .iter()
+                .find(|e| e.stat == stat && e.value == value)
+                .unwrap_or_else(|| panic!("{id}の特性がない"));
+            assert_eq!(effect.limit, limit, "{id}");
+            if text == "115%" {
+                assert_eq!(effect.target, Some(Target::WeightAtLeast3), "{id}");
+            }
+        }
+    }
+    // 特性用の補助レコードが、素質の倍率を消さない。
+    for (id, module, expected) in [
+        ("char_363_toddi", "uniequip_002", 1.45),
+        ("char_340_shwaz", "uniequip_003", 1.6),
+    ] {
+        let lv1 = choices(id, 1, module)
+            .into_iter()
+            .find(|c| c.module_lv == Some(1))
+            .unwrap();
+        assert!(
+            lv1.effects.iter().any(|e| e.value == expected),
+            "{id}: {:?}",
+            lv1.effects
+        );
+    }
+}
+
+#[test]
 fn ash_s3_has_three_manual_variants_with_expected_multipliers() {
     let result = build_from_seeds();
     let ash = result
@@ -1328,6 +1494,13 @@ fn individual_source_default_and_selected_values_match_verified_gamedata() {
     );
     assert!(sprria.single_target, "sprria_s2はsingle_targetのはず");
 
+    let perfumer = find("perfumer_alter_s2");
+    assert!(
+        approx_eq(perfumer.value, 0.30),
+        "perfumer_alter_s2のデフォルト値={}",
+        perfumer.value
+    );
+
     let exusiai = find("exusiai");
     assert!(
         approx_eq(exusiai.value, 0.10),
@@ -1393,6 +1566,17 @@ fn conditional_source_default_values_match_verified_gamedata() {
         "zimaのデフォルト値={}",
         zima.value
     );
+
+    let saria = find("saria_s3");
+    assert!(
+        approx_eq(saria.value, 1.55),
+        "saria_s3のデフォルト値={}",
+        saria.value
+    );
+    assert!(matches!(
+        saria.rules.as_ref().unwrap().effect,
+        Some(dto::BuffEffect::EnemyArtsTaken)
+    ));
 
     let aya = find("aya");
     assert!(
