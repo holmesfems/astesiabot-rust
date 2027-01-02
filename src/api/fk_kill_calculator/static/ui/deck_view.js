@@ -26,10 +26,10 @@ export function rowColor(idx) {
 export function shortSkillRef(entry, row) {
   if (!entry) return "";
   const slash = `斬撃×${row.slashCount ?? 1}`;
-  if (row.slashMode === "only") return slash;
+  if (row.slashMode === "only" && !row.slashDisabled) return slash;
   const prefix = /^\d+$/.test(entry.skillNum) ? `S${entry.skillNum}` : entry.skillNum;
   const label = entry.variantLabel && entry.skill?.id !== "skchr_cutter_2" ? `${prefix}/${entry.variantLabel}` : prefix;
-  return row.slashMode === "add" ? `${label}＋${slash}` : label;
+  return row.slashMode === "add" && !row.slashDisabled ? `${label}＋${slash}` : label;
 }
 
 // "E2 Lv90"(信頼度100%は省略。それ以外は"信頼60%"のように付け足す)。
@@ -112,7 +112,7 @@ export function withDeckScroll(fn) {
   tiles.scrollLeft = left;
   const active = tiles.querySelector(".roster-seal select:focus,button:focus,button[data-fly][aria-expanded=true]") ?? tiles.querySelector('.tile[aria-pressed="true"]');
   if (!active) return;
-  const target = active.closest(".roster-pair") ?? active.closest(".roster-member") ?? active;
+  const target = active.closest(".unit-card") ?? active.closest(".roster-pair") ?? active.closest(".roster-member") ?? active;
   const start = target.getBoundingClientRect().left - tiles.getBoundingClientRect().left + tiles.scrollLeft;
   if (start < tiles.scrollLeft) tiles.scrollLeft = start;
   else if (start + target.offsetWidth > tiles.scrollLeft + tiles.clientWidth) tiles.scrollLeft = start + target.offsetWidth - tiles.clientWidth;

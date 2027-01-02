@@ -2020,3 +2020,73 @@ fn normalize_operator_name_unifies_paren_width_and_whitespace() {
     assert_eq!(normalize_operator_name("  アーミヤ（前衛）\t"), expected);
     assert_eq!(normalize_operator_name(" アーミヤ(前衛) "), expected);
 }
+
+#[test]
+fn summon_commands_use_token_modules_and_skill_overrides() {
+    let built = build_from_seeds();
+    assert!(!built.skipped.iter().any(|s| s.starts_with("summon:")));
+    let units = |id: &str| {
+        &built
+            .catalog
+            .operators
+            .iter()
+            .find(|o| o.id == id)
+            .unwrap()
+            .summons
+    };
+    let dragons = units("char_2023_ling");
+    assert_eq!(dragons.len(), 3);
+    for (i, (attack, cost)) in [(45., -3.), (35., -3.), (60., -5.)].into_iter().enumerate() {
+        let dragon = &dragons[i];
+        assert!(!dragon.trap);
+        assert_eq!(dragon.skill_atk_by_level.len(), 1);
+        assert_eq!(
+            dragon.skill_atk_by_level[&format!("skchr_ling_{}", i + 1)].len(),
+            10
+        );
+        assert_eq!(dragon.modules[0].atk_by_level, [0., 0., attack]);
+        assert_eq!(dragon.modules[0].cost_by_level, [cost; 3]);
+    }
+    assert_eq!(dragons[2].advanced_atk, Some(0.8));
+    assert_eq!(dragons[2].skill_atk_by_level["skchr_ling_3"][9], 1.);
+    let drones = units("char_248_mgllan");
+    assert_eq!(drones.len(), 3);
+    assert_eq!(
+        drones[1]
+            .modules
+            .iter()
+            .find(|m| m.type_name == "Y")
+            .unwrap()
+            .atk_by_level,
+        [0., 0., 40.]
+    );
+    let stone = &units("char_2027_wang")[0];
+    assert!(stone.trap);
+    assert_eq!(stone.skill_atk_by_level.len(), 3);
+    assert!(units("char_4123_ela").is_empty());
+    assert_eq!(units("char_458_rfrost")[0].trap_scale_by_level[9], 2.);
+    assert_eq!(
+        units("char_4195_radian")[0].inspire_by_potential,
+        [0.12, 0.12, 0.12, 0.12, 0.15, 0.15]
+    );
+}
+
+#[test]
+fn mon3tr_uses_token_growth_and_kaltsit_skill_values() {
+    let catalog = build_from_seeds().catalog;
+    let parent = catalog
+        .operators
+        .iter()
+        .find(|o| o.id == "char_003_kalts")
+        .unwrap();
+    let child = parent.summons.first().unwrap();
+    assert_eq!(child.id, "token_10002_kalts_mon3tr");
+    assert!(catalog.operators.iter().all(|o| o.id != child.id));
+    assert_eq!(child.phases[0].atk_min, 545.);
+    assert_eq!(child.phases[2].atk_max, 1402.);
+    assert_eq!(child.cost_by_elite[2], 10.);
+    assert_eq!(child.skill_atk_by_level["skchr_kalts_2"][9], 0.9);
+    assert_eq!(child.skill_atk_by_level["skchr_kalts_3"][6], 1.9);
+    assert_eq!(child.skill_atk_by_level["skchr_kalts_3"][9], 2.6);
+    assert_eq!(child.is_atk_by_module_level, [0., 0.25, 0.5]);
+}

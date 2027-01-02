@@ -14,7 +14,9 @@ function chip(name, value, dim = false) {
 // 「計算式」を開いた本人だけ、式の「個別」「条件」などに含まれるバフを名前で示す。
 export function buffBreakdown(i, calc = calculate()) {
   const r = calc.results[i];
-  const {row, op, breakdown, inspireApplied} = r;
+  // 碁石・起爆・周囲術は本人のバフ込み攻撃力を使用。差分は実際に命中する子のダメージで比較する。
+  const source = r.passive.ownerAttack != null ? calc.results[i-1] ?? r : r;
+  const {row, op, breakdown, inspireApplied, specialAddPct, passive} = source;
   const entry = findEntry(op,row.entryIdx);
   const pieces = [];
   const inactive = [];
@@ -22,9 +24,9 @@ export function buffBreakdown(i, calc = calculate()) {
   if (row.selfPct) pieces.push(chip("自身の攻撃力", fmtPct(row.selfPct, 3) + "%"));
   if (row.buffPct) pieces.push(chip("追加の攻撃力", fmtPct(row.buffPct, 3) + "%"));
   if (row.buffFlat) pieces.push(chip("基礎攻撃力", row.buffFlat));
-  if (r.specialAddPct) pieces.push(chip(entry.special?.label || "特殊強化", fmtPct(r.specialAddPct,3) + "%"));
-  if (r.passive.atkPct) pieces.push(chip("素質・特性等の合計（勇猛込み）", fmtPct(r.passive.atkPct,3) + "%"));
-  if (r.passive.atkFlat) pieces.push(chip("基礎攻撃力への固定補正", fmtInt(r.passive.atkFlat)));
+  if (specialAddPct) pieces.push(chip(entry.special?.label || "特殊強化", fmtPct(specialAddPct,3) + "%"));
+  if (passive.atkPct) pieces.push(chip("素質・特性等の合計（勇猛込み）", fmtPct(passive.atkPct,3) + "%"));
+  if (passive.atkFlat) pieces.push(chip("基礎攻撃力への固定補正", fmtInt(passive.atkFlat)));
   if (inspireApplied) pieces.push(chip(inspireApplied.sourceName, "鼓舞 +" + fmtInt(inspireApplied.amount)));
   for (const id of row.buffIds ?? []) {
     const b = buff(id);

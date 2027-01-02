@@ -25,7 +25,11 @@ Hit数に含めない。`skill.scope` は `attack`（通常の攻撃・連撃）
 `noDamage`（直接攻撃なし）、`manual`（手入力）。後二者は0Hitで開始する。
 `hitsByLevel` と `ignoreDefByLevel` でレベルごとのHit数と固定防御無視を渡す。
 異なる属性が同時に出る場合は `combined`、時間差や条件がある場合は別の派生にする。
-召喚物の独自ステータスや元素損傷の蓄積・爆発までの時間は推定しない。
+召喚物の成長と固有の加算は `summons.rs` で `operator_combat.tokens` と
+`RawModuleStage::token_attributes` から取得する。本人の信頼・潜在・モジュールのATKは直接加算しない。
+`override_token_key` でスキルに対応する子を選び、罠など本人の攻撃力を使う攻撃はフロント側で参照する。
+新規対象は `data/fk_kill_calc/SEED_REVIEW.md` に沿って親子の攻撃を確認する。
+元素損傷の蓄積・爆発までの時間は推定しない。
 スキルLvに連動する素質倍率等は `passiveScaleByLevel` で渡す。特化前にキーがない場合も
 レベルの位置を保持する。職分で通常時の攻撃の有無・スキル時の属性が変わる場合は
 `build_catalog` 側で処理する（解放者、術技衛士など）。

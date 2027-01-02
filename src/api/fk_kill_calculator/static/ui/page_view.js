@@ -36,6 +36,7 @@ import {
   enemyOpen,
   expandedIdx,
   formation,
+  recipientRows,
   inspireOrigin,
   inspireStates,
   saveState,
@@ -124,7 +125,7 @@ function inspireSummary(result) {
 // 個別バフからは、全体バフのうち鼓舞だけを同じカードと設定で表示する。
 function renderGlobalBuffs(results) {
   const inspireSources = catalog.inspireSources || [];
-  const singleConflicts = findSingleTargetConflicts(catalog, formation.rows, inspireStates(), buffLevelsState());
+  const singleConflicts = findSingleTargetConflicts(catalog, recipientRows, inspireStates(), buffLevelsState());
   const recipient = inspireOrigin && results[expandedIdx];
   const detail = recipient ? `<span id="inspire-current" role="status">${inspireSummary(recipient)}</span>` : "";
   const inspireHtml = buffFamily("鼓舞", inspireSources, (s) => renderInspireSourceCard(s, singleConflicts), "inspire-block", detail);
@@ -133,7 +134,7 @@ function renderGlobalBuffs(results) {
       <div class="inspire-head">
         <button type="button" class="inspire-link" data-action="back-from-inspire">← 個別バフに戻る</button>
         <span class="inspire-owner">${escapeHtml(recipient.op.name)}</span>
-        ${renderInspireChoice(recipient.row, expandedIdx)}
+        ${renderInspireChoice(recipient.row, expandedIdx,recipient.ownerInspire)}
       </div>
       ${inspireHtml}
     </section>`;
@@ -171,8 +172,8 @@ function renderSelectedRow(results) {
   if (!row) {
     return `<section class="panel" id="empty-panel"><p class="empty-hint">オペレーターを追加すると、単発ダメージや凛御シルバーアッシュS2の斬撃を計算できます。</p></section>`;
   }
-  const singleConflicts = findSingleTargetConflicts(catalog, formation.rows, inspireStates(), buffLevelsState());
-  return `<section class="panel row-expanded" data-idx="${expandedIdx}" aria-label="オペレーターの設定">${renderRowExpanded(row, expandedIdx, singleConflicts, results[expandedIdx], !enhance)}</section>`;
+  const singleConflicts = findSingleTargetConflicts(catalog, recipientRows, inspireStates(), buffLevelsState());
+  return `<section class="panel row-expanded" data-idx="${expandedIdx}" aria-label="オペレーターの設定">${renderRowExpanded(row, expandedIdx, singleConflicts, results, !enhance)}</section>`;
 }
 
 /* ---------------- 描画: 判定セクション ---------------- */
@@ -357,7 +358,7 @@ function renderSelectedRowLive(card, row, idx, result) {
   const autoNow = card.querySelector('[data-role="row-auto-now"]');
   if (autoNow) {
     card.querySelector('[data-role="row-auto-changed"]')?.remove();
-    autoNow.outerHTML = renderAutoSummaryDynamic(entry, row, idx, result?.condition);
+    autoNow.outerHTML = renderAutoSummaryDynamic(entry, row, idx, result?.condition, result?.passive);
   }
   card.querySelectorAll(".field-badges").forEach((badges) => {
     const field = badges.dataset.badgesFor;
@@ -384,7 +385,7 @@ export function renderLive() {
     const recipient = calc.results[expandedIdx];
     $("inspire-current").innerHTML = inspireSummary(recipient);
     const choice = document.querySelector(".inspire-head .inspire-choice");
-    if (choice) choice.outerHTML = renderInspireChoice(recipient.row, expandedIdx);
+    if (choice) choice.outerHTML = renderInspireChoice(recipient.row, expandedIdx,recipient.ownerInspire);
   }
   // ONになっている鼓舞ソースの結果行(→ 鼓舞 +N)も打鍵のたびに差し替える
   // (手入力バフ+%はrenderLive経由で更新するため。行の入力欄は他のケースと同じく触らない)。

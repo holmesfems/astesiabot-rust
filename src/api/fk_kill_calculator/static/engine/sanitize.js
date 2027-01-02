@@ -1,5 +1,7 @@
 // フレームキル計算機 — 保存/共有された状態の検証と補完(dropStaleRows)。
 
+import { summonFor, tokensFor } from "./summon_catalog.js";
+import { isSummon, restoreSummons } from "./summons.js";
 import { normalizeStones } from "./stone_board.js";
 import { enemyWeight } from "./enemy.js";
 import { cleanHitGroups, hasHitGroups } from "./hit_groups.js";
@@ -186,6 +188,9 @@ export function compactBuffSettings(state, catalog) {
 export function dropStaleRows(state, catalog) {
   state = migrateToSharedBuffs(state, catalog);
   const opById = new Map(catalog.operators.map((o) => [o.id, o]));
+  for (const op of catalog.operators) {
+    for (const token of tokensFor(op)) opById.set(token.id, summonFor(op,token.id));
+  }
   const buffers = catalog.buffers || [];
   const validBuffIds = new Set(buffers.map((b) => b.id));
   const individual = new Map(buffers.filter((b) => b.scope?.type !== "conditional").map((b) => [b.id, b]));
@@ -212,10 +217,10 @@ export function dropStaleRows(state, catalog) {
     migrateStainlessIds(Array.isArray(ids) ? ids : []).filter((id) => {
       const b = individual.get(id);
       if (!b || (bard && b.rules?.effect && b.rules.effect !== "vigor")) return false;
-      return !b.rules || buffEligible(b, row, entry);
+      return buffEligible(b, row, entry);
     });
 
-  const rows = state.rows
+  const cleanedRows = state.rows
     .flatMap((row) => {
       const op = opById.get(row?.opId);
       if (op && typeof row.entryKey === "string" && row.entryKey) {
@@ -280,17 +285,31 @@ export function dropStaleRows(state, catalog) {
         passiveSettings: normalizePassiveSettings(op, row.passiveSettings),
         passiveCustom: cleanPassiveCustom(op, row.passiveCustom),
         inspireOn: row.inspireOn !== false,
-        inspireSourceId: chosen && chosen.operatorId !== row.opId ? chosen.id : undefined,
+        inspireSourceId: op.inspireByPotential && row.inspireSourceId === op.ownerId ? op.ownerId :
+          chosen && chosen.operatorId !== row.opId ? chosen.id : undefined,
         extraParts,
         stones: normalizeStones(row.stones),
       };
     });
 
+  const { rows, dropped:orphans } = restoreSummons(cleanedRows, opById);
+  dropped += orphans;
   const solo = rows.find(row => row.solo === true);
   for (const row of rows) {
+    // 旧データに召喚物の「斬撃のみ」が残っていても、召喚物自身の攻撃を計算する。
+    if (isSummon(row)) {
+      row.slashMode = "off";
+      delete row.slashLevel;
+      delete row.slashCount;
+      delete row.slashAtk1;
+      delete row.slashAtk2;
+    }
     if (row.slashDisabled !== true || row.slashMode === "off") delete row.slashDisabled;
     if (row.enabled !== false) delete row.enabled;
+    if (row.groupMuted !== true || isSummon(row)) delete row.groupMuted;
     if (row !== solo) delete row.solo;
+    if (row !== solo || isSummon(row) || !["group","own","slash"].includes(row.soloPart)) delete row.soloPart;
+    if (row !== solo || row.soloWithOwner !== true || !opById.get(row.opId).ownerId) delete row.soloWithOwner;
   }
 
   // 古い形の前衛アーミヤ2エントリ(exclusive_group)→1エントリ+toggleへの移行。

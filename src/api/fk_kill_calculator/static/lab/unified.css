@@ -1,0 +1,93 @@
+/* 編成の星図。攻撃が増えても横幅と行の位置は固定する。 */
+#deck-tiles.unified-strip {--bar:36px;--lines:90px;gap:10px;align-items:stretch;padding-bottom:5px;scroll-snap-type:x proximity}
+#deck-tiles.unified-strip > :is(.unit-card,.roster-member) {flex:0 0 clamp(248px,calc((100% - 30px)/4),285px)}
+.unit-card {
+  --seal-top:32px;--seal-size:51px;
+  position:relative;isolation:isolate;min-width:0;border-radius:11px;scroll-snap-align:start;
+  background:linear-gradient(110deg,#182d49,#101e34);box-shadow:inset 0 0 0 1px #31445f;
+  padding:1px;container:unit / inline-size;
+}
+.unit-card:has(.op-tile[aria-pressed=true]) {box-shadow:inset 0 0 0 1px var(--tile-color),0 0 14px #5cb0ff12}
+.unit-card:has(.op-tile[aria-pressed=true])::before {
+  content:"";position:absolute;top:-4px;left:27px;width:32px;height:9px;background:var(--gold);z-index:3;
+  clip-path:polygon(0 45%,36% 45%,50% 0,64% 45%,100% 45%,100% 55%,64% 55%,50% 100%,36% 55%,0 55%);
+}
+.unit-top {position:relative;border-radius:10px 10px 0 0;background:linear-gradient(108deg,color-mix(in srgb,var(--tile-color) 13%,transparent),transparent)}
+.unit-top .unit-head {
+  cursor:grab;isolation:isolate;position:relative;display:grid;grid-template-columns:21px minmax(0,1fr);
+  text-align:left;border:0;width:100%;height:64px;padding:7px 58px 6px 3px;background:none;gap:0 3px;align-items:center;
+}
+.unit-top .tile-chart {right:9%;width:50%;opacity:.52}
+.unit-top .tile-name {font-size:14px;font-weight:600;line-height:20px;text-overflow:ellipsis;white-space:nowrap;overflow:hidden;display:block}
+.unit-top b {font:600 26px/1 var(--num);letter-spacing:-.02em;color:var(--text)}
+.unit-card .line-isolate,.unit-card .line-toggle {
+  display:flex;align-items:center;justify-content:center;gap:4px;border:0;background:none;font-size:12px;color:#a8bed8;
+  height:100%;min-height:0;padding:0 3px;border-radius:5px;font-weight:500;
+}
+.unit-head.long-total b {font-size:19px}
+.unit-line {display:grid;grid-template-columns:minmax(0,1fr) 50px 42px;align-items:center;height:calc(var(--lines) / 2);position:relative;border-top:1px solid #9abce121}
+.unit-card:has(.unit-line + .unit-line + .unit-line) .unit-line {height:calc(var(--lines) / 3)}
+.unit-line:has(.op-tile[aria-pressed=true]) {background:linear-gradient(100deg,color-mix(in srgb,var(--tile-color) 20%,transparent),#7295d009)}
+.unit-line:has(.line-isolate[aria-pressed=true]) {background:#66594045}
+.unit-line.summon-member::before {display:none}
+.unit-line:has(+.unit-line)::after {content:"";position:absolute;pointer-events:none;left:14px;top:61%;height:81%;width:1px;background:#6988a9;z-index:4}
+#deck-tiles .unit-part {
+  display:flex;flex-direction:row;align-items:center;justify-content:space-between;gap:4px;position:relative;min-width:0;max-width:none;
+  min-height:0;width:100%;height:100%;border:none;padding:0 5px 0 26px;margin:0;background:none;border-radius:5px;
+  color:#d6e8fe;cursor:pointer;line-height:1.2;box-shadow:none;overflow:hidden;
+}
+#deck-tiles .unit-part::before {
+  content:"";position:absolute;inset:50% auto auto 14.5px;width:7px;height:7px;transform:translate(-50%,-50%) rotate(45deg);
+  background:#142740;border:1px solid var(--tile-color);clip-path:none;
+}
+#deck-tiles .unit-part[aria-pressed=true]::before {
+  background:#ffebbd;width:9px;height:9px;border-color:#ffe6a3;box-shadow:0 0 10px #ffcd75bb;
+}
+.unit-part .tile-heading {display:none}
+.unit-part .line-label {overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:500;font-size:12px}
+#deck-tiles .unit-part .line-label small {display:inline;position:static;color:#87ebdb;font-size:10px;margin-right:4px;line-height:inherit}
+#deck-tiles .follow-main .line-label small {color:#bdc9ff}
+#deck-tiles .unit-part .tile-value {font:600 16px/1 var(--num);color:#edf6ff;letter-spacing:0;flex:none;margin:0}
+.unit-line.asleep .unit-part {opacity:.58}
+.unit-line .line-toggle::before {content:"";width:6px;height:6px;border:1px solid currentColor;border-radius:50%}
+.unit-line .line-toggle[aria-pressed=true] {color:var(--ok)}
+.unit-line .line-toggle[aria-pressed=true]::before {background:currentColor;box-shadow:0 0 6px #53f4d659}
+.unit-line .line-isolate {border-left:1px solid #8eb9e527;border-radius:0}
+/* 単体も親子も操作位置を揃える。内訳のない札は星図を広く使う。 */
+#deck-tiles.unified-strip>.roster-member {
+  display:flex;flex-direction:column;padding-bottom:1px;--seal-top:33px;
+}
+#deck-tiles.unified-strip>.roster-member .op-tile {flex:1 0 66px;align-content:center}
+.unified-strip>.roster-member .op-tile .tile-value {align-self:start}
+.unified-strip>.roster-member .op-tile .grip {align-self:stretch}
+.unified-strip>.roster-member .op-tile .tile-chart {width:70%;bottom:3px}
+.unit-card {display:flex;flex-direction:column}
+.unit-tools {
+  display:grid;grid-template-columns:repeat(3,minmax(0,1fr));height:var(--bar);margin-top:auto;
+  border-top:1px solid #90bcea38;background:#101e34;border-radius:0 0 10px 10px;
+}
+.unit-tools>button {
+  display:flex;align-items:center;justify-content:center;gap:5px;min-height:0;padding:0 2px;
+  font:600 12px/1 var(--num);border:0;border-radius:0;background:transparent;color:var(--faint);
+}
+.unit-tools>button:first-child {border-radius:0 0 0 9px}
+.unit-tools>button:first-child[aria-pressed=true] {color:var(--ok)}
+.unit-tools>button:nth-child(3) {border-radius:0 0 9px 0;color:var(--accent)}
+.unit-tools>button+button {position:relative}
+.unit-tools>button+button::before {content:"";position:absolute;inset:25% auto 25% 0;width:1px;background:#89afdb38}
+.unit-tools>button:hover {background:#203852}
+.unit-tools>button:focus-visible {outline-offset:-3px}
+.unit-tools .unit-isolate[aria-pressed=true],.unit-line .line-isolate[aria-pressed=true] {
+  color:#ffdf95;background:#544433;box-shadow:inset 0 0 0 1px #e6bd6c;
+}
+.unit-line .line-isolate:hover {color:var(--gold)}
+.unit-card:has(.unit-tools>button:first-child[aria-pressed=false]) :is(.unit-top,.unit-line) {opacity:.65}
+#deck-tiles .unit-card button:hover:not(:disabled) {background-color:#84b5fc1a}
+#deck-tiles .unit-card button:focus-visible {outline-offset:-2px}
+#deck-tiles .unit-part[data-change] .tile-value {visibility:hidden}
+#deck-tiles .unit-part[data-change]::after {content:attr(data-change);position:absolute;inset:auto 3px auto auto;color:var(--ok);background:#112943;padding:3px;font:600 15px var(--num)}
+#deck-tiles .unit-part.decrease::after {color:var(--bad)}
+@media(max-width:700px) {
+  #deck-tiles.unified-strip > :is(.unit-card,.roster-member) {flex-basis:min(278px,94%)}
+  #deck-tiles.unified-strip {--bar:42px;--lines:114px}
+}

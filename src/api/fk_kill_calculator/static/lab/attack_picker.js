@@ -1,5 +1,6 @@
-import { BASIC_ATTACK, findEntry } from "../engine.js";
+import { BASIC_ATTACK, findEntry, findOperator } from "../engine.js";
 import { attackOptionHtml } from "../ui/row_view.js";
+import { catalog, skillAndBuffIndex, state } from "../ui/store.js";
 
 export const skillNumber = option => option.text.match(/^S\d+(?= |$)/)?.[0];
 export const attackMark = option => Number(option.value) === BASIC_ATTACK
@@ -30,14 +31,16 @@ export function attachAttackPicker(tile,op,row) {
   select.dataset.role = "row";
   select.dataset.field = "rosterAttack";
   select.dataset.idx = tile.dataset.idx;
-  select.setAttribute("aria-label",op.name+"の攻撃方法");
-  select.innerHTML = attackOptionHtml(op,row);
+  select.setAttribute("aria-label",op.trap ? op.ownerName+"のスキル（"+op.name+"）" :
+    op.name+(op.ownerId ? "（召喚）" : "")+"の攻撃方法");
+  const source = state.rows[skillAndBuffIndex(Number(tile.dataset.idx))];
+  select.innerHTML = source === row ? attackOptionHtml(op,row) : attackOptionHtml(findOperator(catalog,source.opId),source);
   const option = select.selectedOptions[0];
   if (!option) return;
   const number = skillNumber(option);
   const basic = row.entryIdx === BASIC_ATTACK;
   seal.dataset.skill = number ?? (basic ? "basic" : "other");
-  seal.title = option.text+" ・ 攻撃方法を変更";
+  seal.title = option.text + (op.trap ? " ・ "+op.ownerName+"のスキルを変更" : " ・ 攻撃方法を変更");
   const center = number ? `<text y="10" text-anchor="middle" fill="currentColor">${number}</text>` : attackMark(option);
   seal.innerHTML = `<svg viewBox="-44 -44 88 88" aria-hidden="true">
     <circle r="31" fill="var(--seal-core)" stroke="currentColor" stroke-width="1.4"/>
@@ -45,10 +48,12 @@ export function attachAttackPicker(tile,op,row) {
     ${center}</svg>`;
   const entry = findEntry(op,row.entryIdx);
   const variant = entry?.skill?.id === "skchr_cutter_2" ? "" : entry?.variantLabel;
-  const detail = number ? variant : basic ? "" : entry?.skillNum;
-  if (detail) {
+  const detail = number ? variant?.split("・")[0] : basic ? "" : entry?.skillNum;
+  const longName = op.ownerId && op.name.length >= 6 && !detail;
+  if (detail || longName) {
     const badge = document.createElement("small");
-    badge.textContent = detail;
+    if (longName) badge.className = "seal-kind";
+    badge.textContent = longName ? (op.trap ? "罠" : "召喚") : detail;
     seal.append(badge);
   }
   decorateOptions(select);

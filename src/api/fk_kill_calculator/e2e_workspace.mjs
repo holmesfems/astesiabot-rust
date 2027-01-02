@@ -27,6 +27,17 @@ async function checkExamples(browser,baseUrl) {
     assert.match(await page.locator(".attack-summary").innerText(),/400%/);
     assert.equal(await page.locator(".op-tile .tile-value").innerText(),"6,656");
 
+    await page.goto(baseUrl + "/FrameKillCalculator?example=slash");
+    await page.locator(".follow-main").waitFor();
+    assert.match(await verdict(),/撃破できる/);
+    await page.click(".unit-card:has(.follow-main) [data-kind=本人] .line-toggle");
+    assert.match(await verdict(),/足りない/);
+    assert.equal(await page.locator(".follow-main b").innerText(),await page.locator("#verdict-numbers b").first().innerText());
+    await page.click(".follow-main");
+    await page.click(".follow-remove");
+    assert.equal(await page.locator("#verdict-numbers b").first().innerText(),"0");
+    assert.equal(await page.locator("[data-field=enabled]").getAttribute("aria-pressed"),"false");
+
     const old = { ...previous, enemy:{...previous.enemy,hp:30000} };
     await page.evaluate(state => {
       localStorage.setItem("fkc-state-v1-sample-clockwork",JSON.stringify(state));
@@ -34,7 +45,7 @@ async function checkExamples(browser,baseUrl) {
     },old);
     await page.goto(baseUrl + "/FrameKillCalculator?example=clockwork");
     await page.locator(".op-tile").nth(2).waitFor();
-    assert.deepEqual(await names(),["ブレイズ","ウァン","焔狐竜オーキッド"]);
+    assert.deepEqual(await names(),["ブレイズ","ウァン","碁石","焔狐竜オーキッド"]);
     assert.match(await verdict(),/足りない\s*あと\s*832/);
     await page.click('.personal .effect-toggle[data-buff-id="durian"]');
     assert.match(await verdict(),/撃破できる\s*余裕\s*1,046/,"バフを1つ足すと撃破できる");

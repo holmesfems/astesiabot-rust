@@ -13,8 +13,9 @@ const unique = (items) => [...new Set(items)];
 
 function seed(read) {
   const json = (file) => JSON.parse(read("data/seed/" + file + ".json"));
+  const {operators:combat,tokens} = json("operator_combat");
   return {
-    combat: json("operator_combat").operators,
+    combat, tokens,
     operators: json("operator_data").operators,
     skills: json("skill_data").id_to_item,
   };
@@ -28,7 +29,7 @@ export function reviewWorkingTree(base = "HEAD") {
   return reviewOperators(before, after, reviewed);
 }
 
-function snapshot({ operators, combat, skills }, id) {
+function snapshot({ operators, combat, skills, tokens }, id) {
   const op = operators[id];
   const c = combat[id];
   if (!op && !c) return null;
@@ -49,6 +50,11 @@ function snapshot({ operators, combat, skills }, id) {
     cnOnly: op?.cn_only ?? detail.cn_only,
     form: op?.is_patch ? "職分変更" : detail.alter_of ? "異格" : "",
     skillIds, skillData, problems,
+    // 本人のデータが変わらず、子の成長曲線や上位形態の数値だけが変わることもある。
+    summons: (detail.token_ids ?? []).map(key => {
+      const unit = tokens?.[key];
+      return [key,unit,unique(unit?.skill_ids ?? []).map(s => skills[s])];
+    }),
     moduleIds: (c?.modules ?? []).map((m) => m.eq_id),
     modules: [c?.modules, op?.modules?.map((m) => [m.eq_type, m.cn_only])],
     talents: c?.talents,
@@ -89,6 +95,7 @@ export function stageCandidates(skill) {
 // 説明文は確認の優先順位にだけ使う。未検出の場合も新規 ID は必ず確認対象。
 function inspect(op) {
   const checks = [...op.problems];
+  if (op.summons.length) checks.push("召喚物・罠の攻撃主体とスキル連動");
   const parts = [op.talents, op.traits, op.modules, ...op.skillData.map((s) => [s?.templates, s?.description, s?.blackboard])];
   const text = JSON.stringify(parts);
   if (/味方|友軍|編成|所属|陣営|オペレーター全員|友方|我方|编入|干员|阵营|鼓舞|術増幅|充盈|離陸|起飞|升空/.test(text)) checks.push("全体・個別バフと対象条件");
@@ -118,6 +125,7 @@ function differences(prev, next) {
   if (!same(prev.tags, next.tags)) changes.push("所属・タグ");
   if (!same(prev.talents, next.talents)) changes.push("素質");
   if (!same(prev.traits, next.traits)) changes.push("特性");
+  if (!same(prev.summons, next.summons)) changes.push("召喚物・罠");
   if (!same(prev.modules, next.modules)) changes.push("モジュール");
   if (!same(prev.skillIds, next.skillIds)) changes.push("スキル構成");
   else next.skillData.forEach((s, i) => {
@@ -139,7 +147,8 @@ export function reviewOperators(before, after, reviewed) {
     const checks = next ? inspect(next) : ["参照切れと旧URL"];
     const skillKeys = Object.fromEntries((next ?? prev).skillData.map((s, i) =>
       [skillIds[i], Object.keys(s?.blackboard ?? {}).sort()]));
-    report.push({ id, name, branch, form, cnOnly, changes, skillIds, skillKeys, moduleIds, checks });
+    const tokenIds = (next ?? prev).summons.map(([key]) => key);
+    report.push({ id, name, branch, form, cnOnly, changes, skillIds, skillKeys, moduleIds, tokenIds, checks });
   }
   // 既存の更新件数が多いときも新規・未確認を先頭に出す。
   const priority = (r) => ["新規", "未確認", "日本版実装"].includes(r.changes[0]) ? 0 : 1;

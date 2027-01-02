@@ -12,11 +12,11 @@ export function installDrag(strip,drop,moveMember,removeMember) {
     grip.addEventListener("touchmove",e => { if (e.cancelable) e.preventDefault(); },{passive:false});
   }
   strip.addEventListener("pointerdown",start => {
-    const source = start.target.closest(".op-tile");
+    const source = start.target.closest(".op-tile,.unit-head");
     if (!source || !start.isPrimary || start.button !== 0) return;
     if (start.pointerType !== "mouse" && !start.target.closest(".grip")) return;
     const idx = Number(source.dataset.idx);
-    const group = source.closest(".roster-pair") ?? source.closest(".roster-member");
+    const group = source.closest(".unit-card") ?? source.closest(".roster-pair") ?? source.closest(".roster-member");
     const deck = strip.parentElement;
     const session = new AbortController();
     const options = {signal:session.signal};
@@ -52,9 +52,10 @@ export function installDrag(strip,drop,moveMember,removeMember) {
         const rect = tile.getBoundingClientRect();
         return x >= rect.left + rect.width / 2;
       }).length;
-      to = insertion > idx ? insertion - 1 : insertion;
+      const from = tiles.indexOf(group);
+      marker = tiles[insertion > from ? insertion - 1 : insertion];
+      to = marker === group ? idx : Number(marker.querySelector(".op-tile").dataset.idx);
       if (to === idx) return;
-      marker = tiles[to];
       marker.classList.add(to < idx ? "insert-left" : "insert-right");
     }
     function move(e) {

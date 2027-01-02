@@ -15,7 +15,7 @@
 比較先は現在の作業ツリーです。既定の比較元は `HEAD` です。過去の日本版実装・既存データ変更・削除も再現する場合は、対象更新の直前のコミットを指定します。作業ツリーが更新済みか確認してください。
 
 - `operator_data.json` と `operator_combat.json` のIDの和集合を調べます。職分変更や異格は別IDとして扱い、名前だけの変更は新規実装に数えません。
-- `skill_data.json` をスキルIDで突き合わせます。モジュール、素質、特性、攻撃力、職分、所属、スキルの変更と、欠落・不整合も表示します。`--json` にはスキルID、最終段階の数値キー（`skillKeys`）、モジュールIDを含めます。PR本文には比較元のSHAを埋めた実行コマンドが載ります。
+- `skill_data.json` をスキルIDで突き合わせます。モジュール、素質、特性、攻撃力、職分、所属、スキルの変更と、欠落・不整合も表示します。`--json` にはスキルID、最終段階の数値キー（`skillKeys`）、モジュールID、召喚物ID（`tokenIds`）を含めます。本人に変更がなくても、召喚物やその固有スキルが変わると親の「召喚物・罠」に表示します。PR本文には比較元のSHAを埋めた実行コマンドが載ります。
 - 説明文のキーワードは確認候補の目安です。新規IDはキーワードが無くても確認します。既存PRの自動マージ条件は維持します。確認結果の登録や計算機の自動修正は行いません。
 - 「S1 段別命中」などの表示は、複数倍率、連撃・追撃、複数属性、条件付き追加があるスキルの候補です。「説明の倍率変更Lv」は説明に現れる倍率キーが変わる境目です。焔狐竜オーキッドS1のように解放前からキーが存在する場合があるため、境目の前後の説明と命中数を確認します。
 - [reviewed_operators.txt](reviewed_operators.txt) は導入時点の443IDと、その後にレビューを終えたIDの一覧です。実機検証の認証リストではありません。掲載されていないIDは、SEEDがマージされても次回のレポートに残ります。既存IDの値変更は差分のある回に通知します。
@@ -28,6 +28,7 @@
 |---|---|---|
 | 通常攻撃と各スキル | 攻撃の有無、物理・術・確定・元素、セルフ加算、乗算、ヒット数、追加攻撃、初撃と継続1回、召喚物や防御力参照 | `skill_attack.rs`、`entry.rs`、[overrides.yaml](overrides.yaml) |
 | [段別命中の判定](HIT_GROUPS.md) | 同じ敵への命中数や倍率・属性の違い、解放Lv、排他的な段、段限定の貫通、追加ダメージの重複 | [hit_groups.yaml](hit_groups.yaml)、`hit_groups.rs`、`static/engine/hit_groups.js`、`e2e_hit_groups.mjs` |
+| 召喚物・罠 | 本人と子のどちらの攻撃力を使うか、スキルごとの召喚物IDと攻撃属性、専用モジュール補正、本人の通常攻撃を初期合計に含めるか。ダメージのない罠は対象外 | `summons.rs`、`static/engine/summon_catalog.js`、`static/engine/summons.js`、`e2e_companions.mjs` |
 | 素質と特性 | 解放条件、潜在やモジュール、常時・条件付き、回数・上限、排他、スキル確定、手動補正との重複 | `passives/`、`static/engine/passives.js` |
 | 複数の味方に及ぶ効果 | 全員、職業、★、国・組織・小隊、範囲、離陸、装着スキル、本人を含むか。本人と味方で数値が違う場合は差分だけを個別に残す | [buffers.yaml](buffers.yaml) の `conditional`、`tags.rs`、`conditional_source.rs`、`static/engine/buff_rules.js` |
 | 単体・鼓舞・敵の状態 | 抽選の1名は `individual`、参照元の攻撃力から付与する鼓舞は `inspire`、脆弱など同じ敵にかかる状態は共有して同種の最大値を確認 | `buffers.yaml`、`inspire.rs`、`static/engine/buffs.js`、`damage.js` |

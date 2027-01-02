@@ -143,6 +143,8 @@ export {
   resolveSpecialCurrentValue,
   makeDefaultRow,
 } from "./engine/entry.js";
+export { tokensFor } from "./engine/summon_catalog.js";
+export { linkedUnit, addSummon, addInitialSummon, isSummon, isSummonAttack, memberRange, replaceMember, selectSummonAttack, syncSummons } from "./engine/summons.js";
 export { attackOptions, hasHitGroups, hitGroups, setHitGroup } from "./engine/hit_groups.js";
 export {
   findModule,
@@ -176,6 +178,7 @@ export {
   matchesBuffSkill,
   activeRows,
   activeFormation,
+  buffRecipients,
   syncSkillBuffs,
   effectiveBuffLevels,
   computeEffectiveGlobalBuffLevels,
@@ -195,6 +198,7 @@ export {
 } from "./engine/inspire.js";
 export {
   computeRowDamage,
+  computeSlashes,
   computeTotal,
 } from "./engine/damage.js";
 export {
@@ -223,4 +227,4 @@ export {
 } from "./engine/suggest.js";
 export { aggregatePassives, cleanPassiveCustom, droneScale, passiveGroups, passiveGrowth, selectPassive, setPassiveCount } from "./engine/passives.js";
 export { buffTarget, enemyWeight, resolveEnemy } from "./engine/enemy.js";
-export { airborne, buffEligible, buffStackCount, buffStackLimit, buffModuleBonus, buffSecondary, receivesBuff, WIND_EYE_COST } from "./engine/buff_rules.js";
+export { airborne, buffEligible, summonBuffCondition, buffStackCount, buffStackLimit, buffModuleBonus, buffSecondary, receivesBuff, WIND_EYE_COST } from "./engine/buff_rules.js";

@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 
 const example = "/FrameKillCalculator?example=roster";
 const storageKey = "fkc-state-v1-sample-roster-2";
-const lineup = ["予願アンジェリーナ","ウァン","焔狐竜オーキッド"];
+const lineup = ["予願アンジェリーナ","ウァン","碁石","焔狐竜オーキッド"];
 
 export async function runRosterScenario(browser,baseUrl) {
   const page = await browser.newPage({viewport:{width:1120,height:800}});
@@ -12,8 +12,8 @@ export async function runRosterScenario(browser,baseUrl) {
   const errors = [];
   page.on("pageerror",e => errors.push(e.message));
   const loc = key => page.locator(key);
-  const card = i => loc(".op-tile").nth(i);
-  const charts = () => loc('.op-tile .tile-chart[aria-hidden=true] path').evaluateAll(paths => paths.map(p => p.getAttribute("d")));
+  const card = i => loc(".op-tile:not(.summon-member .op-tile)").nth(i);
+  const charts = () => loc('.job-chart[aria-hidden=true] path[stroke-linejoin]').evaluateAll(paths => paths.map(p => p.getAttribute("d")));
   const names = () => loc(".op-tile .tile-name").allTextContents();
   const selected = () => loc('.op-tile[aria-pressed=true] .tile-name').innerText();
   const damage = () => loc("#verdict-numbers").innerText();
@@ -45,8 +45,25 @@ export async function runRosterScenario(browser,baseUrl) {
     assert.deepEqual(await names(),["ブレイズ",...lineup.slice(1)]);
     await leadWithAngelina(page);
     assert.deepEqual(await names(),lineup);
+    assert.equal(await loc("#deck-tiles > div").count(),3);
+    const wang = loc(".unit-card:has(.summon-member)");
+    const power = wang.locator("[data-field=unit-power]");
+    const solo = wang.locator("[data-field=solo-group]");
+    const parts = () => wang.locator(".line-toggle").evaluateAll(nodes=>nodes.map(n=>n.getAttribute("aria-pressed")));
+    assert.deepEqual(await parts(),["false","true"]);
+    await power.click();
+    await page.reload();
+    await power.waitFor();
+    assert.equal(await power.getAttribute("aria-pressed"),"false");
+    await solo.click();
+    assert.equal(await loc("#verdict-numbers b").first().innerText(),await wang.locator(".unit-head b").innerText());
+    await solo.click();
+    assert.equal(await power.getAttribute("aria-pressed"),"false");
+    await power.click();
+    assert.deepEqual(await parts(),["false","true"]);
     const sky = await charts();
-    assert.equal(new Set(sky).size,3,"編成例の3人の星図が見分けられる");
+    assert.equal(sky.length,3);
+    assert.equal(new Set(sky).size,2,"同じ職業には同じ星図を使う");
     const original = await damage();
     const anchors = await position();
     assert.equal(await selected(),lineup[0]);
@@ -111,8 +128,8 @@ export async function runRosterScenario(browser,baseUrl) {
     const right = await card(2).boundingBox();
     await page.mouse.move(right.x+right.width-4,right.y+14,{steps:7});
     await page.mouse.up();
-    assert.deepEqual(await names(),[lineup[1],lineup[2],lineup[0]]);
-    assert.deepEqual(await charts(),[sky[1],sky[2],sky[0]],"ドラッグしても星図は本人に対応する");
+    assert.deepEqual(await names(),[...lineup.slice(1),lineup[0]]);
+    assert.deepEqual(await charts(),[...sky.slice(1),sky[0]],"ドラッグしても星図は本人に対応する");
     assert.equal(await damage(),original);
     await card(2).press("Alt+ArrowLeft");
     await card(1).press("Alt+ArrowLeft");
@@ -121,29 +138,29 @@ export async function runRosterScenario(browser,baseUrl) {
     assert.deepEqual(await position(),anchors);
     await page.waitForFunction(key=>{
       const rows = JSON.parse(localStorage.getItem(key))?.rows;
-      return rows?.length === 3 && rows[0].opId === "char_1015_aglna2" && rows[2].opId.includes("orchd2");
+      return rows?.length === 4 && rows[0].opId === "char_1015_aglna2" && rows[2].opId.endsWith("_stone1") && rows[3].opId.includes("orchd2");
     },storageKey);
     await page.reload();
     await card(2).waitFor();
     assert.deepEqual(await names(),lineup);
-    await card(1).click();
+    await loc(".summon-member .op-tile").click();
     await drag(0);
     await overBin();
     await page.mouse.up();
-    assert.equal(await selected(),lineup[1]);
+    assert.equal(await selected(),lineup[2]);
     assert.doesNotMatch(await loc("#enemy-plate").innerText(),/反重力/);
     assert.equal(await loc("#buff-tile .tile-value").innerText(),"0件");
     await loc(".board-key").click();
     assert.equal(await pop.locator('.stone-cell[aria-pressed=true]').count(),3);
     await pop.locator('[data-cell="9"]').click();
     assert.equal(await pop.locator('.stone-cell[aria-pressed=true]').count(),4);
-    assert.match(await pop.locator(".member-total").innerText(),new RegExp(await card(0).locator(".tile-value").innerText()));
+    assert.match(await pop.locator(".member-total").innerText(),new RegExp(await loc(".summon-member .tile-value").innerText()));
     await close();
     await undo();
     assert.deepEqual(await names(),lineup);
     assert.match(await loc("#enemy-plate").innerText(),/反重力/);
     assert.equal(await loc("#buff-tile .tile-value").innerText(),"1件");
-    await card(1).click();
+    await loc(".summon-member .op-tile").click();
     await loc(".board-key").click();
     assert.equal(await pop.locator('.stone-cell[aria-pressed=true]').count(),4,"復元で他のメンバーの編集を巻き戻さない");
     await close();
@@ -155,7 +172,7 @@ export async function runRosterScenario(browser,baseUrl) {
     await close();
     assert.equal(await loc("#global-buffs-section").isVisible(),true);
     await card(0).click();
-    for (let remaining=2;remaining>=0;remaining--) {
+    for (const remaining of [3,1,0]) {
       await page.click(".roster-remove");
       assert.equal(await loc(".op-tile").count(),remaining);
     }
@@ -177,7 +194,7 @@ export async function runRosterTouchScenario(browser,baseUrl) {
   const errors = [];
   page.on("pageerror",e => errors.push(e.message));
   const loc = key => page.locator(key);
-  const cards = loc(".op-tile");
+  const cards = loc(".op-tile:not(.summon-member .op-tile)");
   const strip = loc("#deck-tiles");
   const touch = await page.context().newCDPSession(page);
   const send = (type,x,y) => touch.send("Input.dispatchTouchEvent",{
@@ -200,14 +217,19 @@ export async function runRosterTouchScenario(browser,baseUrl) {
     const grip = cards.last().locator(".grip");
     await swipe(grip,0,-50);
     assert.equal(await cards.count(),4);
-    await swipe(grip,0,77,true);
+    const distance = await grip.evaluate(el=>{
+      const box = el.getBoundingClientRect();
+      return document.querySelector("#deck").getBoundingClientRect().bottom + 40 - box.y - box.height/2;
+    });
+    await swipe(grip,0,distance,true);
     assert.equal(await cards.count(),4);
     assert.equal(await loc(".roster-drop").isVisible(),false);
-    await swipe(grip,0,77);
+    await swipe(grip,0,distance);
     assert.equal(await cards.count(),3);
     await page.getByRole("button",{name:"元に戻す"}).tap();
     await cards.nth(3).waitFor();
     const scroll = () => strip.evaluate(el => el.scrollLeft);
+    await cards.nth(2).scrollIntoViewIfNeeded();
     const before = await scroll();
     await swipe(cards.nth(2),110,6);
     assert.equal(await cards.count(),4);
@@ -234,7 +256,7 @@ export async function runFollowUpScenario(browser,baseUrl) {
   const first = s => loc(s).first();
   const total = async () => Number((await first("#verdict-numbers b").innerText()).replaceAll(",",""));
   const close = () => page.keyboard.press("Escape");
-  const owner = loc(".roster-pair .tile-name");
+  const owner = loc(".unit-card:has(.follow-main) .unit-head .tile-name");
   try {
     await page.goto(baseUrl+example);
     await first(".follow-add").waitFor();
@@ -252,13 +274,14 @@ export async function runFollowUpScenario(browser,baseUrl) {
     assert.equal(await owner.innerText(),name);
     assert.equal(await loc(".bar-track .bar-seg").count(),2);
     assert.equal(await first(".op-tile .tile-value").innerText(),own.toLocaleString("en-US"));
-    assert.equal(await loc(".roster-pair").evaluate(e => {
-      const end = e.querySelector(".roster-member").getBoundingClientRect().right;
-      const join = e.getBoundingClientRect().left + parseFloat(getComputedStyle(e,"::before").left);
-      return e.offsetWidth<=e.parentElement.clientWidth && Math.abs(end-join)<1;
+    assert.equal(await loc(".unit-card:has(.follow-main)").evaluate(e => {
+      const end = e.querySelector(".unit-line").getBoundingClientRect().bottom;
+      const join = e.querySelector("[data-kind=追撃]").getBoundingClientRect().top;
+      return e.offsetWidth<=e.parentElement.clientWidth && Math.abs(end-join)<2;
     }),true);
-    await loc(".follow-actions button").last().tap();
+    await loc("[data-field=unit-follow]").tap();
     const field = key => loc('.follow-settings:popover-open [data-field="'+key+'"]');
+    assert.equal(await field("slashMode").count(),0);
     await field("slashCount").selectOption("2");
     await field("slashAtk1").pressSequentially("2000");
     assert.equal(await field("slashAtk1").inputValue(),"2000");
@@ -266,8 +289,35 @@ export async function runFollowUpScenario(browser,baseUrl) {
     const combined = await total();
     assert.ok(combined>own+delta);
     await close();
-    await first(".follow-actions button").tap();
-    assert.equal(await total(),own);
+    const body = loc(".unit-card:has(.follow-main) [data-kind=本人] .line-toggle");
+    const slash = first("[data-field=switch-slash]");
+    const check = async (personal,follow,damage) => {
+      assert.equal(await body.getAttribute("aria-pressed"),String(personal));
+      assert.equal(await slash.getAttribute("aria-pressed"),String(follow));
+      assert.equal(await total(),damage);
+      assert.equal(await loc(".bar-track .bar-seg").count(),Number(personal)+Number(follow));
+      assert.equal(await loc(".unit-card:has(.follow-main) .unit-isolate").getAttribute("aria-pressed"),"true");
+    };
+    await check(true,true,combined);
+    await body.tap();
+    const slashOnly = Number((await loc(".follow-main b").innerText()).replaceAll(",",""));
+    assert.ok(Math.abs(own+slashOnly-combined)<=1 && slashOnly>0);
+    await check(false,true,slashOnly);
+    await page.reload();
+    await loc(".follow-main").waitFor();
+    await check(false,true,slashOnly);
+    await slash.tap();
+    await check(false,false,0);
+    await body.tap();
+    await check(true,false,own);
+    await body.tap();
+    await check(false,false,0);
+    await slash.tap();
+    await check(false,true,slashOnly);
+    await body.tap();
+    await check(true,true,combined);
+    await slash.tap();
+    await check(true,false,own);
     await page.evaluate(() => Object.defineProperty(navigator,"clipboard",{configurable:true,
       value:{writeText:async text => {window.followShare = text;}}}));
     await page.locator("#share-url-btn").press("Enter");
@@ -277,10 +327,10 @@ export async function runFollowUpScenario(browser,baseUrl) {
     await page.goto(url);
     await loc(".follow-main").waitFor();
     assert.equal(await total(),own);
-    await first(".follow-actions button").tap();
+    await first("[data-field=switch-slash]").tap();
     assert.equal(await total(),combined);
     await first(".op-tile").press("Alt+ArrowRight");
-    assert.equal(await loc(".op-tile").nth(1).locator(".tile-name").innerText(),name);
+    assert.equal(await loc(".op-tile:not(.summon-member .op-tile)").nth(1).locator(".tile-name").innerText(),name);
     assert.equal(await owner.innerText(),name);
     await loc(".roster-actions [data-action=dup-row]").click();
     assert.equal(await loc(".follow-main").count(),2);
@@ -293,7 +343,7 @@ export async function runFollowUpScenario(browser,baseUrl) {
     assert.equal(await loc(".follow-main").count(),0);
     assert.equal(await total(),own);
     assert.deepEqual(errors,[]);
-    console.log("PASS  凛御S2 追撃の追加・試算・個別OFF・共有・Solo・並べ替え・複製・削除");
+    console.log("PASS  凛御S2 追撃の追加・試算・本人と斬撃の独立切替・共有・Solo・並べ替え・複製・削除");
   } finally { await page.close(); }
 }
 
@@ -333,14 +383,14 @@ export async function runAttackPickerScenario(browser,baseUrl) {
     await loc(".follow-add").first().click();
     await loc(".follow-picker:popover-open .follow-list button").click();
     await picker(0).selectOption({index:2});
-    assert.equal(await loc(".ice-seal").count(),1);
+    assert.equal(await loc("[data-kind=追撃]").count(),1);
     assert.equal(await seal(0).evaluate(e => e.getAnimations({subtree:true}).length),0);
     assert.ok(await picker(0).evaluate(e => e.getBoundingClientRect().bottom <=
-      e.closest(".roster-member").querySelector(".member-controls").getBoundingClientRect().top));
+      e.closest(".unit-card").querySelector(".unit-tools").getBoundingClientRect().top));
     await page.reload();
     await picker(0).waitFor();
     assert.equal(await seal(0).getAttribute("data-skill"),"S2");
-    assert.equal(await loc(".ice-seal").count(),1);
+    assert.equal(await loc("[data-kind=追撃]").count(),1);
     assert.deepEqual(errors,[]);
     console.log("PASS  編成の星環・キーボード・別の行の変更・攻撃方法との同期・追撃の保持・動きの軽減");
   } finally { await page.close(); }

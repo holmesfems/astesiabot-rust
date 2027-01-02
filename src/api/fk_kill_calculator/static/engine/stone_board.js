@@ -44,7 +44,7 @@ export function resolveStoneBoardValues(op, entry, row) {
     moduleId: effectiveModuleId(op, row),
     moduleLevel: row.moduleLv,
   };
-  const board = entry.stoneBoard;
+  const board = entry.stoneBoard ?? entry.stoneLine;
   return {
     damagePerStack: resolveTalentTableValue(board.damagePerStack, levels),
     resPenPerStack: resolveTalentTableValue(board.resPenPerStack, levels),

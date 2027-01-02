@@ -289,10 +289,33 @@ pub struct PhaseAtk {
     pub atk_max: f64,
 }
 
+/// 本人と異なる成長曲線を持つ召喚物。解放条件とスキル・素質の説明は親を参照する。
+#[derive(Serialize, Clone, Debug)]
+#[serde(rename_all = "camelCase")]
+pub struct CatalogSummon {
+    pub id: String,
+    pub name: String,
+    pub phases: Vec<PhaseAtk>,
+    pub cost_by_elite: Vec<f64>,
+    pub skill_atk_by_level: std::collections::BTreeMap<String, Vec<f64>>,
+    pub modules: Vec<CatalogModule>,
+    pub trap: bool,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub is_atk_by_module_level: Vec<f64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub advanced_atk: Option<f64>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub trap_scale_by_level: Vec<f64>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub inspire_by_potential: Vec<f64>,
+}
+
 /// オペレーター1名分のカタログエントリ。
 #[derive(Serialize, Clone, Debug)]
 #[serde(rename_all = "camelCase")]
 pub struct CatalogOperator {
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub summons: Vec<CatalogSummon>,
     pub id: String,
     pub name: String,
     pub tags: Vec<String>,

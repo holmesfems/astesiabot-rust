@@ -178,7 +178,7 @@ export async function runEnemyBookScenario(browser,baseUrl) {
       assert.equal(await guest.locator(".plate-name .target-name").innerText(),"メフィスト");
       assert.match(await guest.locator("#enemy-plate").innerText(),/重量 -1 → -2/);
       assert.equal(await guest.locator("#enemy-weight").inputValue(),"-1");
-      assert.equal(await guest.locator(".roster-member.solo .tile-name").innerText(),"ウァン");
+      assert.equal(await guest.locator(".unit-card:has([data-field=solo][aria-pressed=true]) .unit-head .tile-name").innerText(),"ウァン");
       assert.equal(await guest.locator("#verdict-numbers b").first().innerText(),await loc("#verdict-numbers b").first().innerText());
     } finally { await guest.close(); }
     await open();

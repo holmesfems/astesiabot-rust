@@ -2,7 +2,7 @@
 import { openBaseForm } from "./e2e_base.mjs";
 import assert from "node:assert/strict";
 import {
-  attackEntries, attackOptions, computeTotal, dropStaleRows, hasHitGroups, hitGroups,
+  attackEntries, attackOptions, computeTotal, dropStaleRows, hasHitGroups, hitGroups, replaceMember,
   makeDefaultExtraParts, makeDefaultRow, resolveEntryValues, setHitGroup,
 } from "./static/engine.js";
 
@@ -16,13 +16,25 @@ export function verifyHitGroups(catalog) {
     for (const [i,entry] of attackEntries(op).entries()) {
       if (!hasHitGroups(entry)) continue;
       const id = entry.skill.id;
-      assert.equal(attackOptions(op).find(opt => opt.e.skillNum === entry.skillNum).i,i, id);
+      const first = attackOptions(op).find(opt => opt.e.skillNum === entry.skillNum);
+      if (id === "skchr_rfrost_2") {
+        // 新規は本人の追加射撃と罠の2行。旧段別も保存した状態からそのまま再編集できる。
+        assert.equal(first.e.ownerAttack,true);
+        assert.equal(attackOptions(op,i).find(opt => opt.e.skillNum === entry.skillNum).i,i);
+      } else assert.equal(first.i,i,id);
       const base = makeDefaultRow(op,i);
       find.set(id,{entry,base});
       for (let lv = 1; lv <= entry.multiplierByLevel.length; ++lv) {
         levels++;
         const row = { ...base, ...resolveEntryValues(entry,lv), skillLevel:lv, extraParts:makeDefaultExtraParts(entry,lv) };
         const compute = (input = row) => computeTotal(catalog,[input],neutral).results[0];
+        if (id === "skchr_rfrost_2") {
+          const pair = [];
+          const owner = {...makeDefaultRow(op,first.i),skillLevel:lv,...resolveEntryValues(first.e,lv)};
+          replaceMember(pair,0,op,owner);
+          assert.equal(pair.length,2);
+          close(computeTotal(catalog,pair,neutral).total,compute().rowDamage);
+        }
         const groups = hitGroups(entry,row);
         assert.equal(compute().parts.filter(p => p.group).length,groups.length,id);
         for (const g of groups) setHitGroup(entry,row,g.i,false);
@@ -114,10 +126,12 @@ export async function runHitGroupScenario(browser,baseUrl) {
       await loc(".follow-add").click();
       await loc(".follow-list button").click();
     }
-    await loc(".follow-main").click();
-    if (mode === "off") return loc(".follow-remove").click();
-    await loc('.flyout:popover-open [data-field="slashMode"]').selectOption(mode);
-    await page.keyboard.press("Escape");
+    if (mode === "off") {
+      await loc(".follow-main").click();
+      return loc(".follow-remove").click();
+    }
+    const own = loc(".unit-card:has(.follow-main) [data-kind=本人] .line-toggle");
+    if ((await own.getAttribute("aria-pressed") === "true") !== (mode === "add")) await own.click();
   };
   try {
     await page.goto(lab + "?quick=1");
@@ -130,6 +144,7 @@ export async function runHitGroupScenario(browser,baseUrl) {
     assert.ok(Math.abs(full-first-second) <= 1);
     for (const width of [1200,390,320]) {
       await page.setViewportSize({width,height:920});
+      await check(1).scrollIntoViewIfNeeded();
       const before = await positions();
       await check(1).uncheck();
       assert.equal(await total(),first);

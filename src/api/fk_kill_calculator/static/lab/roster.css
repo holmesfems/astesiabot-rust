@@ -300,3 +300,32 @@
 @media(forced-colors:active) {
   .roster-seal,.ice-seal {color:ButtonText;--seal-core:Canvas;forced-color-adjust:none}
 }
+
+/* 召喚物は同じ星図と薄緑の連結線で親に対応させる。 */
+.summon-member .op-tile {
+  background:radial-gradient(ellipse at 30% 0%,#20625e61,transparent 80%),linear-gradient(110deg,#153348,#152638);
+}
+.summon-member .op-tile[aria-pressed=true] {background:linear-gradient(112deg,#19525e,#16354a)}
+.summon-member::before {
+  content:"";position:absolute;right:100%;top:var(--seal-top);width:7px;height:2px;z-index:1;
+  background:#8ae1cd;box-shadow:0 0 5px #5bdbc6a8;pointer-events:none;
+}
+.summon-member .tile-heading {justify-content:flex-start;align-items:center;gap:4px}
+.summon-tag {
+  flex:none;background:#69dfc51f;color:#92eed8;font-size:10px;font-weight:500;
+  padding:2px 4px;border-radius:3px;line-height:1.25;
+}
+.summon-button {color:#96e5d7}
+.roster-seal .seal-kind {display:none}
+@container member (max-width:202px) {
+  .summon-member:has(.seal-kind) .summon-tag {display:none}
+  .summon-member .roster-seal .seal-kind {display:block;color:#a2efdf;background:#133944}
+  .summon-member .roster-seal small {max-width:calc(100% + 4px);font-size:9px;padding-inline:2px}
+}
+.summon-owner .op-tile .tile-value {color:var(--faint);font-size:13px;font-weight:500}
+@container member (max-width:170px) {
+  .summon-member .tile-heading {gap:2px}
+  .summon-tag {font-size:9px;padding:1px 2px}
+  .summon-member .tile-name {font-size:11.5px}
+  .summon-member:has(.seal-kind) .tile-name {font-size:clamp(10px,6.6cqi,11px);letter-spacing:0}
+}

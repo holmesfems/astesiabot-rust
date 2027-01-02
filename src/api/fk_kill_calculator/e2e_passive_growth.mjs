@@ -104,15 +104,15 @@ export async function runPassiveGrowthScenario(browser,baseUrl) {
     const y = (await potential.boundingBox()).y;
     await potential.selectOption("3");
     assert.equal(await damage(),10302);
-    assert.equal(await rowField("potential").inputValue(),"3");
+    assert.match(await page.innerText(".operator-field .field-summary"),/潜在4/);
     assert.equal(await potential.evaluate(el => document.activeElement === el),true);
     assert.match(await pop.locator(".passive-stones").innerText(),/\+13%[\s\S]*術耐性12無視/);
     await mod.selectOption("uniequip_002_wang:2");
     assert.equal(await damage(),9600);
-    assert.equal(await rowField("moduleLv").inputValue(),"2");
+    assert.match(await page.innerText(".operator-field .field-summary"),/X Lv2/);
     await mod.selectOption("");
     assert.equal(await damage(),7942);
-    assert.equal(await rowField("moduleId").inputValue(),"");
+    assert.match(await page.innerText(".operator-field .field-summary"),/モジュールなし/);
     assert.ok(Math.abs((await potential.boundingBox()).y-y)<1, "説明の長さが変わっても選択位置を維持");
     await page.waitForFunction(() => {
       const row = JSON.parse(localStorage.getItem("fkc-state-v1-example-wang"))?.rows[0];
@@ -123,14 +123,18 @@ export async function runPassiveGrowthScenario(browser,baseUrl) {
     await potential.waitFor();
     assert.deepEqual([await potential.inputValue(),await mod.inputValue(),await damage()],["3","",7942]);
     await close();
-    await open("growth");
+    await page.click(".summon-source");
+    assert.equal(await rowField("potential").inputValue(),"3");
+    assert.equal(await rowField("moduleId").inputValue(),"");
     await rowField("potential").selectOption("5");
     await rowField("moduleId").selectOption("uniequip_002_wang");
     await rowField("moduleLv").selectOption("3");
     assert.equal(await damage(),11122);
     await rowField("level").fill("59");
-    assert.match(await page.locator(".stone-talent").textContent(),/\+12%/);
     await close();
+    await page.click(".summon-member .op-tile");
+    await section("traits");
+    assert.match(await page.locator(".stone-talent").textContent(),/\+12%/);
     await open("passive-talent2");
     assert.equal(await mod.inputValue(),"uniequip_002_wang:3");
     assert.equal(await potential.inputValue(),"5");
@@ -156,6 +160,26 @@ export async function runPassiveGrowthScenario(browser,baseUrl) {
     assert.match(await pop.innerText(),/Y Lv2・3で変化/);
     await mod.selectOption("uniequip_002_ulpia:3");
     assert.equal(await rowField("moduleId").inputValue(),"uniequip_002_ulpia");
+
+    await close();
+    await page.fill("[data-field=opName]","ケルシー");
+    await page.locator(".quick-list").getByRole("button",{name:"ケルシー 素質2",exact:true}).click();
+    const summary = page.locator(".attack-summary");
+    await section("traits");
+    await open("passive-talent2");
+    await mod.selectOption("uniequip_002_kalts:3");
+    await potential.selectOption("5");
+    assert.match(await summary.innerText(),/1 Hit\s*確定ダメージ\s*固定 1,700/);
+    assert.doesNotMatch(await summary.innerText(),/特化|術|攻撃倍率/);
+    await potential.selectOption("0");
+    assert.match(await summary.innerText(),/固定 1,500/);
+    await mod.selectOption("uniequip_002_kalts:2");
+    assert.match(await summary.innerText(),/固定 1,200/);
+    await close();
+    await open("auto");
+    assert.equal(await pop.locator("[data-field=skillLevel], [data-field=dmgType], [data-field=selfPct]").count(),0);
+    await pop.locator("[data-field=multiplier]").fill("150");
+    assert.match(await summary.innerText(),/補正倍率 150%/);
 
     await openBaseForm(page, baseUrl + "/FrameKillCalculator");
     await page.click("#add-row-btn");
