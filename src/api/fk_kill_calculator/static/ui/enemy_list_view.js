@@ -20,10 +20,11 @@ export function enemyHeading(profile) {
   return `${code ? `<span class="target-code">${esc(code)}</span> ` : ""}<strong class="target-name">${esc(enemyTitle(profile))}</strong>`;
 }
 
-export function renameEnemyForm() {
+export function renameEnemyForm(candidates) {
   return `<form class="enemy-rename" data-role="rename-enemy">
-    <label>敵の名前<input type="text" id="enemy-name" data-field="enemy-name" maxlength="48" required autocomplete="off" value="${esc(stagePicker.renameText)}"></label>
+    <label>敵の名前<input type="text" id="enemy-name" data-field="enemy-name" maxlength="48" required autocomplete="off" placeholder="名前で検索・自由入力" aria-controls="enemy-suggestions" value="${esc(stagePicker.renameText)}"></label>
     <button type="submit">決定</button><button type="button" data-action="enemy-back">戻る</button>
+    <div id="enemy-suggestions">${candidates}</div>
     ${state.enemySource ? '<button type="button" class="detach-stage" data-action="clear-stage">数値を残してステージの参照を外す</button>' : ""}
   </form>`;
 }

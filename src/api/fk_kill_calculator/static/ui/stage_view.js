@@ -24,6 +24,38 @@ function difficultyLabel(difficulty) {
   return Object.hasOwn(DIFFICULTY_LABELS,difficulty) ? DIFFICULTY_LABELS[difficulty] : difficulty;
 }
 
+function nameKey(s) {
+  return s.normalize("NFKC").toLowerCase().replace(/\s/g,"")
+    .replace(/[ぁ-ゖ]/g, ch => String.fromCharCode(ch.charCodeAt(0) + 96));
+}
+
+export function renderEnemySuggestions() {
+  const {nameIndex, nameQuery, nameError} = stagePicker;
+  const query = nameKey(nameQuery);
+  if (!query) return "";
+  if (nameError) return '<p class="field-hint" role="alert">候補を読み込めませんでした。再入力で再試行します</p>';
+  if (!nameIndex) return '<p class="field-hint">敵を検索中…</p>';
+  const matches = nameIndex.filter(({name,index}) => nameKey(name).includes(query) || nameKey(index || "") === query);
+  const rank = ({name,index}) => {
+    const key = nameKey(name);
+    if (key === query || nameKey(index || "") === query) return 0;
+    return key.startsWith(query) ? 1 : 2;
+  };
+  matches.sort((a,b) => rank(a) - rank(b) || +a.stages[0].mainland - +b.stages[0].mainland);
+  return matches.map(({name,stages,index}) => {
+    const button = (s, primary) => {
+      const code = [s.mainland && "大陸版",s.code,s.difficulty !== "normal" && difficultyLabel(s.difficulty)].filter(Boolean).join(" ");
+      const stats = `HP ${fmtInt(s.hp)}　防御 ${s.def}　術耐性 ${s.res}`;
+      return `<button type="button" data-action="suggest-enemy" data-stage-id="${escapeHtml(s.stage)}" data-enemy-id="${escapeHtml(s.enemy)}"
+        aria-label="${escapeHtml(name + " " + code + " " + stats)}" title="${escapeHtml(code + " " + stats)}">
+        ${primary ? `<strong>${escapeHtml(name)} <em>${escapeHtml(index || "")}</em></strong><small>${stats}</small>`
+          : `<span>${escapeHtml(code)}</span>`}</button>`;
+    };
+    return `<div class="enemy-suggestion">${button(stages[0],true)}
+      <div class="suggestion-stages">${stages.map(s => button(s,false)).join("")}</div></div>`;
+  }).join("");
+}
+
 function countLabel(e) {
   if (!e.count_varies) return `×${e.count}`;
   return e.count > 0 ? `×${e.count}以上` : "数は変動";
@@ -127,7 +159,7 @@ function currentTarget() {
   const subtitle = source && [source.name || (!source.code && source.stageId), !variants && difficultyLabel(source.difficulty),
     state.enemyName && source.enemyName !== state.enemyName && source.enemyName].filter(Boolean).join(" ・ ");
   const details = picked && describeModifiers(picked.modifiers);
-  const title = mode === "rename" ? renameEnemyForm() :
+  const title = mode === "rename" ? renameEnemyForm(renderEnemySuggestions()) :
     `<div class="enemy-line target-identity">
       <button type="button" class="target-edit" data-action="rename-enemy" data-field="rename-enemy" title="敵の名前を変更">
         ${enemyHeading(state)} <svg aria-label="名前を変更" viewBox="0 0 24 24"><path d="m4 16 12-12 4 4-12 12H4z M13 7l4 4"/></svg>

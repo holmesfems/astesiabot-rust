@@ -18,12 +18,9 @@ import {
   moduleUsable,
   resolveConditionalValue,
   resolveEntryValues,
-  resolveSpecialCurrentValue,
   resolveStoneBoardValues,
   skillLevelWarning,
   skillUnlockWarning,
-  specialAddCanApply,
-  specialUiState,
   valueAtLevel,
 } from "../engine.js";
 import { buffValueLabel, renderIndividualBuffLevels, renderRowPotentialSelect, skillLevelOptionLabel } from "./buff_view.js";
@@ -37,7 +34,6 @@ import {
   buffLevelsState,
   catalog,
   formation,
-  specialDescOpenIdx,
   autoOpenIdx,
   sourceCfg,
   state,
@@ -177,85 +173,6 @@ function renderConditionalStatusLine(r) {
     return `<span class="cond-applies">${c.value ? "✓ " : ""}${escapeHtml(c.name)} ${escapeHtml(value)}</span>`;
   });
   return `<p class="row-conditional-status">条件付き: ${parts.join(" ")}</p>`;
-}
-
-// entry.special.requiresModule(加算系)が指すモジュールの表示名("X"等)をop.modulesから
-// 引く。見つからなければ"X"にフォールバックする(該当モジュールは大抵種別Xのため)。
-function moduleTypeNameFor(op, moduleId) {
-  const m = op && op.modules.find((mm) => mm.id === moduleId);
-  return m ? m.typeName : "X";
-}
-
-// mulMultiplier(素質値テーブル)が現在の行の昇進で未解放(全潜在0)な間の
-// 最小昇進を求める("素質は昇進<N>で解放"ヒント用)。見つからない(理論上起きない)場合は
-// テーブルの行数(=最大昇進+1)を返す。
-function minEliteForMulMultiplier(table) {
-  const rows = (table && table.valuesByEliteAndPotential) || [];
-  const idx = rows.findIndex((r) => r.some((v) => v > 0));
-  return idx >= 0 ? idx : rows.length;
-}
-
-// 特殊強化のヒント文。加算系(requiresModule)がモジュール条件を満たさない間は
-// 「特殊強化「<label>」はモジュール<X> Lv<N>以上で有効」、乗算系(mulMultiplier。素質値テーブル参照)が
-// 素質未解放の間は「特殊強化「<label>」は素質が昇進<N>で解放」を出す(`specialUiState`と同じ優先順位:
-// requiresModuleを先に判定する)。
-// モジュール自体が現在の昇進/レベルで装備できない間は、実データ(unlockPhase/
-// unlockLevel)から「昇進<X> Lv<Y>以上で装備可能」を示す。装備はできているが
-// モジュールLv側の条件(addSelfAtkPctByModuleLevelの最初の非ゼロ要素)を
-// 満たさない間は従来どおり「モジュール<X> Lv<N>以上で有効」を示す。
-function specialHintText(op, entry, row) {
-  const sp = entry.special;
-  if (sp.requiresModule && !specialAddCanApply(op, entry, row)) {
-    const module = findModule(op, sp.requiresModule);
-    const typeName = module ? module.typeName : moduleTypeNameFor(op, sp.requiresModule);
-    if (module && !moduleUsable(module, row.elite, row.level)) {
-      return `特殊強化「${sp.label}」はモジュール${typeName}（昇進${module.unlockPhase} Lv${module.unlockLevel}以上で装備可能）が必要`;
-    }
-    const arr = sp.addSelfAtkPctByModuleLevel || [];
-    const nonZeroIdx = arr.findIndex((v) => v > 0);
-    const minLv = nonZeroIdx >= 0 ? nonZeroIdx + 1 : 1;
-    return `特殊強化「${sp.label}」はモジュール${typeName} Lv${minLv}以上で有効`;
-  }
-  if (sp.mulMultiplier) {
-    return `特殊強化「${sp.label}」は素質が昇進${minEliteForMulMultiplier(sp.mulMultiplier)}で解放`;
-  }
-  return "";
-}
-
-// ⓘ説明文の末尾に付ける「現在: +N%」/「現在: ×N」。
-function specialCurrentValueText(op, entry, row) {
-  const cur = resolveSpecialCurrentValue(op, entry, row);
-  if (!cur) return "";
-  return cur.kind === "mul" ? `現在: ×${trimNum(cur.value)}` : `現在: +${fmtPct(cur.value)}%`;
-}
-
-// 「特殊強化: <label>」チェックボックス + ⓘ説明文トグル。
-// entry.specialが無いスキルは何も出さない。加算系(requiresModule)でモジュール条件を
-// 満たさない間、乗算系(mulMultiplier。素質値テーブル参照)で
-// 素質が未解放の間は、それぞれチェックボックスの代わりにヒントを出す
-// (`specialUiState`が判定する)。
-function renderSpecialCheckbox(op, entry, row, idx) {
-  if (!entry || !entry.special) return "";
-  const sp = entry.special;
-  if (row.slashMode === "only" && !sp.requiresModule) return "";
-  const uiState = specialUiState(op, entry, row);
-  const descOpen = specialDescOpenIdx.has(idx);
-  const descText = [sp.description, specialCurrentValueText(op, entry, row)].filter(Boolean).join(" / ");
-  const infoBtn = sp.description
-    ? `<button type="button" class="special-info-btn" data-action="toggle-special-desc" data-idx="${idx}" aria-expanded="${descOpen}" title="${escapeHtml(descText)}">ⓘ</button>`
-    : "";
-  const descBlock = descOpen && sp.description ? `<p class="special-desc">${escapeHtml(descText)}</p>` : "";
-
-  if (uiState === "hint") {
-    return `<div class="row-field"><p class="special-hint">${escapeHtml(specialHintText(op, entry, row))}${infoBtn}</p>${descBlock}</div>`;
-  }
-  return `<div class="row-field">
-    <div class="special-line"><label class="check-label">
-      <input type="checkbox" data-role="row" data-field="specialOn" data-idx="${idx}" ${row.specialOn !== false ? "checked" : ""}>
-      特殊強化: ${escapeHtml(sp.label)}
-    </label>${infoBtn}</div>
-    ${descBlock}
-  </div>`;
 }
 
 // 発生元の育成とON/OFFは編成で共有。受け取り先では有効な候補と、休止中の指定だけを示す。
@@ -764,7 +681,6 @@ export function renderRowExpanded(row, idx, singleConflicts, r) {
       ${renderBuffHeader(r,row,idx)}
       ${renderIndividualBuffChips(row, idx, singleConflicts)}
       ${renderConditionalStatusLine(r)}
-      ${renderSpecialCheckbox(op, entry, row, idx)}
       <div class="row-grid2">
         <label>追加の攻撃力 +%
           <input type="number" step="any" data-role="row" data-field="buffPct" data-idx="${idx}" value="${fmtPct(row.buffPct, 3)}">
