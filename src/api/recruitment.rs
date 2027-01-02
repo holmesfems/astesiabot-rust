@@ -124,11 +124,11 @@ fn attach_update_notice(
 pub(super) fn legacy_host_reply(base: &str) -> TagReplyData {
     let link = format!("{base}{SHORTCUT_PATH}");
     let message = format!(
-        "このショートカットの送信先は使えなくなりました。お手数ですが、新しい版に入れ替えてください。\n{link}\n\
+        "このショートカットは古くなったため使えません。お手数ですが、下のリンクをSafariで開いて、新しいショートカットを入れ直してください（中のURLの書き換えでは直りません）。\n{link}\n\
          Apple Intelligence 非対応の機種はこちら：\n{base}{SHORTCUT_LITE_PATH}"
     );
     TagReplyData {
-        title: "送信先が変わりました".to_string(),
+        title: "ショートカットの入れ直しが必要です".to_string(),
         reply: message.clone(),
         tag_count: 0,
         update: Some(ShortcutUpdate {
@@ -459,7 +459,7 @@ mod tests {
     fn legacy_host_reply_asks_to_replace_shortcut() {
         let r = legacy_host_reply("https://astesiabot.com");
         let message = format!(
-            "このショートカットの送信先は使えなくなりました。お手数ですが、新しい版に入れ替えてください。\n{LINK}\n\
+            "このショートカットは古くなったため使えません。お手数ですが、下のリンクをSafariで開いて、新しいショートカットを入れ直してください（中のURLの書き換えでは直りません）。\n{LINK}\n\
              Apple Intelligence 非対応の機種はこちら：\nhttps://astesiabot.com/shortcut/recruitment-lite"
         );
         assert_eq!(r.reply, message);
