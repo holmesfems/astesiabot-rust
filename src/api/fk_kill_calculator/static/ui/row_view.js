@@ -46,6 +46,12 @@ function entryOptionLabel(entry) {
   return entry.variantLabel ? `${label} / ${entry.variantLabel}` : label;
 }
 
+export function attackOptionHtml(op,row,options = attackOptions(op,row.entryIdx)) {
+  const basicLabel = op.basicDamageType === null ? "手入力（通常攻撃ダメージなし）" : "通常攻撃・手入力";
+  return `<option value="${BASIC_ATTACK}"${row.entryIdx === BASIC_ATTACK ? " selected" : ""}>${basicLabel}</option>` +
+    options.map(({ e, i }) => `<option value="${i}"${i === row.entryIdx ? " selected" : ""}>${escapeHtml(entryOptionLabel(e))}${i < op.fkEntries.length ? " 【FK】" : ""}</option>`).join("");
+}
+
 export function operatorDatalist() {
   return `<datalist id="operator-datalist">${catalog.operators
     .map((o) => `<option value="${escapeHtml(o.name)}">`)
@@ -487,25 +493,28 @@ export function renderSlashSummary(result) {
   ).join("");
   const own = result.parts.length ? `本人 ${fmtInt(ownDamage)} ＋ ` : "";
   const label = own ? `${own}斬撃 ${fmtInt(slashDamage)}` : "斬撃合計";
-  return `${hits}<div><span>${label}</span><b>計 ${fmtInt(rowDamage)}</b></div>`;
+  const rounding = Math.round(ownDamage) + Math.round(slashDamage) !== Math.round(rowDamage)
+    || slashes.reduce((n,d) => n + Math.round(d.rowDamage),0) !== Math.round(slashDamage);
+  const note = rounding ? '<small>合計は端数を足し合わせてから四捨五入しています。</small>' : "";
+  return `${hits}<div><span>${label}</span><b>計 ${fmtInt(rowDamage)}</b></div>${note}`;
 }
 
-function renderSlashControls(row, idx, result) {
+export function renderSlashControls(row, idx, result, attached = false) {
   const levels = catalog.silverashSlash;
   const mode = row.slashMode ?? "off";
   const attrs = `data-role="row" data-idx="${idx}"`;
   if (!levels?.length) {
-    const reset = mode === "off" ? "" : `<select aria-label="斬撃の設定" ${attrs} data-field="slashMode">
+    const reset = attached || mode === "off" ? "" : `<select aria-label="斬撃の設定" ${attrs} data-field="slashMode">
       <option selected disabled>斬撃を計算できません</option><option value="off">斬撃なしに戻す</option></select>`;
     return `<p class="special-hint">凛御シルバーアッシュS2のデータを取得できません。斬撃は合計に含まれません。</p>${reset}`;
   }
   const level = row.slashLevel ?? levels.length;
   const settings = valueAtLevel(levels, level);
-  const selector = `<label class="slash-mode">凛御シルバーアッシュ S2
+  const selector = `<label class="slash-mode">${attached ? "計算に含める攻撃" : "凛御シルバーアッシュ S2"}
     <select ${attrs} data-field="slashMode">
-      <option value="off"${mode === "off" ? " selected" : ""}>斬撃なし</option>
+      <option value="off"${attached ? " hidden disabled" : ""}${mode === "off" ? " selected" : ""}>斬撃なし</option>
       <option value="only"${mode === "only" ? " selected" : ""}>斬撃のみ</option>
-      <option value="add"${mode === "add" ? " selected" : ""}>本人の攻撃 ＋ 斬撃</option>
+      <option value="add"${mode === "add" ? " selected" : ""}>${attached ? "本人＋斬撃" : "本人の攻撃 ＋ 斬撃"}</option>
     </select></label>`;
   if (mode === "off") return selector;
   const counts = Array.from({ length: settings.maxStacks }, (_, i) =>
@@ -584,7 +593,7 @@ function renderSkillInfo(entry, row, idx) {
   return `<div class="skill-scope"><b>${status}</b> ${escapeHtml(entry.note || scope)}</div>${details}`;
 }
 
-export function renderRowExpanded(row, idx, singleConflicts, r) {
+export function renderRowExpanded(row, idx, singleConflicts, r, inlineSlash = true) {
   const op = findOperator(catalog, row.opId);
   const entry = op ? findEntry(op, row.entryIdx) : null;
   const basic = row.entryIdx === BASIC_ATTACK;
@@ -592,15 +601,8 @@ export function renderRowExpanded(row, idx, singleConflicts, r) {
 
   const options = op ? attackOptions(op,row.entryIdx) : [];
   const grouped = entry && !hasHitGroups(entry) && options.find(({e}) => hasHitGroups(e) && e.skillNum === entry.skillNum);
-  let entrySelectHtml = `<select data-role="row" data-field="entryIdx" data-idx="${idx}" ${op ? "" : "disabled"}>`;
-  if (op) {
-    const basicLabel = op.basicDamageType === null ? "手入力（通常攻撃ダメージなし）" : "通常攻撃・手入力";
-    entrySelectHtml += `<option value="${BASIC_ATTACK}"${basic ? " selected" : ""}>${basicLabel}</option>`;
-    entrySelectHtml += options
-      .map(({ e, i }) => `<option value="${i}"${i === row.entryIdx ? " selected" : ""}>${escapeHtml(entryOptionLabel(e))}${i < op.fkEntries.length ? " 【FK】" : ""}</option>`)
-      .join("");
-  }
-  entrySelectHtml += `</select>`;
+  const entrySelectHtml = `<select data-role="row" data-field="entryIdx" data-idx="${idx}" ${op ? "" : "disabled"}>
+    ${op ? attackOptionHtml(op,row,options) : ""}</select>`;
 
   const moduleDisabled = !op || !op.modules.length ? "disabled" : "";
   const potentialHtml = op ? renderRowPotentialSelect(op, entry, row, idx) : "";
@@ -657,7 +659,7 @@ export function renderRowExpanded(row, idx, singleConflicts, r) {
     ${isBoard && !onlySlash ? renderHitsSection(op, entry, row, idx) : ""}
     ${r.condition ? `<div class="target-attack">${renderTargetAttack(r.condition)}</div>` : ""}
     ${renderAutoValues(entry, row, idx, r.condition)}
-    ${renderSlashControls(row, idx, r)}
+    ${inlineSlash ? renderSlashControls(row, idx, r) : ""}
     <div class="group">
       <p class="group-title">育成</p>
       ${renderEliteLevelTrustControls(op, row, idx)}

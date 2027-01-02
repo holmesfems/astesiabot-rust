@@ -152,7 +152,9 @@ export async function runPersonalScenario(browser,baseUrl) {
     await page.fill("#enemy-def","500");
     assert.equal(await pierce.isVisible(),true);
     await page.keyboard.press("Escape");
-    await page.click('[data-fly="slash"]');
+    await loc(".follow-add").first().click();
+    await loc(".follow-picker:popover-open button:not(.fly-close)").click();
+    await loc(".follow-main").first().click();
     await loc('[data-field="slashMode"]').selectOption("only");
     assert.equal(await pierce.isVisible(),false);
     assert.equal(await physical.isVisible(),false);

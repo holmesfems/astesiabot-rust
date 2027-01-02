@@ -117,7 +117,7 @@
  *            enabled?:boolean, solo?:boolean,
  *            moduleId:(string|null), moduleLv:number, multiplier:number, selfPct:number,
  *            hits:number, buffPct:number, buffFlat:number, dmgMult:number, ignoreDef:number,
- *            slashMode?:('off'|'only'|'add'), slashLevel?:number, slashCount?:number,
+ *            slashMode?:('off'|'only'|'add'), slashDisabled?:boolean, slashLevel?:number, slashCount?:number,
  *            slashAtk1?:(number|null), slashAtk2?:(number|null)}} RowState
  */
 

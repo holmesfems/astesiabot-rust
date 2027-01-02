@@ -137,12 +137,16 @@ export function flyout(anchor, key, title, content) {
   header.append(heading);
   header.insertAdjacentHTML("beforeend", `<button type="button" class="fly-close" aria-label="閉じる">${icon("close")}</button>`);
   box.append(header, content);
+  bindFlyout(anchor, key, box);
+  anchor.after(box);
+  return box;
+}
+
+export function bindFlyout(anchor, key, box) {
   anchor.dataset.fly = key;
   anchor.setAttribute("aria-controls",box.id);
   anchor.setAttribute("aria-haspopup","dialog");
-  anchor.setAttribute("aria-expanded","false");
-  anchor.after(box);
-  return box;
+  anchor.setAttribute("aria-expanded",String(box.matches(":popover-open")));
 }
 
 export function installFlyouts() {

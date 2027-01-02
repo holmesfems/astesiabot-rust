@@ -145,7 +145,7 @@
   #buff-tile .tile-value {font-size:12px}
   #buff-tile .tile-skill {display:none}
   .roster-member {flex-basis:min(165px,calc((100% - 5px) / 2))}
-  #deck-tiles:has(.roster-member:nth-child(3)) .roster-member {flex-basis:min(165px,calc((100% - 21px) / 2))}
+  #deck-tiles:has(> :nth-child(3)) > .roster-member {flex-basis:min(165px,calc((100% - 21px) / 2))}
   .member-controls button {min-height:33px}
   .op-tile {padding:4px 7px 4px 0;grid-template-columns:21px minmax(0,1fr) auto;gap:0 2px;height:54px;min-height:54px}
   .op-tile .tile-name {font-size:12px}
@@ -178,4 +178,125 @@
 }
 @media (forced-colors:active) {
   .op-tile[aria-pressed=true],.member-controls button[aria-pressed=true] {outline:2px solid Highlight;outline-offset:-3px}
+}
+
+/* 操作列は本人のカードの幅に収め、追撃を追加してもダメージ欄の高さを保つ。 */
+.roster-member:has(.follow-add) {grid-template-columns:2fr 1fr}
+.roster-member:has(.follow-add) .op-tile {grid-column:1/-1}
+.roster-member:has(.follow-add) .member-controls button+button {border-radius:0}
+.roster-member:has(.follow-add) .member-controls button,.follow-actions button,.follow-add {
+  min-width:0;padding:0 2px;gap:3px;font-size:clamp(10px,6.8cqi,12px);white-space:nowrap;
+}
+.follow-add {
+  position:relative;background:#132740;border:0;border-radius:0 0 9px;color:#a9deff;font-weight:600;
+}
+.follow-add::before {content:"";position:absolute;inset:25% auto 25% 0;width:1px;background:#89afdb38}
+.follow-add:hover,.follow-add[aria-expanded=true] {background:#21486b;color:#fff}
+.follow-picker.flyout {width:310px}
+.follow-list button {
+  width:100%;display:grid;grid-template-columns:1fr auto;text-align:left;gap:4px;
+  background:linear-gradient(110deg,#243955,#1c304b);border:1px solid #517492;padding:12px;
+}
+.follow-list button:hover {border-color:var(--accent)}
+.follow-list small {grid-row:2;color:var(--faint)}
+.follow-list b {grid-area:1/2/3/3;align-self:center;color:var(--ok);font:600 18px var(--num)}
+.roster-pair {
+  --cols:3;--parent:min(218px,calc((100cqi + 7px) / var(--cols) - 7px));
+  position:relative;display:flex;gap:14px;flex:none;
+}
+@container roster (min-width:760px) {.roster-pair {--cols:4}}
+@container roster (min-width:955px) {.roster-pair {--cols:5}}
+#deck-tiles .roster-pair .roster-member {flex:none;width:var(--parent)}
+.roster-pair::before,.roster-pair::after {
+  content:"";position:absolute;left:var(--parent);top:45%;width:14px;height:1px;background:#8ebdde;
+}
+.roster-pair::after {width:6px;height:6px;translate:4px -2.5px;rotate:45deg;background:#e0f4ff;box-shadow:0 0 7px #87cbff}
+.follow-card {
+  display:grid;grid-template-rows:1fr auto;width:min(165px,calc(var(--parent) * .86));border-radius:9px;
+  background:radial-gradient(ellipse at 95% 0%,#608eb461,transparent 72%),linear-gradient(120deg,#203752,#172845);
+  box-shadow:inset 0 0 0 1px #a3cdef77;container:follow / inline-size;
+}
+.follow-main {
+  position:relative;isolation:isolate;overflow:hidden;min-width:0;display:grid;grid-template-columns:minmax(0,1fr);text-align:left;align-content:center;
+  border:0;background:none;padding:3px 10px;color:#dcefff;line-height:1.1;font-size:13px;font-weight:600;
+}
+.follow-main b {
+  font:600 min(var(--size,22px),14cqi,calc((71cqi - 16px) * 1.55 / var(--digits,6)))/1.1 var(--num);
+  font-variant-numeric:tabular-nums;
+}
+.follow-main small,.follow-main span {max-width:calc(100% - min(29cqi,43px));white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+.follow-main small {color:#b0cde5;font-size:11px;white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+.follow-card.inactive {background:#152439;box-shadow:inset 0 0 0 1px #86abd03b}
+.follow-card.inactive .follow-main b {color:var(--faint);font-size:13px;margin-block:3px}
+.follow-actions {display:grid;grid-template-columns:1fr 1fr;background:#06142755;border-radius:0 0 9px 9px}
+.follow-actions button {
+  min-height:34px;display:flex;align-items:center;justify-content:center;
+  border:0;background:transparent;color:var(--sky);font:600 12px var(--num);
+}
+.follow-actions button+button {border-left:1px solid #89afdb38;border-radius:0 0 9px}
+.follow-actions [aria-pressed=true] {color:var(--ok)}
+.follow-card button:hover,.follow-main[aria-expanded=true] {background:#99d9ff19}
+.follow-remove {width:100%;min-height:36px;margin-top:12px;color:#ffb7a9;background:#352836;border:0}
+.follow-remove:hover {background:#4d2d38}
+@media(max-width:590px) {
+  .roster-pair {--parent:min(165px,calc((100cqi - 14px) * .52))}
+  .follow-main {padding:2px 7px;font-size:12px}
+  .follow-main b {--size:18px}
+  .follow-main small {font-size:10px}
+  .follow-actions button {min-height:33px;font-size:11px}
+}
+@container member (max-width:163px) {
+  .roster-member:has(.follow-add) .member-switch {width:15px;height:10px;padding:1px}
+  .roster-member:has(.follow-add) .member-controls button {gap:2px;font-size:10px}
+}
+@media(pointer:coarse) {.follow-actions button {min-height:40px}}
+
+.follow-main::before {
+  content:"";position:absolute;inset:0;z-index:-1;opacity:.65;
+  background:linear-gradient(128deg,transparent 67%,#cceaff70 67.5%,transparent 68%,transparent 73%,#afe5ff40 73.5%,transparent 74%),
+    radial-gradient(ellipse at 78% 49%,#9bddff44,transparent 32%);
+}
+.ice-seal {position:absolute;right:5px;top:50%;translate:0 -50%;width:min(29cqi,43px);color:#c0edff;filter:drop-shadow(0 0 5px #89ceff80)}
+.follow-main[data-change] .ice-seal {visibility:hidden}
+.follow-main[data-change]::after {
+  content:attr(data-change);position:absolute;right:7px;bottom:3px;color:var(--ok);
+  font:600 12px var(--num);background:#182e48;padding-left:4px;
+}
+.follow-main[data-change] small {visibility:hidden}
+.follow-main[data-change].decrease::after {color:var(--ng)}
+.follow-card.inactive .follow-main::before,.follow-card.inactive .ice-seal {opacity:.25}
+
+/* 右の星環はカードと独立した攻撃方法の選択欄。 */
+.roster-member {--seal-size:clamp(40px,25cqi,52px);--seal-top:33px}
+.roster-member .tile-skill {position:absolute;clip-path:inset(50%);width:1px;height:1px}
+.roster-member:has(.roster-seal) .op-tile:not([data-change]) {padding-right:calc(var(--seal-size) + 5px)}
+.roster-member .op-tile:not([data-change]) .tile-value {--available:calc(100cqi - var(--seal-size) - 32px)}
+.roster-seal {
+  --tone:#91daff;--seal-core:#133956;--inset:60px;
+  position:absolute;right:4px;top:var(--seal-top);translate:0 -50%;width:var(--seal-size);height:var(--seal-size);
+  color:var(--tone);display:grid;place-items:center;cursor:pointer;border-radius:50%;
+  background:radial-gradient(closest-side,color-mix(in srgb,var(--tone) 32%,transparent),transparent);
+}
+.roster-seal[data-skill=S2] {--tone:#d1b4ff;--seal-core:#392d59}
+.roster-seal[data-skill=S3] {--tone:#ffda89;--seal-core:#4a382b}
+.roster-seal[data-skill=basic] {--tone:#d1dfed;--seal-core:#27394c}
+.roster-seal[data-skill=other] {--tone:#92ead8;--seal-core:#163f46}
+.roster-seal>svg {display:block;width:100%;filter:drop-shadow(0 1px 2px #07101d)}
+.roster-seal text {font:700 30px var(--num);letter-spacing:-1px}
+.roster-seal small {
+  position:absolute;bottom:-3px;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+  background:var(--seal-core);color:var(--tone);border-radius:4px;padding:1px 3px;font:600 10px/1.1 var(--num);
+}
+.roster-seal select {position:absolute;inset:0;width:100%;height:100%;min-height:0;margin:0;padding:0;overflow:clip;opacity:0;cursor:pointer}
+.roster-seal:has(select:focus-visible) {outline:2px solid var(--tone)}
+.roster-seal:hover>svg,.roster-seal:has(select:open)>svg {filter:drop-shadow(0 0 4px var(--tone));scale:1.06}
+.roster-member:has(.op-tile[data-change]) .roster-seal {visibility:hidden}
+@media(prefers-reduced-motion:no-preference) {
+  .roster-seal.changed .seal-ring {animation:seal-turn .54s cubic-bezier(.2,.7,.2,1)}
+  .roster-seal.changed text {animation:seal-appear .32s ease-out}
+}
+@keyframes seal-turn {from {transform:rotate(-160deg)} to {transform:rotate(0)}}
+@keyframes seal-appear {from {opacity:.2} to {opacity:1}}
+@media(forced-colors:active) {
+  .roster-seal,.ice-seal {color:ButtonText;--seal-core:Canvas;forced-color-adjust:none}
 }

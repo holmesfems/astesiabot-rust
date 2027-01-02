@@ -98,7 +98,12 @@ export async function runHitGroupScenario(browser,baseUrl) {
   };
   const nav = id => loc('.detail-nav [data-section="' + id + '"]');
   const slash = async mode => {
-    await loc('[data-fly="slash"]').click();
+    if (!await loc(".follow-main").count()) {
+      await loc(".follow-add").click();
+      await loc(".follow-list button").click();
+    }
+    await loc(".follow-main").click();
+    if (mode === "off") return loc(".follow-remove").click();
     await loc('.flyout:popover-open [data-field="slashMode"]').selectOption(mode);
     await page.keyboard.press("Escape");
   };

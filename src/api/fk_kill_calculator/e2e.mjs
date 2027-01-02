@@ -19,7 +19,7 @@ import { verifySharedBuffs } from './e2e_buffs.mjs';
 import { verifyHitGroups, runHitGroupScenario } from './e2e_hit_groups.mjs';
 import { runBuffCardScenario, runInspireNavigationScenario, runPreviewScenario } from './e2e_preview.mjs';
 import { runReceivingScenario } from './e2e_receiving.mjs';
-import { runRosterScenario, runRosterTouchScenario } from './e2e_roster.mjs';
+import { runAttackPickerScenario, runFollowUpScenario, runRosterScenario, runRosterTouchScenario } from './e2e_roster.mjs';
 import { verifyPassiveGrowth, runPassiveGrowthScenario } from './e2e_passive_growth.mjs';
 import { verifyEnemyStatus, runEnemyScenario } from './e2e_enemy_status.mjs';
 import { runEnemyBookScenario } from './e2e_enemy_book.mjs';
@@ -2435,6 +2435,8 @@ try {
   await runInspireNavigationScenario(browser, baseUrl);
   await runReceivingScenario(browser, baseUrl);
   await runRosterScenario(browser, baseUrl);
+  await runFollowUpScenario(browser, baseUrl);
+  await runAttackPickerScenario(browser, baseUrl);
   await runRosterTouchScenario(browser, baseUrl);
   await runComparisonScenario(browser, baseUrl);
   await runPersonalScenario(browser, baseUrl);

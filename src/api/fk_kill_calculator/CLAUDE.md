@@ -22,7 +22,7 @@
 
 ## static の版つき URL と no-cache
 
-テンプレートは `/FrameKillCalculator/static/v12/…`（`mod.rs` の `STATIC_VERSION`）を読み、版なしの `/static` も残す。
+テンプレートは `/FrameKillCalculator/static/v13/…`（`mod.rs` の `STATIC_VERSION`）を読み、版なしの `/static` も残す。
 モジュールは相対 import なので入口（`lab/full.js`）の URL が変われば配下も全部新しい URL になる。
 モジュール間の取り決めが変わったら `STATIC_VERSION` を上げる。カタログの互換性も変わる場合は
 `ui/store.js` の取得 URL の版も上げる。static 応答は `no-cache`（変更がなければ 304）。
@@ -95,6 +95,9 @@ SEED更新時の判定とAIへの依頼例は [SEED_REVIEW.md](../../../data/fk_
   `dropStaleRows` が種別・数値・キーを検証する。連動する全体バフは従来の `globalBuffIds` に一本化する。
   既存の特殊強化や碁石盤の効果は従来の設定を使う。効果を追加したら `verify.mjs` と実カタログの
   `e2e.mjs` で、通常・ON/OFF・育成変更・共有復元・斬撃を確認する。
+- 編成カード右の星環は攻撃方法の選択欄。下の攻撃方法カードと候補・変更処理を共用し、編集中の行やSoloを変えない。
+- 編成カードの「＋ 追撃」で凛御S2を追加。本人と斬撃を別々に表示し、並べ替え・複製・Solo・削除は同じ行として扱う。
+  追撃のOFFは `slashDisabled: true` で設定を保持する。「斬撃のみ」でOFFなら本人も攻撃しない。
 - 凛御シルバーアッシュS2の付与斬撃は行ごとに `slashMode`（省略時off、only、add）で選ぶ。
   配置後33Fと48Fの各撃は本人のHit数・パーツ数から独立。各撃の攻撃力は手入力を優先し、空欄なら
   本人のバフ・鼓舞込み、攻撃倍率適用前の値。斬撃自体は物理で、本人の防御無視とダメージ倍率を継承しない。

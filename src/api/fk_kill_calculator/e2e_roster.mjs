@@ -224,3 +224,124 @@ export async function runRosterTouchScenario(browser,baseUrl) {
     console.log("PASS  編成カードのタッチ操作・中断・復元・横スクロール・狭い画面");
   } finally { await page.close(); }
 }
+
+export async function runFollowUpScenario(browser,baseUrl) {
+  const page = await browser.newPage({viewport:{width:375,height:800},hasTouch:true});
+  page.setDefaultTimeout(6000);
+  const errors = [];
+  page.on("pageerror",e => errors.push(e.message));
+  const loc = s => page.locator(s);
+  const first = s => loc(s).first();
+  const total = async () => Number((await first("#verdict-numbers b").innerText()).replaceAll(",",""));
+  const close = () => page.keyboard.press("Escape");
+  const owner = loc(".roster-pair .tile-name");
+  try {
+    await page.goto(baseUrl+example);
+    await first(".follow-add").waitFor();
+    assert.equal(await loc(".detail-nav button").count(),3);
+    await first('[data-field="solo"]').tap();
+    const own = await total();
+    const name = await first(".op-tile .tile-name").innerText();
+    await first(".follow-add").tap();
+    const choice = loc(".follow-picker:popover-open .follow-list button");
+    const delta = Number((await choice.locator("b").innerText()).replaceAll(",",""));
+    assert.ok(delta>0);
+    assert.equal(await total(),own);
+    await choice.tap();
+    assert.equal(await total(),own+delta);
+    assert.equal(await owner.innerText(),name);
+    assert.equal(await loc(".bar-track .bar-seg").count(),2);
+    assert.equal(await first(".op-tile .tile-value").innerText(),own.toLocaleString("en-US"));
+    assert.equal(await loc(".roster-pair").evaluate(e => {
+      const end = e.querySelector(".roster-member").getBoundingClientRect().right;
+      const join = e.getBoundingClientRect().left + parseFloat(getComputedStyle(e,"::before").left);
+      return e.offsetWidth<=e.parentElement.clientWidth && Math.abs(end-join)<1;
+    }),true);
+    await loc(".follow-actions button").last().tap();
+    const field = key => loc('.follow-settings:popover-open [data-field="'+key+'"]');
+    await field("slashCount").selectOption("2");
+    await field("slashAtk1").pressSequentially("2000");
+    assert.equal(await field("slashAtk1").inputValue(),"2000");
+    await field("slashAtk2").fill("2700");
+    const combined = await total();
+    assert.ok(combined>own+delta);
+    await close();
+    await first(".follow-actions button").tap();
+    assert.equal(await total(),own);
+    await page.evaluate(() => Object.defineProperty(navigator,"clipboard",{configurable:true,
+      value:{writeText:async text => {window.followShare = text;}}}));
+    await page.locator("#share-url-btn").press("Enter");
+    const url = await page.evaluate(() => window.followShare);
+    assert.ok(url.includes("#state="));
+    await page.goto("about:blank");
+    await page.goto(url);
+    await loc(".follow-main").waitFor();
+    assert.equal(await total(),own);
+    await first(".follow-actions button").tap();
+    assert.equal(await total(),combined);
+    await first(".op-tile").press("Alt+ArrowRight");
+    assert.equal(await loc(".op-tile").nth(1).locator(".tile-name").innerText(),name);
+    assert.equal(await owner.innerText(),name);
+    await loc(".roster-actions [data-action=dup-row]").click();
+    assert.equal(await loc(".follow-main").count(),2);
+    assert.equal(await total(),combined);
+    await loc(".roster-remove").click();
+    assert.equal(await loc(".follow-main").count(),1);
+    await loc(".follow-main").click();
+    assert.equal(await field("slashAtk2").inputValue(),"2700");
+    await loc(".follow-remove").click();
+    assert.equal(await loc(".follow-main").count(),0);
+    assert.equal(await total(),own);
+    assert.deepEqual(errors,[]);
+    console.log("PASS  凛御S2 追撃の追加・試算・個別OFF・共有・Solo・並べ替え・複製・削除");
+  } finally { await page.close(); }
+}
+
+export async function runAttackPickerScenario(browser,baseUrl) {
+  const page = await browser.newPage({viewport:{width:1100,height:800}});
+  page.setDefaultTimeout(6000);
+  const errors = [];
+  page.on("pageerror",e => errors.push(e.message));
+  const loc = s => page.locator(s);
+  const seal = i => loc(".roster-seal").nth(i);
+  const picker = i => seal(i).locator("select");
+  const editor = loc(".lineup [data-field=entryIdx]");
+  const active = () => loc('.op-tile[aria-pressed=true]').getAttribute("data-idx");
+  const amount = () => loc("#verdict-numbers b").innerText();
+  try {
+    await page.goto(baseUrl+example);
+    await picker(2).waitFor();
+    await loc(".op-tile").first().click();
+    const original = await amount();
+    assert.deepEqual(await picker(0).locator("option").allTextContents(),await editor.locator("option").allTextContents());
+    await picker(1).click();
+    await page.keyboard.press("ArrowUp");
+    await page.keyboard.press("Enter");
+    await seal(1).locator("text").filter({hasText:"S2"}).waitFor();
+    assert.equal(await active(),"0");
+    assert.notEqual(await amount(),original);
+    assert.equal(await seal(1).evaluate(e => e.classList.contains("changed")),true);
+    await loc(".op-tile").nth(1).click();
+    assert.equal(await picker(1).inputValue(),await editor.inputValue());
+    await picker(1).selectOption({index:0});
+    assert.equal(await seal(1).getAttribute("data-skill"),"basic");
+    assert.equal(await editor.inputValue(),await picker(1).inputValue());
+    await editor.selectOption({index:1});
+    assert.equal(await seal(1).getAttribute("data-skill"),"S1");
+    await page.setViewportSize({width:320,height:760});
+    await page.emulateMedia({reducedMotion:"reduce"});
+    await loc(".follow-add").first().click();
+    await loc(".follow-picker:popover-open .follow-list button").click();
+    await picker(0).selectOption({index:2});
+    assert.equal(await loc(".ice-seal").count(),1);
+    assert.equal(await seal(0).evaluate(e => e.getAnimations({subtree:true}).length),0);
+    assert.ok(await picker(0).evaluate(e => e.getBoundingClientRect().bottom <=
+      e.closest(".roster-member").querySelector(".member-controls").getBoundingClientRect().top));
+    await page.reload();
+    await picker(0).waitFor();
+    assert.equal(await seal(0).getAttribute("data-skill"),"S2");
+    assert.equal(await loc(".ice-seal").count(),1);
+    assert.deepEqual(errors,[]);
+    console.log("PASS  編成の星環・キーボード・別の行の変更・攻撃方法との同期・追撃の保持・動きの軽減");
+  } finally { await page.close(); }
+}

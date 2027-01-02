@@ -61,37 +61,42 @@
   position:absolute;inset:-30px 0 auto auto;width:calc(100% + var(--inset) - 4px);max-width:none;
   height:calc(100% + 34px);opacity:0;
 }
-.field-choice select option {background:var(--night);color:var(--text);font-size:15px}
+:is(.field-choice,.roster-seal) select option {background:var(--night);color:var(--text);font-size:15px}
 .field-choice:has(select:focus-visible) {outline:2px solid var(--tone);outline-offset:2px;border-radius:4px}
 /* 攻撃方法だけをカードと同じ金色で開く。未対応環境ではOSの選択画面を使う。 */
 @supports (appearance:base-select) and selector(::picker(select)) {
-  .attack-field .field-choice select,.attack-field .field-choice select::picker(select) {appearance:base-select}
+  :is(.attack-field .field-choice,.roster-seal) select,:is(.attack-field .field-choice,.roster-seal) select::picker(select) {appearance:base-select}
   /* リスト外のタップは閉じるだけ。背後の共有や編成の操作に通さない。 */
-  body:has(:is(.field-choice,.inspire-choice) select:open)::before {
+  body:has(:is(.field-choice,.inspire-choice,.roster-seal) select:open)::before {
     content:"";position:fixed;inset:0;z-index:1501;background:#0308141a;
   }
   .field-choice:has(select:open)::after {transform:translateY(-25%) rotate(225deg)}
-  .field-choice select::picker(select) {
+  :is(.field-choice,.roster-seal) select::picker(select) {
     width:anchor-size(width);margin-block:5px 14px;padding:5px;
     color:var(--text);background:linear-gradient(135deg,#302b3e,#191e32 65%,#232438),#191e32;
     border:1px solid #b49665;border-radius:12px;box-shadow:0 10px 34px #02040c91;
     scrollbar-color:#88765d transparent;overscroll-behavior:contain;
   }
+  .roster-seal select::picker(select) {
+    width:min(335px,calc(100vw - 16px));max-height:min(400px,60dvh);
+    position-area:bottom span-all;justify-self:anchor-center;position-try-fallbacks:flip-block;
+  }
   /* 番号、名前、選択印を、閉じたカードの目盛り・名前・矢印に合わせる。 */
-  .field-choice select option {
+  :is(.field-choice,.roster-seal) select option {
     display:grid;grid-template-columns:calc(var(--inset) - 18px) minmax(0,1fr) 20px;gap:8px;align-items:center;
     min-height:45px;padding:8px 0;border-radius:7px;line-height:1.4;font-weight:500;
     background:none;white-space:normal;overflow-wrap:anywhere;cursor:pointer;
   }
-  .field-choice option span {font:600 17px/1 var(--num);color:var(--tone);text-align:center}
-  .field-choice option svg {width:21px;height:21px;justify-self:center;color:var(--tone)}
-  .field-choice select option::checkmark {grid-area:1/3;color:var(--tone);justify-self:center;font:700 18px/1 system-ui,sans-serif}
-  .field-choice select option:checked {
+  :is(.field-choice,.roster-seal) option span {font:600 17px/1 var(--num);color:var(--tone);text-align:center}
+  :is(.field-choice,.roster-seal) option svg {width:21px;height:21px;justify-self:center;color:var(--tone)}
+  :is(.field-choice,.roster-seal) select option::checkmark {grid-area:1/3;color:var(--tone);justify-self:center;font:700 18px/1 system-ui,sans-serif}
+  :is(.field-choice,.roster-seal) select option:checked {
     background:linear-gradient(100deg,#74503d,#4b3940 53%,#403442);
     color:#fff3d9;font-weight:650;
   }
-  .field-choice select option:not(:checked):hover {background:#ffffff12}
-  .field-choice select option:focus-visible {outline:2px solid var(--tone);outline-offset:-2px}
+  .roster-seal select option:checked {background:color-mix(in srgb,var(--tone) 16%,transparent)}
+  :is(.field-choice,.roster-seal) select option:not(:checked):hover {background:#ffffff12}
+  :is(.field-choice,.roster-seal) select option:focus-visible {outline:2px solid var(--tone);outline-offset:-2px}
 }
 .skill-caption {pointer-events:none;padding:5px 28px 5px 0;overflow-wrap:anywhere;text-wrap:pretty}
 .field-summary {

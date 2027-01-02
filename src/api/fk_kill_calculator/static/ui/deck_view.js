@@ -23,7 +23,7 @@ export function rowColor(idx) {
 }
 
 // "S3/400%"のような短いスキル参照。素質行(skill_numが数値でない)はそのまま出す。
-function shortSkillRef(entry, row) {
+export function shortSkillRef(entry, row) {
   if (!entry) return "";
   const slash = `斬撃×${row.slashCount ?? 1}`;
   if (row.slashMode === "only") return slash;
@@ -110,9 +110,9 @@ export function withDeckScroll(fn) {
   fn();
   const tiles = document.getElementById("deck-tiles");
   tiles.scrollLeft = left;
-  const active = tiles.querySelector(".member-controls button:focus") ?? tiles.querySelector('.tile[aria-pressed="true"]');
+  const active = tiles.querySelector(".roster-seal select:focus,button:focus,button[data-fly][aria-expanded=true]") ?? tiles.querySelector('.tile[aria-pressed="true"]');
   if (!active) return;
-  const target = active.closest(".roster-member") ?? active;
+  const target = active.closest(".roster-pair") ?? active.closest(".roster-member") ?? active;
   const start = target.getBoundingClientRect().left - tiles.getBoundingClientRect().left + tiles.scrollLeft;
   if (start < tiles.scrollLeft) tiles.scrollLeft = start;
   else if (start + target.offsetWidth > tiles.scrollLeft + tiles.clientWidth) tiles.scrollLeft = start + target.offsetWidth - tiles.clientWidth;
