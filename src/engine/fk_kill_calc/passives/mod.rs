@@ -84,6 +84,7 @@ pub enum Target {
 
 /// 空の condition は常時。base は条件不成立時にも残る値（通常倍率など）。
 /// key は同じ種類の条件を複数持つ場合の区別に使い、育成状態が変わっても維持する。
+/// default_on は、条件を表示したまま初期ONにする。
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Effect {
@@ -102,6 +103,8 @@ pub struct Effect {
     pub gate: Option<&'static str>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub key: Option<&'static str>,
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub default_on: bool,
 }
 
 fn effect(stat: Stat, value: f64, condition: &'static str) -> Effect {
@@ -115,6 +118,7 @@ fn effect(stat: Stat, value: f64, condition: &'static str) -> Effect {
         limit: None,
         gate: None,
         key: None,
+        default_on: false,
     }
 }
 
@@ -141,6 +145,10 @@ impl Effect {
     }
     fn key(mut self, key: &'static str) -> Self {
         self.key = Some(key);
+        self
+    }
+    fn default_on(mut self) -> Self {
+        self.default_on = true;
         self
     }
 }

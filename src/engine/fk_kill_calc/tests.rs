@@ -334,6 +334,44 @@ fn passives_cover_the_roster_and_follow_module_and_potential_data() {
 }
 
 #[test]
+fn orchid_power_attack_applies_to_skills_and_starts_on() {
+    use passives::Stat;
+    let data = build_from_seeds().catalog;
+    let orchid = data
+        .operators
+        .iter()
+        .find(|o| o.id == "char_1048_orchd2")
+        .unwrap();
+    let talent = orchid.passives.iter().find(|g| g.id == "talent1").unwrap();
+    let values: Vec<_> = talent
+        .choices
+        .iter()
+        .map(|c| {
+            let [e] = c.effects.as_slice() else {
+                panic!("強化攻撃は1項目で切り替える")
+            };
+            assert_eq!(e.stat, Stat::AttackScale);
+            assert_eq!(e.gate, None, "通常攻撃だけに限定しない");
+            assert_eq!(e.key, None, "保存済みの設定と同じキーを使う");
+            assert!(e.default_on, "最初はON");
+            assert!(!e.condition.is_empty(), "ONでも50回の条件を見せる");
+            (c.phase, c.potential, e.value)
+        })
+        .collect();
+    assert_eq!(
+        values,
+        [
+            (0, 0, 1.05),
+            (0, 4, 1.10),
+            (1, 0, 1.10),
+            (1, 4, 1.15),
+            (2, 0, 1.15),
+            (2, 4, 1.20)
+        ]
+    );
+}
+
+#[test]
 fn passives_change_attack_type_and_skill_behavior() {
     use dto::DamageType::{Arts, Physical};
     let data = build_from_seeds().catalog;
