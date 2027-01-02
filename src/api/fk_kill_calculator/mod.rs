@@ -31,7 +31,7 @@ const STATIC_DIR: &str = "src/api/fk_kill_calculator/static";
 /// （例: 入力欄の単位）をしたら上げる。
 /// モジュールは相対 import なので、入口(lab/full.js)の URL が変われば配下も全部新しい URL になり、
 /// 古いキャッシュの JS と新しい JS が混ざらない。
-const STATIC_VERSION: &str = "v14";
+const STATIC_VERSION: &str = "v15";
 
 #[derive(Template)]
 #[template(path = "fkc_index.html")]
@@ -70,8 +70,7 @@ pub fn page_router<S>() -> Router<S>
 where
     S: Clone + Send + Sync + 'static,
 {
-    // 版つき(/static/v14)と従来(/static。外部参照・既存テスト用)の両方に載せ、毎回サーバーに確かめさせる
-    // (no-cache。変わっていなければ 304 なので軽い)。
+    // 版付きだけ短時間キャッシュ。試作と版なしの参照は毎回再検証する。
     let versioned = format!("/static/{STATIC_VERSION}");
     let statics = Router::new()
         // 既存の試作リンクとローカル保存を残し、画面本体は本番と同じテンプレートから配る。
@@ -80,11 +79,27 @@ where
             get(|headers: HeaderMap| async move { index(headers, true) }),
         )
         .nest_service("/static", ServeDir::new(STATIC_DIR))
-        .nest_service(&versioned, ServeDir::new(STATIC_DIR))
         .layer(SetResponseHeaderLayer::overriding(
             header::CACHE_CONTROL,
             HeaderValue::from_static("no-cache"),
-        ));
+        ))
+        .nest_service(
+            &versioned,
+            tower_http::set_header::SetResponseHeader::overriding(
+                ServeDir::new(STATIC_DIR),
+                header::CACHE_CONTROL,
+                |res: &axum::http::Response<_>| {
+                    let policy = if res.status().is_success()
+                        || res.status() == axum::http::StatusCode::NOT_MODIFIED
+                    {
+                        "public, max-age=300"
+                    } else {
+                        "no-store"
+                    };
+                    Some(HeaderValue::from_static(policy))
+                },
+            ),
+        );
     Router::new()
         .route(
             "/",
@@ -191,16 +206,19 @@ mod tests {
         assert!(html.contains("<title>星詠みの作戦室"));
         assert!(html.contains("<h1>星詠みの作戦室</h1>"));
         assert!(html.contains(r#"id="observatory""#));
+        assert!(html.contains(r#"id="catalog-preload" rel="preload""#));
+        assert!(html.contains(r#"rel="modulepreload""#));
+        assert!(html.contains(r#"id="star-loader""#));
         assert!(!html.contains("noindex"));
         assert!(!html.contains("試作"));
         assert!(!html.contains("data-preview"));
         assert!(html.contains("toolnav-bar"));
         assert!(html.contains(r#"href="/FrameKillCalculator" aria-current="page""#));
         // 古いキャッシュの JS/CSS が混ざらないよう、版つきの URL を読む。
-        assert!(html.contains("/FrameKillCalculator/static/v14/style.css"));
-        assert!(html.contains("/FrameKillCalculator/static/v14/lz-string.min.js"));
-        assert!(html.contains("/FrameKillCalculator/static/v14/lab/full.js"));
-        assert!(html.contains("/FrameKillCalculator/static/v14/lab/observatory.css"));
+        assert!(html.contains("/FrameKillCalculator/static/v15/style.css"));
+        assert!(html.contains("/FrameKillCalculator/static/v15/lz-string.min.js"));
+        assert!(html.contains("/FrameKillCalculator/static/v15/lab/full.js"));
+        assert!(html.contains("/FrameKillCalculator/static/v15/lab/observatory.css"));
         assert!(!html.contains("/FrameKillCalculator/static/lab/"));
     }
 
@@ -228,23 +246,23 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn static_files_are_served_with_no_cache_on_both_paths() {
+    async fn only_versioned_static_files_are_cached() {
         for uri in [
-            "/static/v14/lab/full.js",
-            "/static/v14/lab/unified.js",
-            "/static/v14/lab/unified.css",
-            "/static/v14/lab/atlas.js",
-            "/static/v14/lab/atlas.css",
-            "/static/v14/engine/summons.js",
-            "/static/v14/engine/summon_catalog.js",
-            "/static/v14/lab/follow_up.js",
-            "/static/v14/lab/attack_picker.js",
-            "/static/v14/lab/firmament.svg",
-            "/static/v14/lab/observatory.css",
-            "/static/v14/ui.js",
+            "/static/v15/lab/full.js",
+            "/static/v15/lab/unified.js",
+            "/static/v15/lab/unified.css",
+            "/static/v15/lab/atlas.js",
+            "/static/v15/lab/atlas.css",
+            "/static/v15/engine/summons.js",
+            "/static/v15/engine/summon_catalog.js",
+            "/static/v15/lab/follow_up.js",
+            "/static/v15/lab/attack_picker.js",
+            "/static/v15/lab/firmament.svg",
+            "/static/v15/lab/observatory.css",
+            "/static/v15/ui.js",
             "/static/ui.js",
-            "/static/v14/ui/row_view.js",
-            "/static/v14/style.css",
+            "/static/v15/ui/row_view.js",
+            "/static/v15/style.css",
         ] {
             let app = page_router::<()>();
             let response = app
@@ -258,7 +276,12 @@ mod tests {
                 .unwrap()
                 .to_str()
                 .unwrap();
-            assert_eq!(cache_control, "no-cache", "{uri}");
+            let expected = if uri.starts_with("/static/v15/") {
+                "public, max-age=300"
+            } else {
+                "no-cache"
+            };
+            assert_eq!(cache_control, expected, "{uri}");
         }
     }
 

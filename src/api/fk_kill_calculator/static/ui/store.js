@@ -307,8 +307,10 @@ export function takeStateFromSharedUrl() {
 /* ---------------- カタログ取得 ---------------- */
 
 export async function fetchCatalog() {
-  // 配置コスト追加前のカタログ（最大5分キャッシュ）を新しいUIで読み込まない。
-  const res = await fetch("/FrameKillCalculator/catalog.json?v=12");
+  // 先読みと同じURL・資格情報で取得し、版のずれによる二重通信を避ける。
+  const url = document.getElementById("catalog-preload")?.href ?? "/FrameKillCalculator/catalog.json?v=12";
+  const res = await fetch(url);
+  if (!res.ok) throw new Error("catalog: HTTP " + res.status);
   return res.json();
 }
 

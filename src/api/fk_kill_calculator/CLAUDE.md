@@ -20,12 +20,14 @@
 - ダーク固定。共通のスタイルは `static/style.css`、公開画面の配色と幅は `static/lab/full.css` にある。
 - `static/lz-string.min.js` は外から持ってきたもの（1.5.0, MIT）。手で直さない。
 
-## static の版つき URL と no-cache
+## static の版つき URL と先読み
 
-テンプレートは `/FrameKillCalculator/static/v14/…`（`mod.rs` の `STATIC_VERSION`）を読み、版なしの `/static` も残す。
+テンプレートは `/FrameKillCalculator/static/v15/…`（`mod.rs` の `STATIC_VERSION`）を読み、版なしの `/static` も残す。
 モジュールは相対 import なので入口（`lab/full.js`）の URL が変われば配下も全部新しい URL になる。
-モジュール間の取り決めが変わったら `STATIC_VERSION` を上げる。カタログの互換性も変わる場合は
-`ui/store.js` の取得 URL の版も上げる。static 応答は `no-cache`（変更がなければ 304）。
+JS・CSSの更新時は `STATIC_VERSION` を上げる。カタログの互換性も変わる場合は
+`fkc_index.html` の `catalog-preload` と `ui/store.js` の予備URLの版も上げる。
+版付きは5分キャッシュし、試作など版なしの応答は `no-cache`（変更がなければ 304）。
+カタログはHTMLから先読みし、`fetchCatalog` でも同じURLを使う。天球儀は300ms後から表示し、初回描画で取り除く。
 
 ## catalog.json だけ web_ui_router() に入れない
 

@@ -57,7 +57,44 @@ async function checkExamples(browser,baseUrl) {
   } finally { await page.close(); }
 }
 
+async function checkLoading(browser,baseUrl) {
+  const page = await browser.newPage({viewport:{width:320,height:720},reducedMotion:"no-preference"});
+  page.setDefaultTimeout(8000);
+  let release;
+  const gate = new Promise(resolve => { release = resolve; });
+  let requests = 0;
+  await page.route("**/catalog.json*",async route => {
+    requests++;
+    await gate;
+    await route.continue();
+  });
+  try {
+    await page.goto(baseUrl+"/FrameKillCalculator?example=roster",{waitUntil:"domcontentloaded"});
+    const loader = page.locator("#star-loader");
+    assert.equal(await loader.evaluate(el=>getComputedStyle(el).animationDelay),"0.3s");
+    await page.waitForFunction(()=>getComputedStyle(document.querySelector("#star-loader")).opacity==="1");
+    const turning = () => loader.locator(".sky-dial").evaluate(el=>el.getAnimations().length);
+    assert.equal(await turning(),1);
+    assert.ok(await loader.evaluate(el=>el.scrollWidth<=el.clientWidth));
+    await page.emulateMedia({reducedMotion:"reduce"});
+    assert.equal(await turning(),0);
+    release();
+    await page.locator(".op-tile").first().waitFor();
+    assert.equal(requests,1);
+    assert.equal(await loader.count(),0);
+    assert.equal(await page.locator("#app").evaluate(el=>el.getAnimations().length),0);
+    await page.route("**/catalog.json*",route=>route.fulfill({status:503,body:"{}"}));
+    await page.reload({waitUntil:"domcontentloaded"});
+    await page.getByText("計算機の読み込みに失敗しました。",{exact:false}).waitFor();
+    assert.equal(await loader.count(),0);
+  } finally {
+    release();
+    await page.close();
+  }
+}
+
 export async function runWorkspaceScenario(browser,baseUrl) {
+  await checkLoading(browser,baseUrl);
   await checkExamples(browser,baseUrl);
   const url = baseUrl + "/FrameKillCalculator";
   const context = await browser.newContext({viewport:{width:390,height:844}});
