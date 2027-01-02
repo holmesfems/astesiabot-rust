@@ -9,12 +9,23 @@ concurrency: {group: tmp-e2e, cancel-in-progress: true}
 jobs:
   web:
     runs-on: ubuntu-latest
-    timeout-minutes: 12
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix: {what: [full, scenarios, shots]}
     steps:
       - uses: actions/checkout@v4
+        with: {ref: fix/orchid-talent1-skills}
+      - run: git fetch --depth 1 origin tmp/stargazer-e2e-check && git checkout FETCH_HEAD -- tmpcheck
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with: {shared-key: tmp-e2e}
+      - run: cargo build --bin serve_web
       - run: |
           sudo apt-get update -q && sudo apt-get install -yq fonts-noto-cjk >/dev/null
           npm i --no-save playwright@1.63.0 && npx playwright install --with-deps chromium webkit >/dev/null
       - run: |
-          BASE=https://astesiabot.com OUT=shots node tmpcheck/blaze.mjs
-          node tmpcheck/print.mjs shots
+          if [ ${{ matrix.what }} = full ]; then NODE_PATH=$PWD/node_modules node src/api/fk_kill_calculator/e2e.mjs; exit; fi
+          WEB_UI_PORT=3001 ./target/debug/serve_web > /dev/null & sleep 5
+          export BASE=http://localhost:3001 OUT=shots
+          if [ ${{ matrix.what }} = scenarios ]; then node tmpcheck/all.mjs; else node tmpcheck/orchid.mjs; node tmpcheck/print.mjs shots; fi
