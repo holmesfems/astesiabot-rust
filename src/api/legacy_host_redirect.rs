@@ -194,7 +194,7 @@ mod tests {
         assert!(json["reply"]
             .as_str()
             .unwrap()
-            .contains("新しい版に入れ替えてください"));
+            .contains("新しいショートカットを入れ直してください"));
         assert!(json["reply"]
             .as_str()
             .unwrap()

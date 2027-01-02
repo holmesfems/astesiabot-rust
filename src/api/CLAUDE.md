@@ -20,7 +20,7 @@
   axum の `Redirect::permanent` は 308 なので 301 は自前で組んでいる。
 - **`*.herokuapp.com` は無効化済み**（Cloudflare を通らない入口のため）。同じ `legacy_host_redirect.rs` で、
   GET/HEAD 以外は 403。ただし旧ショートカットが叩く `POST /recruitment/` だけは計算せず、
-  通常の応答の形で「送信先が変わった・新しい版に入れ替えて」を返す（`recruitment::legacy_host_reply`。
+  通常の応答の形で「古くて使えない・新しいショートカットを入れ直して」を返す（`recruitment::legacy_host_reply`。
   403 だと旧ショートカットに理由が出ない）。
 - **Cloudflare 経由かを `X-Origin-Secret` で確かめる**（`origin_secret.rs`。run_api の一番外側）。
   Cloudflare の Transform Rules が付けるヘッダを環境変数 `ORIGIN_SECRET` と比べる（未設定なら無効）。
