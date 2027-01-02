@@ -1494,6 +1494,13 @@ fn individual_source_default_and_selected_values_match_verified_gamedata() {
     );
     assert!(sprria.single_target, "sprria_s2はsingle_targetのはず");
 
+    let perfumer = find("perfumer_alter_s2");
+    assert!(
+        approx_eq(perfumer.value, 0.30),
+        "perfumer_alter_s2のデフォルト値={}",
+        perfumer.value
+    );
+
     let exusiai = find("exusiai");
     assert!(
         approx_eq(exusiai.value, 0.10),
@@ -1559,6 +1566,17 @@ fn conditional_source_default_values_match_verified_gamedata() {
         "zimaのデフォルト値={}",
         zima.value
     );
+
+    let saria = find("saria_s3");
+    assert!(
+        approx_eq(saria.value, 1.55),
+        "saria_s3のデフォルト値={}",
+        saria.value
+    );
+    assert!(matches!(
+        saria.rules.as_ref().unwrap().effect,
+        Some(dto::BuffEffect::EnemyArtsTaken)
+    ));
 
     let aya = find("aya");
     assert!(

@@ -132,6 +132,7 @@ individual:
   # スプリア(char_4015_spuria)S2(skchr_spuria_2)のblackboard"atk"はスキルLv1〜10で
   # .10〜.30まで変化する(スキルLvで値が変わるので固定値にしない)。
   - { id: sprria_s2, name: スプリアS2, single_target: true, source: { operator: char_4015_spuria, skill_num: "2", key: atk }, rules: { only_allies: true, recipient_tags: [狙撃] }, note: "前方の味方狙撃1名。本人はスキルに反映" }
+  - { id: perfumer_alter_s2, name: 萃香パフューマーS2, source: { operator: char_1022_flwr2, skill_num: "2", key: "attack@atk" }, note: "治療を受けてから3秒間。重複不可" }
 
 ## conditional の実データ検証結果(CN gamedata。全て`character_table.json`の
 ## `talents[i].candidates[]`(素質)/`skill_table.json`の`levels[].blackboard`(スキル)/
@@ -302,6 +303,7 @@ conditional:
   - { id: eunectes, name: ユーネクテスA（生息演算）, targets: [全員], source: { operator: char_416_zumama, talent: 1, key: "text:ba.physicfragile" }, rules: { effect: enemy_physical_weak, manual: true } }
   - { id: virtuosa_weak, name: ヴィルトゥオーサX（壊死爆発中）, targets: [全員], source: { operator: char_245_cello, talent: 1, key: "damage_scale" }, rules: { effect: enemy_elemental_weak, manual: true } }
   - { id: phonor, name: PhonoR-0（配置直後）, targets: [全員], source: { operator: char_4136_phonor, talent: 0, key: "damage_scale" }, rules: { effect: enemy_arts_elemental_weak, manual: true } }
+  - { id: saria_s3, name: サリアS3（範囲内）, targets: [全員], source: { operator: char_202_demkni, skill_num: "3", key: demkni_s_3.damage_scale }, rules: { effect: enemy_arts_taken, manual: true } }
   - { id: skyfire, name: スカイフレア（ブロック中）, targets: [全員], source: { operator: char_166_skfire, talent: 0, key: "damage_scale" }, rules: { effect: enemy_arts_taken, manual: true } }
   - { id: sesa, name: シェーシャ（ブロック中）, targets: [全員], source: { operator: char_379_sesa, talent: 0, key: "damage_scale" }, rules: { effect: enemy_physical_taken, manual: true } }
   - { id: w, name: W（スタン中）, targets: [全員], source: { operator: char_113_cqbw, talent: 1, key: "damage_scale" }, rules: { effect: enemy_physical_taken, manual: true } }
