@@ -178,7 +178,7 @@
 }
 .preview-in-flyout {font:600 13px var(--num);margin:0 6px 0 auto;white-space:nowrap}
 .op-tile[data-change] .tile-chart {opacity:.1}
-.roster-member:not(.excluded) .tile-value {font-size:min(24px,13cqi,calc((100cqi - 39px) * 1.55 / var(--digits)))}
+.roster-member:not(.excluded) .tile-value {font-size:min(24px,13cqi,calc(var(--available,100cqi - 39px) * 1.55 / var(--digits)))}
 .op-tile[data-change] .tile-value {grid-column:2}
 .op-tile[data-change]::after {
   grid-area:2/3;content:attr(data-change);font:600 clamp(12px,7.2cqi,15px)/1.1 var(--num);white-space:nowrap;color:var(--ok);

@@ -133,7 +133,8 @@ summary{cursor:pointer;color:var(--faint);font-size:12px}
 .slash-config{margin-top:8px;padding:10px 10px 1px;background:var(--tile);border-left:2px solid var(--accent)}
 .slash-result{font-size:12px;margin:0 0 10px;font-variant-numeric:tabular-nums}
 .slash-result div{display:flex;justify-content:space-between;gap:6px;align-items:baseline}
-.slash-result div:last-child{border-top:1px solid var(--card-border);margin-top:4px;padding-top:4px;color:var(--accent)}
+.slash-result small{display:block;color:var(--faint);font-size:11px;margin-top:4px}
+.slash-result div:last-of-type{border-top:1px solid var(--card-border);margin-top:4px;padding-top:4px;color:var(--accent)}
 .slash-result b{font-family:var(--num);font-size:15px}
 .floor-note{color:var(--ng)}
 /* ---- 組(育成/バフ)・自動入力の組・行フッター ---- */

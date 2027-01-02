@@ -172,7 +172,7 @@ function renderSelectedRow(results) {
     return `<section class="panel" id="empty-panel"><p class="empty-hint">オペレーターを追加すると、単発ダメージや凛御シルバーアッシュS2の斬撃を計算できます。</p></section>`;
   }
   const singleConflicts = findSingleTargetConflicts(catalog, formation.rows, inspireStates(), buffLevelsState());
-  return `<section class="panel row-expanded" data-idx="${expandedIdx}" aria-label="オペレーターの設定">${renderRowExpanded(row, expandedIdx, singleConflicts, results[expandedIdx])}</section>`;
+  return `<section class="panel row-expanded" data-idx="${expandedIdx}" aria-label="オペレーターの設定">${renderRowExpanded(row, expandedIdx, singleConflicts, results[expandedIdx], !enhance)}</section>`;
 }
 
 /* ---------------- 描画: 判定セクション ---------------- */

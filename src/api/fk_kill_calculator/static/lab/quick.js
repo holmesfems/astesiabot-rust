@@ -3,8 +3,8 @@ import { $, fmtInt, fmtPct } from "../ui/dom.js";
 import { render } from "../ui/page_view.js";
 import { weightEffect } from "../ui/passive_view.js";
 import { catalog, expandedIdx, setBuffPanelOpen, setExpandedIdx, state } from "../ui/store.js";
-import { block, opener } from "./cards.js";
-import { closeFlyout, flyout } from "./flyout.js";
+import { block } from "./cards.js";
+import { closeFlyout } from "./flyout.js";
 import { icon } from "./icons.js";
 
 const growthKeys = ["elite","level","potential","trust","moduleId","moduleLv","skillLevel"];
@@ -191,18 +191,6 @@ export function organize(root,row,onSectionChange) {
   root.querySelector('[data-role="passive-panel"]').before(nav);
   const groups = [["traits","素質・特性"],["buffs","個別バフ"],["math","計算式"]];
   for (const [id,label] of groups) {
-    const mode = id === "math" && root.querySelector(".slash-mode");
-    if (mode) {
-      const slash = opener("凛御シルバーアッシュ S2 の斬撃","slash-key");
-      slash.prepend(document.createElement("span"));
-      const content = block();
-      mode.firstChild.textContent = "計算に含める攻撃";
-      content.append(mode);
-      const config = root.querySelector(".slash-config");
-      if (config) content.append(config);
-      nav.append(slash);
-      flyout(slash,"slash","凛御シルバーアッシュ S2",content);
-    }
     const btn = document.createElement("button");
     btn.textContent = label;
     btn.dataset.section = id;

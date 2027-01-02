@@ -165,7 +165,7 @@ function allyAttack(effect, catalog, rows, enemy, ids, states, levels) {
 
 // 付与斬撃は配置された側の攻撃力を参照する。本人の倍率・防御無視・Hit数は持ち込まない。
 // 同フレームの攻撃力上昇は未反映。自動値と異なる時は各撃の直前の攻撃力で置き換える。
-function computeSlashes(catalog, row, enemy, attack, shared) {
+export function computeSlashes(catalog, row, enemy, attack, shared) {
   if (row.slashMode !== "add" && row.slashMode !== "only") return [];
   const level = valueAtLevel(catalog.silverashSlash, row.slashLevel ?? 10);
   if (!level) return [];
@@ -249,7 +249,7 @@ export function computeTotal(catalog, rows, rawEnemy, globalBuffIds = [], inspir
           };
         });
     const head = parts[0];
-    const slashes = computeSlashes(catalog, row, enemy, head.attack, breakdown.shared);
+    const slashes = row.slashDisabled ? [] : computeSlashes(catalog, row, enemy, head.attack, breakdown.shared);
     // 同時に出る混合攻撃は1回、独立した連撃は命中した本体の回数だけ追撃を計算。
     const attackHits = groups.length ? parts.reduce((n,d) => n + (d.group.extra ? 0 : d.hits),0) : head.hits;
     const groupHits = groups.length ? parts.reduce((n,d) => n + d.hits,0) : null;

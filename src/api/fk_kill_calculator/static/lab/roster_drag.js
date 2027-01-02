@@ -16,6 +16,7 @@ export function installDrag(strip,drop,moveMember,removeMember) {
     if (!source || !start.isPrimary || start.button !== 0) return;
     if (start.pointerType !== "mouse" && !start.target.closest(".grip")) return;
     const idx = Number(source.dataset.idx);
+    const group = source.closest(".roster-pair") ?? source.closest(".roster-member");
     const deck = strip.parentElement;
     const session = new AbortController();
     const options = {signal:session.signal};
@@ -27,7 +28,7 @@ export function installDrag(strip,drop,moveMember,removeMember) {
       ghost.setAttribute("aria-hidden","true");
       document.body.append(ghost);
       deck.classList.add("dragging");
-      source.closest(".roster-member").classList.add("drag-source");
+      group.classList.add("drag-source");
       source.setPointerCapture(start.pointerId);
     }
     function aim() {
@@ -71,7 +72,7 @@ export function installDrag(strip,drop,moveMember,removeMember) {
       cancelAnimationFrame(frame);
       if (!ghost) return;
       ghost.remove();
-      source.closest(".roster-member").classList.remove("drag-source");
+      group.classList.remove("drag-source");
       deck.classList.remove("dragging");
       drop.classList.remove("drop-ready");
       marker?.classList.remove("insert-left","insert-right");

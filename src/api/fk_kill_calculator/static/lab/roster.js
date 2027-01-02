@@ -9,6 +9,8 @@ import { block } from "./cards.js";
 import { closeFlyout, flyout } from "./flyout.js";
 import { icon } from "./icons.js";
 import { remember, searchToAdd } from "./quick.js";
+import { attachAttackPicker } from "./attack_picker.js";
+import { setupFollowUp } from "./follow_up.js";
 import { installDrag } from "./roster_drag.js";
 
 const addIcon = icon("add");
@@ -164,7 +166,7 @@ function memberControls(tile) {
   member.append(tile,controls);
 }
 
-export function setupRoster() {
+export function setupRoster({results,total}, live) {
   const deck = $("deck");
   const strip = $("deck-tiles");
   const add = $("add-row-btn");
@@ -208,6 +210,9 @@ export function setupRoster() {
   deck.append(drop);
   for (const tile of [...strip.children]) {
     memberControls(tile);
+    const result = results[Number(tile.dataset.idx)];
+    setupFollowUp(tile, result, total, live);
+    if (result) attachAttackPicker(tile,result.op,state.rows[tile.dataset.idx]);
     tile.insertAdjacentHTML("afterbegin",'<span class="grip" aria-hidden="true" title="ドラッグで並べ替え・編成から外す"></span>');
     tile.setAttribute("aria-keyshortcuts","Alt+ArrowLeft Alt+ArrowRight");
     tile.addEventListener("keydown",e => {

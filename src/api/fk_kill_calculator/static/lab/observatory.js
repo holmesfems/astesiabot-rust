@@ -69,16 +69,24 @@ function captureStar() {
 }
 
 function highlight(changes) {
-  for (const item of document.querySelectorAll(".op-tile[data-change]")) {
+  for (const item of document.querySelectorAll("#deck-tiles [data-change]")) {
     delete item.dataset.change;
     item.classList.remove("decrease","long-preview");
   }
-  for (const {idx,before,after} of changes) {
-    const item = document.querySelector('.op-tile[data-idx="'+idx+'"]');
-    if (!item) continue;
+  function mark(item,before,after) {
+    if (!item || Math.abs(before-after)<1e-6) return;
     item.dataset.change = "→ " + fmtInt(after);
     item.classList.toggle("decrease",after < before);
     item.classList.toggle("long-preview",fmtInt(before).length + fmtInt(after).length > 13);
+  }
+  for (const {idx,before,after,ownAfter,slashAfter} of changes) {
+    const item = document.querySelector('.op-tile[data-idx="'+idx+'"]');
+    if (ownAfter == null) mark(item,before,after);
+    else {
+      const row = current.results[idx];
+      mark(item,row.ownDamage,ownAfter);
+      mark(document.querySelector('.follow-main[data-idx="'+idx+'"]'),row.slashDamage,slashAfter);
+    }
   }
 }
 
@@ -162,17 +170,24 @@ function fillGauge(bar,calc,previous) {
     if (tile) {
       tile.style.removeProperty("--tile-color");
       tile.parentElement.style.setProperty("--tile-color",color);
-      tile.style.setProperty("--digits",String(Math.max(6,fmtInt(r?.rowDamage ?? 0).length)));
+      tile.style.setProperty("--digits",String(Math.max(6,fmtInt(r?.ownDamage ?? 0).length)));
     }
     if (!r || r.excluded || r.rowDamage <= 0) return;
     const el = segments[piece++];
-    el.style.background = color;
-    if (!hp) return;
-    const width = position(r.rowDamage,hp)+"%";
-    el.style.width = width;
     const old = previous?.results[i];
-    if (old?.row === r.row && previous.hp === hp && old.rowDamage !== r.rowDamage) {
-      play(el,[{width:position(old.rowDamage,hp)+"%"},{width}],190);
+    function part(node,key,tint) {
+      node.style.background = tint;
+      node.style.width = (hp ? position(r[key],hp) : 100*r[key]/total)+"%";
+      if (old?.row === r.row && hp && previous.hp === hp && old[key] !== r[key]) {
+        play(node,[{width:position(old[key],hp)+"%"},{width:node.style.width}],190);
+      }
+    }
+    if (r.ownDamage > 0) part(el,"ownDamage",color);
+    if (r.slashDamage > 0) {
+      const slash = r.ownDamage > 0 ? el.cloneNode(false) : el;
+      if (slash !== el) el.after(slash);
+      slash.title = r.op.name + "の凛御S2 斬撃 " + fmtInt(r.slashDamage);
+      part(slash,"slashDamage","#c2e3ff");
     }
   });
   bar.querySelector(".hp-line")?.remove();

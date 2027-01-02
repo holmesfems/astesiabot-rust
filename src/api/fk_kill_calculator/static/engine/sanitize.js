@@ -288,6 +288,7 @@ export function dropStaleRows(state, catalog) {
 
   const solo = rows.find(row => row.solo === true);
   for (const row of rows) {
+    if (row.slashDisabled !== true || row.slashMode === "off") delete row.slashDisabled;
     if (row.enabled !== false) delete row.enabled;
     if (row !== solo) delete row.solo;
   }

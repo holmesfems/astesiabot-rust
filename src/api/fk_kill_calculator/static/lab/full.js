@@ -4,6 +4,7 @@ import { $, fmtInt } from "../ui/dom.js";
 import { BASIC_ATTACK, findEntry } from "../engine.js";
 import { skillLevelOptionLabel } from "../ui/buff_view.js";
 import { attackSummaryFields } from "../ui/row_view.js";
+import { attackMark, decorateOptions, skillNumber } from "./attack_picker.js";
 import { setupRoster, tileChart } from "./roster.js";
 import { icon } from "./icons.js";
 import { setPageEnhancer } from "../ui/page_view.js";
@@ -46,26 +47,6 @@ function enemyPanel(live, total) {
     pop.querySelector(".fly-close").before(block("", "enemy-total"));
   }
   drawer.parentElement.querySelector(".enemy-total").textContent = "合計 " + fmtInt(total);
-}
-
-const skillNumber = option => option.text.match(/^S\d+(?= )/)?.[0];
-const attackMark = option => Number(option.value) === BASIC_ATTACK
-  ? '<use href="#field-sword"/>' : '<use href="#buff-star" fill="currentColor"/>';
-
-// 標準の選択・読み上げ・文字検索はselectに任せ、装飾できるブラウザーだけ番号を揃える。
-function decorateOptions(select) {
-  if (!CSS.supports("(appearance:base-select) and selector(::picker(select))")) return;
-  for (const item of select.options) {
-    const number = skillNumber(item);
-    if (number) {
-      const mark = document.createElement("span");
-      mark.textContent = number;
-      item.replaceChildren(mark, item.text.slice(number.length));
-    } else {
-      item.insertAdjacentHTML("afterbegin",
-        `<svg viewBox="-18 -18 36 36" aria-hidden="true">${attackMark(item)}</svg>`);
-    }
-  }
 }
 
 // 選択肢の表記をそのまま使い、S番号だけを左の目盛りに移す。
@@ -211,12 +192,6 @@ function settingsSummary(root,row,result) {
   else if (row.slashMode !== "only" && result.groupHits == null) skill.push(result.hits + " Hit");
   skill.push(...attackSummaryFields(findEntry(result.op,row.entryIdx),row,result.condition,true));
   showFacts(root.querySelector(".attack-summary"), skill);
-  const slash = root.querySelector('[data-fly="slash"]');
-  if (slash) {
-    slash.classList.toggle("is-on",!!result.slashes.length);
-    slash.querySelector("span").textContent = !result.slashes.length ? "凛御S2 斬撃" :
-      (row.slashMode === "only" ? "斬撃のみ " : "斬撃 ＋") + fmtInt(result.slashDamage);
-  }
   const summary = root.querySelector(".row-stats");
   summary.innerHTML = `<span>攻撃力 <b>${fmtInt(result.attack)}</b></span><span>${label} <b>${damage}</b></span>`;
 }
@@ -228,7 +203,7 @@ const hudSize = new ResizeObserver(() => {
 function enhance(live, calc) {
   resetPreviews(calc);
   enemyPanel(live, calc.total);
-  setupRoster();
+  setupRoster(calc, live);
   // 共有は天球儀にまとめ、共通フォームの下部操作欄は外す。
   if (!live) $("page-footer-actions").remove();
   observeDamage(calc);

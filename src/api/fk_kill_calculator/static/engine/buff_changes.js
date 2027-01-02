@@ -48,7 +48,8 @@ function comparison(base, trial, slots, edited) {
     const before = base.results[idx];
     if (!before || (before.excluded && idx !== edited)) return;
     if (damageChanged(before.rowDamage,r.rowDamage)) {
-      changes.push({ idx, before:before.rowDamage, after:r.rowDamage, excluded:before.excluded });
+      changes.push({ idx, before:before.rowDamage, after:r.rowDamage, excluded:before.excluded,
+        ...(before.slashes.length ? { ownAfter:r.ownDamage, slashAfter:r.slashDamage } : {}) });
     }
   });
   return { total:trial.total, changes };

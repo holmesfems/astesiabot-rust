@@ -139,7 +139,7 @@ function onRowFieldChange(el) {
     }
     return;
   }
-  if (field === "entryIdx") {
+  if (field === "entryIdx" || field === "rosterAttack") {
     const op = findOperator(catalog, row.opId);
     const newIdx = Number(el.value);
     const entry = op ? findEntry(op, newIdx) : null;
