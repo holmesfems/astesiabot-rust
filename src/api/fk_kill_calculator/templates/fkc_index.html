@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="dark">
+<link id="catalog-preload" rel="preload" href="/FrameKillCalculator/catalog.json?v=12" as="fetch" crossorigin>
 {% if preview %}<meta name="robots" content="noindex">{% endif %}
 <title>星詠みの作戦室 ｜ アークナイツ ダメージ計算 ｜ astesiabot</title>
 {% include "head_icons.html" %}
@@ -26,6 +27,19 @@
 <link rel="stylesheet" href="{{ assets }}/lab/summary_bar.css">
 <link rel="stylesheet" href="{{ assets }}/lab/unified.css">
 <link rel="stylesheet" href="{{ assets }}/lab/atlas.css">
+<link rel="modulepreload" href="{{ assets }}/lab/full.js">
+<link rel="modulepreload" href="{{ assets }}/ui.js">
+<link rel="modulepreload" href="{{ assets }}/engine.js">
+<link rel="modulepreload" href="{{ assets }}/ui/store.js">
+<link rel="modulepreload" href="{{ assets }}/ui/page_view.js">
+<link rel="modulepreload" href="{{ assets }}/ui/row_view.js">
+<link rel="modulepreload" href="{{ assets }}/lab/roster.js">
+<link rel="modulepreload" href="{{ assets }}/lab/cards.js">
+<link rel="modulepreload" href="{{ assets }}/engine/buffs.js">
+<link rel="modulepreload" href="{{ assets }}/engine/damage.js">
+<link rel="modulepreload" href="{{ assets }}/engine/passives.js">
+<link rel="modulepreload" href="{{ assets }}/engine/summons.js">
+<script defer src="{{ assets }}/lz-string.min.js"></script>
 <script type="application/ld+json">
 {
   "@context": "https://schema.org",
@@ -78,14 +92,13 @@
     <a href="/FrameKillCalculator">通常版へ</a>
   </nav>
   {% endif %}
-  <main id="app">カタログを読み込んでいます…</main>
+  <main id="app">{% include "fkc_loading.html" %}</main>
   <footer>
     <a href="https://github.com/holmesfems/astesiaBot-rust" target="_blank" rel="noopener noreferrer">GitHub</a>
     <span>© <span id="year"></span> holmesfems</span>
     <a href="https://opensource.org/license/mit/" target="_blank" rel="noopener noreferrer">MIT License</a>
   </footer>
 </div>
-<script src="{{ assets }}/lz-string.min.js"></script>
 <script type="module" src="{{ assets }}/lab/full.js"></script>
 </body>
 </html>

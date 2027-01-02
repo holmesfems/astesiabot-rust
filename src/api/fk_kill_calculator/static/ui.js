@@ -64,6 +64,8 @@ export async function initUi() {
   setEnemyOpen(state.enemy.hp <= 0);
 
   const app = $("app");
+  const loading = document.getElementById("star-loader");
+  if (loading && Number(getComputedStyle(loading).opacity) > 0) app.classList.add("chart-ready");
   app.addEventListener("input", onAppInput);
   app.addEventListener("change", onAppChange);
   app.addEventListener("click", onAppClick);

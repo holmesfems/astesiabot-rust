@@ -1,3 +1,33 @@
+/* カタログ取得中。初回の render で要素ごと消えるので、演出で操作を待たせない。 */
+#star-loader {
+  display:grid;justify-items:center;align-content:center;gap:18px;
+  min-height:clamp(280px,56svh,520px);color:var(--gold);
+  background:radial-gradient(ellipse closest-side,#17365b80,transparent);
+  animation:sky-reveal 180ms 300ms backwards;
+}
+#star-loader svg {width:min(76vw,325px);height:auto;overflow:visible}
+#star-loader span {font:500 15px/1.6 "Yu Mincho",serif;letter-spacing:.16em;color:#ffebbf}
+#app:has(#star-loader) + footer {visibility:hidden}
+@keyframes sky-reveal {from {opacity:0} to {opacity:1}}
+@media (prefers-reduced-motion:no-preference) {
+  #app.chart-ready {animation:sky-reveal 160ms}
+  .sky-dial {animation:sky-turn 36s linear infinite}
+  .sky-planet {animation:sky-orbit 6s linear infinite}
+  .sky-stars use {filter:drop-shadow(0 0 3px #ffe196);animation:sky-light 3s ease-in-out infinite}
+  .sky-stars use:nth-child(2) {animation-delay:.35s}
+  .sky-stars use:nth-child(3) {animation-delay:.7s}
+  .sky-stars use:nth-child(4) {animation-delay:1.2s}
+  .sky-stars use:nth-child(5) {animation-delay:1.6s}
+  .sky-route {stroke-dasharray:1;animation:sky-join 3s ease-in-out infinite}
+}
+@keyframes sky-turn {to {transform:rotate(360deg)}}
+@keyframes sky-orbit {
+  from {transform:scaleX(3.75) rotate(0deg) translateY(32px) rotate(0deg) scaleX(.26667) translateY(-32px)}
+  to {transform:scaleX(3.75) rotate(360deg) translateY(32px) rotate(-360deg) scaleX(.26667) translateY(-32px)}
+}
+@keyframes sky-light {0%,45%,100% {opacity:.35} 12%,27% {opacity:1}}
+@keyframes sky-join {0% {stroke-dashoffset:1} 58%,82% {stroke-dashoffset:0} 100% {stroke-dashoffset:-1}}
+
 :root {
   --bg:#090f20;
   --hud-bg:var(--bg);
