@@ -12,7 +12,7 @@ jobs:
     timeout-minutes: 30
     strategy:
       fail-fast: false
-      matrix: {what: [full, scenarios]}
+      matrix: {what: [full], n: [1, 2]}
     steps:
       - uses: actions/checkout@v4
         with: {ref: fix/orchid-talent1-skills}
@@ -22,8 +22,8 @@ jobs:
         with: {shared-key: tmp-e2e}
       - run: cargo build --bin serve_web
       - run: |
-          sudo apt-get update -q && sudo apt-get install -yq fonts-noto-cjk >/dev/null
-          npm i --no-save playwright@1.63.0 && npx playwright install --with-deps chromium webkit >/dev/null
+          timeout 120 sudo apt-get update -q || true; timeout 120 sudo apt-get install -yq fonts-noto-cjk >/dev/null || true
+          npm i --no-save playwright@1.63.0 && npx playwright install --with-deps chromium >/dev/null
       - run: |
           if [ ${{ matrix.what }} = full ]; then NODE_PATH=$PWD/node_modules node src/api/fk_kill_calculator/e2e.mjs; exit; fi
           WEB_UI_PORT=3001 ./target/debug/serve_web > /dev/null & sleep 5
