@@ -38,7 +38,7 @@ Hit数に含めない。`skill.scope` は `attack`（通常の攻撃・連撃）
 - `traits.rs` は職分、`talents/attack.rs` は攻撃力、`talents/damage.rs` は攻撃倍率・貫通・
   軽減後倍率・追加攻撃を定義する。素質番号はゲーム内の1始まり。敵や味方の補正も同じキーを
   使うので、適用先・計算段階は個別指定し、数値は可能な限り候補の blackboard から取得する。
-- `condition` が空なら初期ON。`base` は条件OFF時の値、`limit` は重複上限。
+- `condition` が空なら初期ON。条件を見せたまま初期ONにするときは `default_on`。`base` は条件OFF時の値、`limit` は重複上限。
   同じ条件で複数効果が発動するときは同じ `key`、個別に切り替えるときは別の `key` を指定する。
   `gate`、スキルによる特例、保存の互換性は `static/engine/passives.js` も確認する。
   全体バフとの共通項目は `Global` で既存のバフIDに連動し、特殊強化・碁石盤も二重加算しない。

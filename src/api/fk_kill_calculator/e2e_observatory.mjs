@@ -111,7 +111,7 @@ async function cardPlacement(page) {
   assert.deepEqual(await preview("exusiai","+376"),anchor);
   await page.click("#buff-tile");
   assert.deepEqual(await preview("castle3","+752"),anchor);
-  assert.deepEqual(await preview("silverash_alter","+2,904"),anchor);
+  assert.deepEqual(await preview("silverash_alter","+3,261"),anchor);
   await page.click(".global-buff-head .show-unchanged");
   assert.deepEqual(await preview("yukari_s2","±0"),anchor);
   await page.keyboard.press("Escape");
@@ -124,15 +124,15 @@ async function desktop(page) {
   const buff = loc(card);
   const forecast = loc(".forecast");
   const mark = await gauge(page);
-  assert.equal(await total(page),"30,686");
-  assert.ok(Math.abs(mark.length/mark.width-.8*30686/31500)<.001);
+  assert.equal(await total(page),"34,268");
+  assert.ok(Math.abs(mark.length/mark.width-.8*34268/35100)<.001);
   assert.equal(await loc(".damage-delta").isHidden(),true);
   const pos = await buff.boundingBox();
   const panel = await loc(".observation").boundingBox();
   const hand = () => loc(".dial-hand").evaluate(el => el.style.transform);
   const initial = await hand();
   await buff.hover();
-  assert.match(await forecast.innerText(),/適用後 32,564\s*余裕 1,064/);
+  assert.match(await forecast.innerText(),/適用後 36,146\s*余裕 1,046/);
   assert.equal(await loc(".damage-delta").innerText(),"+1,878");
   const change = buff.locator(".preview-amount");
   assert.equal(await change.getAttribute("data-operation"),"適用");
@@ -176,15 +176,15 @@ async function desktop(page) {
   await page.keyboard.press("Tab");
   await page.keyboard.press("Shift+Tab");
   await forecast.waitFor();
-  assert.match(await forecast.innerText(),/解除後 30,686\s*あと 814/);
+  assert.match(await forecast.innerText(),/解除後 34,268\s*あと 832/);
   assert.equal(await change.getAttribute("data-operation"),"解除");
   assert.equal(await change.innerText(),"−1,878");
   await page.keyboard.press("Space");
-  assert.equal(await total(page),"30,686");
+  assert.equal(await total(page),"34,268");
   assert.equal(await forecast.isHidden(),true,"フォーカス復元で逆の試算が出ない");
   assert.equal(await toggle.isHidden(),true);
   await page.keyboard.press("Enter");
-  assert.equal(await total(page),"32,564");
+  assert.equal(await total(page),"36,146");
   assert.equal(await buff.locator(".effect-star").evaluate(el => el.getAnimations().length),0,"動きの軽減時は星を瞬かせない");
   await still(page);
   assert.equal(await loc(".observation").evaluate(el => el.getAnimations({subtree:true}).length),0);
@@ -238,16 +238,16 @@ async function touch(page) {
   const {x,y} = await buff.boundingBox();
   await finger("touchStart",[{x:x+22,y:y+23}]);
   await predicted.waitFor();
-  assert.match(await predicted.innerText(),/適用後 32,564/);
+  assert.match(await predicted.innerText(),/適用後 36,146/);
   assert.equal(await buff.locator(".preview-amount").getAttribute("data-operation"),"適用");
   const readout = await page.locator(".dial-read").boundingBox();
   assert.ok(readout.x+readout.width < (await page.locator(".dial-hp").boundingBox()).x);
-  assert.equal(await total(page),"30,686");
+  assert.equal(await total(page),"34,268");
   await finger("touchEnd");
   await predicted.waitFor({state:"hidden"});
   assert.equal(await buff.getAttribute("aria-pressed"),"false");
   await buff.tap();
-  assert.equal(await total(page),"32,564");
+  assert.equal(await total(page),"36,146");
   assert.equal(await buff.getAttribute("aria-pressed"),"true");
 
   // クリップボードが使えない場合も同じURLを手動コピーできる。再生操作やスクロールでは共有しない。
@@ -287,7 +287,7 @@ async function touch(page) {
     el.readOnly && el.selectionStart===0 && el.selectionEnd===el.value.length));
   await page.keyboard.press("Escape");
   assert.equal(await fallback.isVisible(),false);
-  assert.equal(await total(page),"32,564");
+  assert.equal(await total(page),"36,146");
 
   await page.setViewportSize({width:740,height:360});
   await buff.evaluate(el => el.scrollIntoView({block:"center"}));
@@ -297,7 +297,7 @@ async function touch(page) {
   assert.ok((await page.locator("#buff-preview-live").boundingBox()).width>40);
   await finger("touchCancel");
   assert.equal(await predicted.isHidden(),true);
-  assert.equal(await total(page),"32,564");
+  assert.equal(await total(page),"36,146");
 }
 
 export async function runObservatoryScenario(browser,baseUrl) {

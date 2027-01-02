@@ -35,13 +35,13 @@ async function checkExamples(browser,baseUrl) {
     await page.goto(baseUrl + "/FrameKillCalculator?example=clockwork");
     await page.locator(".op-tile").nth(2).waitFor();
     assert.deepEqual(await names(),["ブレイズ","ウァン","焔狐竜オーキッド"]);
-    assert.match(await verdict(),/足りない\s*あと\s*814/);
+    assert.match(await verdict(),/足りない\s*あと\s*832/);
     await page.click('.personal .effect-toggle[data-buff-id="durian"]');
-    assert.match(await verdict(),/撃破できる\s*余裕\s*1,064/,"バフを1つ足すと撃破できる");
-    await page.waitForFunction(() => JSON.parse(localStorage.getItem("fkc-state-v1-sample-clockwork-2"))?.rows[0].buffIds.length);
+    assert.match(await verdict(),/撃破できる\s*余裕\s*1,046/,"バフを1つ足すと撃破できる");
+    await page.waitForFunction(() => JSON.parse(localStorage.getItem("fkc-state-v1-sample-clockwork-3"))?.rows[0].buffIds.length);
     await page.reload();
     await page.locator(".op-tile").nth(2).waitFor();
-    assert.match(await verdict(),/余裕\s*1,064/,"編集した編成例は次回も残る");
+    assert.match(await verdict(),/余裕\s*1,046/,"編集した編成例は次回も残る");
     assert.deepEqual(await page.evaluate(() => JSON.parse(localStorage.getItem("fkc-state-v1-sample-clockwork"))),old,"前の例の編集は消さない");
   } finally { await page.close(); }
 }

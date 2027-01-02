@@ -42,12 +42,13 @@ pub(super) fn effects(id: &str, num: usize, bb: &Board, module: &str, level: usi
         ("1043_leizi2", 2) => {
             effect(ExtraArts, k("atk_scale_t2"), "スキル発動時の落雷").key("once")
         }
+        // 日本語の説明文は「通常攻撃時」だが、スキルの連射・着地・竜の一矢にも乗る。
         ("1048_orchd2", 1) => effect(
             AttackScale,
             k("power_attack_scale"),
-            "初回スキル発動後の強化攻撃",
+            "初回スキル発動後の強化攻撃（50回）",
         )
-        .gate("normal"),
+        .default_on(),
         ("126_shotst" | "4027_heyak" | "503_rang", 1) => {
             attack("飛行ユニット").target(Target::Flying)
         }

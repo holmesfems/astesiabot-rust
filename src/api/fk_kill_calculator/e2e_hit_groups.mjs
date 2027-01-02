@@ -47,11 +47,23 @@ export function verifyHitGroups(catalog) {
   const calc = (key, patch = {}, enemy = {}, buffs = []) =>
     computeTotal(catalog,[{...find.get("skchr_" + key).base, ...patch}],{...neutral,...enemy},buffs).results[0];
   const s1 = calc("orchd2_1",{}, {def:1000});
-  close(s1.ownDamage,(s1.attack*1.6-1000)*4 + (s1.attack*2-1000)*5);
+  close(s1.ownDamage,(s1.attack*1.6*1.2-1000)*4 + (s1.attack*2*1.2-1000)*5);
   const s2 = calc("orchd2_2",{}, {}, ["angelina_alter"]);
   assert.deepEqual(s2.parts.map(p => p.hits),[3,4,5,1]);
   close(s2.parts[0].attack,s2.parts[3].attack*1.18);
-  close(s2.ownDamage,s2.parts[3].attack*(12*1.8*1.18+3));
+  close(s2.ownDamage,s2.parts[3].attack*(12*1.8*1.18+3)*1.2);
+  // 強化攻撃は矢・着地・竜の一矢のすべてに最初から乗り、OFFにすると外れる。
+  const orchid = catalog.operators.find(o => o.id === "char_1048_orchd2");
+  for (const entryIdx of [-1,...attackEntries(orchid).keys()]) {
+    const row = { ...makeDefaultRow(orchid,entryIdx), potential:3 };
+    const damage = patch => computeTotal(catalog,[{ ...row, ...patch }],neutral).results[0].rowDamage;
+    const off = damage({passiveSettings:{"talent1:attackScale":0}});
+    close(damage({}),off*1.15);
+    close(damage({potential:4}),off*1.2);
+    const saved = JSON.parse(JSON.stringify({ ...row, passiveSettings:{"talent1:attackScale":0} }));
+    const restored = dropStaleRows({v:1,enemy:neutral,rows:[saved]},catalog).state.rows[0];
+    close(computeTotal(catalog,[restored],neutral).results[0].rowDamage,off);
+  }
   const irene = find.get("skchr_irene_3");
   assert.deepEqual([1,4,8].map(skillLevel => hitGroups(irene.entry,{skillLevel})[1].max),[8,10,12]);
   const ash = find.get("skchr_ash_3");

@@ -88,7 +88,7 @@ SEED更新時の判定とAIへの依頼例は [SEED_REVIEW.md](../../../data/fk_
 - 素質・特性は `engine/passives.js` の `selectPassive` で育成状態に合う候補を各枠1つだけ選ぶ。
   `passiveGrowth` は説明・効果が変化する潜在とモジュール段階を候補から求める。素質側の潜在は1〜6を個別に指定できる。
   本人の値はその場で同じ行の `potential`、`moduleId`、`moduleLv` を更新する。敵や別の行の値は参照元の設定へ誘導する。
-  `passiveGroups` の結果を計算と表示で共有する。条件付きは原則OFF、常時とスキル確定はON。
+  `passiveGroups` の結果を計算と表示で共有する。条件付きは原則OFF、常時とスキル確定、カタログの `defaultOn` はON。
   OFFでも `base` があるときは通常値を使う。排他的な条件は一方を選ぶと他方を解除する。
   `row.passiveSettings` は「枠:効果」ごとの重複数。0はOFF、無指定なら既定値。
   一時OFFにした回数は `.count` に保存する。手動補正 `passiveCustom` は1枠1つ、%は入力単位で保存する。
@@ -259,7 +259,7 @@ final = attack × multiplier × specialMulFactor × passive.attackScale
   `rowDamage` を比較する。Solo 中はその1行のみ。排他関係、鼓舞の育成リンクと自動発動も含める。
   選択中・編集中のカードは残し、検索中は畳んだ候補も検索する。個別バフから直行した鼓舞の設定では全候補を表示する。
   開閉は保存・共有しない。`e2e_comparison.mjs` で編成・敵・斬撃・鼓舞の変更や検索、操作位置の維持を確認する。
-- `?example=clockwork` は編成例を別に保存する。初期状態は HP 31,500、ブレイズの個別バフを開く。
+- `?example=clockwork` は編成例を別に保存する。初期状態は HP 35,100、ブレイズの個別バフを開く。
   そのままではわずかに足りず、アS3 を足すと撃破できる HP にしている。
   アS3 のカードにマウスを合わせるか、Tab でフォーカスするか、タッチで長押しして撃破前後を試せる。
   `static/lab/preview.js` は「変化なし」の判定で計算した合計と行ごとの変化を描画中だけ再利用する。
