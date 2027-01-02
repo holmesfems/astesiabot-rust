@@ -22,7 +22,7 @@
 
 ## static の版つき URL と no-cache
 
-テンプレートは `/FrameKillCalculator/static/v11/…`（`mod.rs` の `STATIC_VERSION`）を読み、版なしの `/static` も残す。
+テンプレートは `/FrameKillCalculator/static/v12/…`（`mod.rs` の `STATIC_VERSION`）を読み、版なしの `/static` も残す。
 モジュールは相対 import なので入口（`lab/full.js`）の URL が変われば配下も全部新しい URL になる。
 モジュール間の取り決めが変わったら `STATIC_VERSION` を上げる。カタログの互換性も変わる場合は
 `ui/store.js` の取得 URL の版も上げる。static 応答は `no-cache`（変更がなければ 304）。
@@ -179,6 +179,7 @@ final = attack × multiplier × specialMulFactor × passive.attackScale
   スワイヤー旧個別バフの対象を復元する。`compactBuffSettings` は未使用の既定値だけを省く。
 - 状態は localStorage に自動保存し、**アドレスバーの URL は書き換えない**（ページ自体を共有しやすく
   するため）。`#state=` 付き URL は「共有URLをコピー」時だけ作り、開いたら読み込んで消す。
+  共有URLは手元の編成を上書きするので、通知の「自分の編成に戻す」で直前の保存内容へ戻せる。
 - state の `v` は 1 のまま。後から足したフィールドは省略可能で、`dropStaleRows` が欠損補完・
   未知のバフ id / 鼓舞ソース id / パーツ id の除去を兼ねる。
 - 合わない値は既定値に戻す

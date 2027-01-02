@@ -251,6 +251,23 @@ export function shareUrlForState() {
   return location.origin + location.pathname + shareQuery + "#state=" + compressed;
 }
 
+// 共有URLの編成で上書きする前の保存内容。メンバーがいるときだけ、元に戻す処理を返す。
+export function previousWorkRestorer() {
+  let json;
+  try {
+    json = localStorage.getItem(saveKey);
+    if (!JSON.parse(json)?.rows?.length) return null;
+  } catch {
+    return null;
+  }
+  return () => {
+    clearTimeout(saveTimer);
+    saveTimer = null;
+    localStorage.setItem(saveKey, json);
+    location.reload();
+  };
+}
+
 // 共有URL(#state=...)から開いた場合の読み込み。読み込んだらアドレスバーから
 // #state=を消す（以後はlocalStorageが正本。手元の前回状態より共有リンクを優先する）。
 export function takeStateFromSharedUrl() {

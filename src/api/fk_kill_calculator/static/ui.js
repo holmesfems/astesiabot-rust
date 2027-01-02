@@ -32,6 +32,7 @@ import {
   fetchCatalog,
   flushState,
   loadSavedState,
+  previousWorkRestorer,
   saveState,
   setCatalog,
   setExpandedIdx,
@@ -111,7 +112,7 @@ export async function initUi() {
   }
   restoreStage();
   if (shared) {
-    showToast("共有URLの内容を読み込みました");
+    showToast("共有URLの内容を読み込みました", previousWorkRestorer(), "自分の編成に戻す");
     saveState();
   }
   // 空の編成を保存した人に、再読み込みでお試し用のメンバーを追加しない。
