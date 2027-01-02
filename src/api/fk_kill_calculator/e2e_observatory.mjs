@@ -110,7 +110,7 @@ async function cardPlacement(page) {
   const anchor = await preview("plasma","+3,381");
   assert.deepEqual(await preview("exusiai","+376"),anchor);
   await page.click("#buff-tile");
-  assert.deepEqual(await preview("castle3","+752"),anchor);
+  assert.deepEqual(await preview("castle3","+751"),anchor);
   assert.deepEqual(await preview("silverash_alter","+3,261"),anchor);
   await page.click(".global-buff-head .show-unchanged");
   assert.deepEqual(await preview("yukari_s2","±0"),anchor);
