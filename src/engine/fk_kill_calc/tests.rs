@@ -600,6 +600,56 @@ fn skill_defaults_follow_level_attack_phase_and_damage_source() {
 }
 
 #[test]
+fn skill_defaults_read_values_stored_under_unusual_keys() {
+    use dto::DamageType::{Arts, Physical, True};
+    let catalog = build_from_seeds().catalog;
+    // (ID, スキル, 何番目の項目, セルフ, 倍率, Hit数, 属性)。値はスキル説明文の最大レベル。
+    let cases = [
+        ("char_1051_headb2", "3", 0, 1.0, 2.4, 5, Physical),
+        ("char_4193_lemuen", "2", 0, 0.7, 1.0, 1, Physical),
+        ("char_4193_lemuen", "2", 1, 0.7, 4.25, 1, Physical),
+        ("char_4193_lemuen", "2", 2, 0.7, 1.8, 1, Physical),
+        ("char_4193_lemuen", "3", 0, 0.0, 4.5, 1, Physical),
+        ("char_4193_lemuen", "3", 1, 0.0, 3.0, 1, Physical),
+        ("char_4037_demetr", "3", 0, 1.7, 1.0, 1, Physical),
+        ("char_4037_demetr", "3", 1, 1.7, 1.85, 1, Physical),
+        ("char_4199_makiri", "2", 0, 0.7, 1.0, 1, Physical),
+        ("char_4162_cathy", "1", 0, 0.15, 1.0, 1, Physical),
+        ("char_1037_amiya3", "2", 0, 0.0, 2.0, 1, Arts),
+        ("char_1037_amiya3", "2", 1, 0.3, 1.0, 1, True),
+        ("char_4204_mantra", "3", 0, 2.75, 1.0, 1, Arts),
+        ("char_4098_vvana", "1", 0, 0.0, 2.0, 2, Arts),
+        ("char_4170_hdbell", "2", 0, 0.6, 1.0, 1, Physical),
+        ("char_4170_hdbell", "2", 1, 0.6, 1.48, 1, Physical),
+        ("char_4169_caledo", "2", 0, 1.2, 1.0, 1, Physical),
+        ("char_4245_alga", "1", 0, 0.0, 1.75, 2, Physical),
+        ("char_4246_dminon", "3", 0, 1.0, 1.0, 1, Physical),
+        ("char_4246_dminon", "3", 1, 1.0, 0.8, 1, Physical),
+    ];
+    for (id, num, variant, self_atk, multiplier, hits, damage) in cases {
+        let op = catalog.operators.iter().find(|op| op.id == id).unwrap();
+        let entry = op
+            .fk_entries
+            .iter()
+            .chain(&op.skill_entries)
+            .filter(|e| e.skill_num == num)
+            .nth(variant)
+            .unwrap_or_else(|| panic!("{id} S{num} の{variant}番目がない"));
+        let name = format!("{} S{num} {variant}", op.name);
+        assert_eq!(entry.self_atk_pct.value, self_atk, "{name} セルフ");
+        assert_eq!(entry.multiplier.value, multiplier, "{name} 倍率");
+        assert_eq!(entry.hits.value, hits, "{name} Hit数");
+        assert_eq!(entry.damage_type.value, damage, "{name} 属性");
+        if variant == 0 {
+            assert_eq!(
+                entry.variant_label, None,
+                "{name} 保存データのentryKeyを変えない"
+            );
+        }
+    }
+}
+
+#[test]
 fn ash_s3_has_three_manual_variants_with_expected_multipliers() {
     let result = build_from_seeds();
     let ash = result

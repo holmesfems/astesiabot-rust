@@ -653,3 +653,75 @@ char_164_nightm:
 char_381_bubble:
   "2":
     - { hits: 0, damage_type: physical, note: "反撃は自身の防御力を参照するため、初期値は0Hitです。" }
+
+# 攻撃力上昇や倍率のキー名が atk / atk_scale ではなく、自動判定が別の値を拾うスキル。
+# 先頭の項目には label を付けない（付けると entryKey が変わり、保存済みの行を復元できない）。
+
+# 怒潮ズィマー
+char_1051_headb2:
+  "3":
+    - { self_atk_pct_key: atk_base, note: "5連撃の初撃の攻撃力で計算。1撃ごとの攻撃力+30%は含みません。平均で見るときはセルフに+60%してください。" }
+
+# レミュアン
+char_4193_lemuen:
+  "2":
+    - { multiplier: 1, note: "通常攻撃1回分。" }
+    - { label: "照準の狙撃・最大", skill_only: true, multiplier_key: "attack@fin_atk_scale", note: "指名手配中の敵に最大まで照準を合わせた1発。" }
+    - { label: "照準の狙撃・開始時", skill_only: true, multiplier_key: "attack@main_atk_scale", note: "照準を合わせ始めた直後の1発。" }
+  "3":
+    - { multiplier_key: "attack@proj_atk_scale_1", hits: 1, scope: attack, note: "爆心地の敵に1発が命中した場合。" }
+    - { label: "爆心地の周囲", skill_only: true, multiplier_key: "attack@proj_atk_scale_2", hits: 1, scope: attack, note: "爆撃1発分。" }
+
+# ベッローネ
+char_4037_demetr:
+  "3":
+    - { self_atk_pct_key: "attack@demetr_s3[bonus].atk", multiplier: 1, note: "通常攻撃1回分。" }
+    - { label: "50%で発生する強攻撃", skill_only: true, self_atk_pct_key: "attack@demetr_s3[bonus].atk", multiplier_key: "attack@demetr_s3[bonus].prob_atk_scale" }
+
+# マツキリ
+char_4199_makiri:
+  "2":
+    - { self_atk_pct_key: "makiri_s_2[passive].atk" }
+
+# キャサリン
+char_4162_cathy:
+  "1":
+    - { self_atk_pct_key: s1_atk }
+
+# アーミヤ（医療）
+char_1037_amiya3:
+  "2":
+    - { damage_type: arts, self_atk_pct: 0, note: "発動時の範囲攻撃1回分。" }
+    - { label: "発動後の通常攻撃", skill_only: true, damage_type: "true", multiplier: 1, note: "敵1体に命中した場合の攻撃力+30%。2体目以降は1体ごとにセルフへ+30%してください（最大5体）。" }
+
+# マントラ
+char_4204_mantra:
+  "3":
+    - { multiplier: 1, note: "通常攻撃1回分。麻痺の超過で跳躍する元素ダメージは含みません。" }
+
+# ヴィヴィアナ
+char_4098_vvana:
+  "1":
+    - { hits: 2, note: "オーバーチャージ時は3Hitに変更してください。" }
+
+# ハードベルズ
+char_4170_hdbell:
+  "2":
+    - { multiplier: 1, note: "駄獣が進む前の値。1マスごとに与ダメージが12%上がります。" }
+    - { label: "最大まで進んだ時", skill_only: true, multiplier_key: "attack@max_atk_scale" }
+
+# カレイド
+char_4169_caledo:
+  "2":
+    - { damage_type: physical, note: "通常攻撃1回分。追加の狂躁損傷は含みません。" }
+
+# オリガ
+char_4245_alga:
+  "1":
+    - { hits: 2 }
+
+# テリトリー
+char_4246_dminon:
+  "3":
+    - { multiplier: 1, note: "通常攻撃1回分。" }
+    - { label: "「国度」の反撃", skill_only: true, multiplier_key: "attack@aoe_atk_scale" }
