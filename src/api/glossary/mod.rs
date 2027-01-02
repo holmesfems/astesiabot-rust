@@ -20,6 +20,8 @@ use serde_json::{json, Value};
 
 const DEFAULT_LIMIT: usize = 10;
 const MAX_LIMIT: usize = 50;
+/// `query` の上限（文字数）。用語・名前には十分な長さ。
+const MAX_QUERY_CHARS: usize = 100;
 
 const KINDS: &[&str] = &["term", "operator", "item", "enemy", "skill"];
 
@@ -121,6 +123,15 @@ fn hit_json(hit: &GlossaryHit) -> Value {
 async fn handle_search(Query(params): Params) -> ApiResult {
     check_params(&params, &SEARCH)?;
     let query = required(&params, "query", &SEARCH)?;
+    if query.chars().count() > MAX_QUERY_CHARS {
+        return Err(ApiError::new(
+            StatusCode::BAD_REQUEST,
+            format!(
+                "query が長すぎます（{MAX_QUERY_CHARS}文字まで）。文ではなく語で渡してください"
+            ),
+        )
+        .with("usage", endpoint_usage(&SEARCH)));
+    }
     let kind = parse_kind(params.get("kind"))?;
     let limit = parse_limit(&params, &SEARCH)?
         .unwrap_or(DEFAULT_LIMIT)

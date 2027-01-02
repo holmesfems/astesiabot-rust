@@ -132,3 +132,15 @@ fn every_listed_kind_parses() {
         assert!(parse_kind(Some(&kind.to_string())).is_ok_and(|k| k.is_some()));
     }
 }
+
+#[tokio::test]
+async fn too_long_query_is_rejected_before_searching() {
+    for (len, expected) in [
+        (MAX_QUERY_CHARS, StatusCode::NOT_FOUND),
+        (MAX_QUERY_CHARS + 1, StatusCode::BAD_REQUEST),
+    ] {
+        let (status, body) = get(&format!("query={}", enc(&"あ".repeat(len)))).await;
+        assert_eq!(status, expected, "{body}");
+        assert!(body["error"].is_string() && body["usage"].is_object());
+    }
+}
